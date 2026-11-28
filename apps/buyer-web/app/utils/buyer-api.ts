@@ -13,6 +13,13 @@ export class ApiError extends Error {
   }
 }
 
+/** 后端功能开关关闭（K1，ApiResult.FEATURE_DISABLED）：HTTP 200、success:false，文案「该功能暂未开放」 */
+const FEATURE_DISABLED = 91001
+
+export function isFeatureDisabled(error: unknown): boolean {
+  return error instanceof ApiError && Number(error.code) === FEATURE_DISABLED
+}
+
 type Primitive = string | number | boolean
 export type Params = Record<string, Primitive | Primitive[] | null | undefined>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AUTH_EXPIRED, createBuyerApi, type ApiError } from '../../app/utils/buyer-api'
+import { AUTH_EXPIRED, createBuyerApi, isFeatureDisabled, type ApiError } from '../../app/utils/buyer-api'
 import { createSessionStore, memoryStorage } from '../../app/utils/session'
 import { jwt } from './jwt'
 
@@ -49,6 +49,17 @@ describe('buyer-api 客户端', () => {
   it('业务失败抛出壳的 message 与 code', async () => {
     const { api } = setup(() => json({ success: false, code: 21001, message: '库存不足' }))
     await expect(api.get('/x')).rejects.toMatchObject({ name: 'ApiError', message: '库存不足', code: 21001 })
+  })
+
+  it('功能开关关闭（K1：HTTP 200、success:false、code 91001）可识别，其余错误不算', async () => {
+    const { api } = setup((call) => call.url.endsWith('/off')
+      ? json({ success: false, code: 91001, message: '该功能暂未开放' })
+      : json({ success: false, code: 21001, message: '库存不足' }))
+    const off = await api.get('/off').catch((e: unknown) => e)
+    expect(off).toMatchObject({ message: '该功能暂未开放' })
+    expect(isFeatureDisabled(off)).toBe(true)
+    expect(isFeatureDisabled(await api.get('/x').catch((e: unknown) => e))).toBe(false)
+    expect(isFeatureDisabled(new Error('网络'))).toBe(false)
   })
 
   it('网络失败与非 JSON 错误页给出可读错误', async () => {

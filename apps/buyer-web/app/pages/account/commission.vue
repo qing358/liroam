@@ -5,6 +5,7 @@ import {
 } from '~/services/account'
 import { WITHDRAW_METHODS, promotionLink, withdrawFormError, type WithdrawForm } from '~/utils/account'
 import { formatFen } from '~/utils/money'
+import { isFeatureDisabled } from '~/utils/buyer-api'
 
 // 我的佣金（稿 20）：金额与状态只取佣金台账接口；提现为申请 → 审批 → 线下打款
 definePageMeta({ middleware: 'auth', hideTabs: true })
@@ -22,6 +23,7 @@ const entriesTotal = ref(0)
 const entriesPage = ref(1)
 const withdrawals = ref<Withdrawal[]>([])
 const error = ref('')
+const disabled = ref(false)
 
 const withdrawing = ref(false)
 const submitting = ref(false)
@@ -76,6 +78,7 @@ onMounted(async () => {
   }
   catch (e) {
     error.value = (e as Error).message
+    disabled.value = isFeatureDisabled(e)
   }
 })
 </script>
@@ -87,7 +90,8 @@ onMounted(async () => {
       <h1 class="text-2xl font-semibold text-highlighted max-md:hidden">
         我的佣金
       </h1>
-      <UEmpty v-if="error" icon="i-lucide-globe" title="网络不太稳定" :description="error" />
+      <UEmpty v-if="disabled" icon="i-lucide-hand-coins" :title="error" />
+      <UEmpty v-else-if="error" icon="i-lucide-globe" title="网络不太稳定" :description="error" />
       <USkeleton v-else-if="!summary" class="h-40" />
       <UEmpty v-else-if="!summary.agent" icon="i-lucide-hand-coins" title="你还不是分销员" description="成为分销员后可在这里查看佣金和提现" :actions="[{ label: '联系客服', to: '/help', variant: 'outline', color: 'neutral' }]" />
       <template v-else>
