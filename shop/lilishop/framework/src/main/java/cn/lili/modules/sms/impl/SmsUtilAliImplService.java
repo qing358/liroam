@@ -1,5 +1,6 @@
 package cn.lili.modules.sms.impl;
 
+import cn.hutool.core.util.DesensitizedUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.lili.cache.Cache;
 import cn.lili.cache.CachePrefix;
@@ -109,9 +110,9 @@ public class SmsUtilAliImplService implements SmsUtil {
         //如果是测试模式 默认验证码 6个1
         if (smsSetting.getIsTestModel()) {
             code = "111111";
-            log.info("测试模式 - 接收手机：{},验证码：{}", mobile, code);
+            log.info("测试模式，不发短信，接收手机：{}，场景：{}", DesensitizedUtil.mobilePhone(mobile), verificationEnums);
         } else {
-            log.info("接收手机：{},验证码：{}", mobile, code);
+            log.info("发送短信验证码，接收手机：{}，场景：{}", DesensitizedUtil.mobilePhone(mobile), verificationEnums);
             //发送短信
             smsPluginFactory.smsPlugin().sendSmsCode(smsSetting.getSignName(), mobile, params, templateCode);
         }
