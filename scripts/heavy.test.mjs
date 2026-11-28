@@ -79,14 +79,15 @@ test('预留内存不够时不开跑，等待并提示', async () => {
   assert.match(out, /可用内存/);
 });
 
+// 起点时间戳在子进程里取，满载时 sh 启动会抖几百毫秒；窗口放大、判定只取一半，仍明显区别于无爬坡（接近 0）。
 test('放行间隔：爬坡窗口内后到的任务等前一个放行满窗口再开', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heavy-'));
   const log = path.join(dir, 'starts.log');
   const job = `date +%s%3N >> ${log}; sleep 0.3`;
-  await Promise.all([1, 2, 3].map(() => run(['sh', '-c', job], queueEnv(dir, { LIROAM_HEAVY_RAMP_MS: '600' }))));
+  await Promise.all([1, 2, 3].map(() => run(['sh', '-c', job], queueEnv(dir, { LIROAM_HEAVY_RAMP_MS: '2000' }))));
   const starts = fs.readFileSync(log, 'utf8').trim().split('\n').map(Number).sort((a, b) => a - b);
   assert.equal(starts.length, 3);
-  assert.ok(starts[1] - starts[0] >= 500 && starts[2] - starts[1] >= 500, `启动间隔 ${starts.map((s) => s - starts[0])}`);
+  assert.ok(starts[1] - starts[0] >= 1000 && starts[2] - starts[1] >= 1000, `启动间隔 ${starts.map((s) => s - starts[0])}`);
 });
 
 test('槽位数可配；命令退出码原样透传', async () => {
