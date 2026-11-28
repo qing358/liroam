@@ -28,6 +28,7 @@
 ## 协作默认
 - 默认不开 PR：worktree 做完检查后合主分支；影响本机服务则重编重启。
 - 未经用户明确要求：不 commit / push / 发版 / 写生产。
+- 各流合入 `integration` 只用 `node scripts/integrate.mjs <分支>`（祖先检查 + `--ff-only`）；禁止手动 merge / reset / checkout 动 integration worktree。
 - 生产默认只读诊断；线上不原地改代码。
 
 ## 文档
