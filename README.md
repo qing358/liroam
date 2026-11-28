@@ -119,6 +119,7 @@ node scripts/heavy.mjs mvn -B -pl shop/lilishop/framework,shop/lilishop/manager-
 3. 集成负责人在 `integration` 上定时、或攒够 2～3 个流时，经 heavy 跑一次整仓 verify + `-Pupstream-tests`（在 `integration` worktree 内执行）。绿了把 main FF 到 `integration`（`git -C ~/project/liroam merge --ff-only integration`），并按需 `dev.mjs up --build` + `health`；红了定位到具体流，打回该流，并把它的提交从 `integration` 退掉（`git revert` 或重置回上一个绿点，其它流 rebase 后继续）。
    整仓回归在**固定快照**里跑：`git worktree add --detach ~/project/liroam.worktrees/ws0-reg <提交>`，回归期间 `integration` 可继续前进；main 只放行到**已验证的那个提交**（`git merge --ff-only <该提交>`），不是 `integration` 的当前头。
    运行栈：`dev.mjs up --build` 只重编 jar，**不会重启已在运行的后端**；改了后端要生效，须先 `dev.mjs stop-backends` 再 `up --build`，随后 `health`。
+   迁移改名（Flyway `V*`/`R__*`）后，`modules/*/target/classes/db/migration` 里的旧名残留会导致 Duplicate column；`heavy.mjs` 在放行后、跑命令前会自动清掉源码里已不存在的残留（跑 mvn 须经 heavy）。
 4. main 只由集成负责人从 `integration` FF 前进；各流分支从最新 `integration`（无积压时即 main）拉出。
 
 自研集成测试只连 `deploy/ports.env` 登记的本项目 MySQL（`127.0.0.1:39306`，拒绝 3306），口令取环境变量 `LIROAM_MYSQL_ROOT_PASSWORD`，没有则读仓根 `.env`（所以先 `node scripts/dev.mjs up` 起中间件）；每个测试类重建自己的库 `liroam_it_<名称>`，不碰 `lilishop` 库。在 worktree 里跑时把主检出 `.env` 的口令导出为该变量。

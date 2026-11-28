@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { admits, heavyEnv, reserveGb, slotEnv } from './lib/heavy.mjs';
+import { admits, heavyEnv, removeStaleMigrations, reserveGb, slotEnv } from './lib/heavy.mjs';
 
 const heavy = path.join(path.dirname(fileURLToPath(import.meta.url)), 'heavy.mjs');
 
@@ -151,4 +151,26 @@ test('经 heavy 跑的命令拿到槽位库前缀', async () => {
   const r = await run(['sh', '-c', `printf %s "$LIROAM_IT_DB_PREFIX" > ${out}`], queueEnv(dir, { LIROAM_IT_DB_PREFIX: '' }));
   assert.equal(r.code, 0);
   assert.match(fs.readFileSync(out, 'utf8'), /^liroam_it_slot[1-8]_$/);
+});
+
+test('迁移改名后 target/classes 里的旧名残留被清掉，源码里仍有的、非迁移文件保留', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stale-'));
+  const mod = path.join(root, 'modules', 'liroam-schema');
+  const src = path.join(mod, 'src/main/resources/db/migration/liroam');
+  const out = path.join(mod, 'target/classes/db/migration/liroam');
+  fs.mkdirSync(src, { recursive: true });
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(src, 'V202611290300__new_name.sql'), 'x');
+  fs.writeFileSync(path.join(src, 'R__menus.sql'), 'x');
+  for (const f of ['V202611290300__new_name.sql', 'V202611290100__old_name.sql', 'R__menus.sql', 'R__gone.sql', 'README.txt']) fs.writeFileSync(path.join(out, f), 'x');
+  const removed = removeStaleMigrations(root);
+  assert.deepEqual(fs.readdirSync(out).sort(), ['README.txt', 'R__menus.sql', 'V202611290300__new_name.sql']);
+  assert.equal(removed.length, 2);
+});
+
+test('没有 modules 或 target 时清理不报错', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stale-'));
+  assert.deepEqual(removeStaleMigrations(root), []);
+  fs.mkdirSync(path.join(root, 'modules/m/src/main/resources/db/migration'), { recursive: true });
+  assert.deepEqual(removeStaleMigrations(root), []);
 });

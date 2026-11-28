@@ -12,7 +12,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { parseEnv, readSdkmanJava } from './lib/config.mjs';
-import { admits, availableMemGb, heavyEnv, reserveGb, slotEnv } from './lib/heavy.mjs';
+import { admits, availableMemGb, heavyEnv, removeStaleMigrations, reserveGb, slotEnv } from './lib/heavy.mjs';
 
 // flock 拿不到锁时的退出码，与被包命令的退出码区分开
 const BUSY = 199;
@@ -100,6 +100,7 @@ for (;;) {
   } else if (!claimAdmit()) {
     notice('前一个重活刚放行，等爬坡窗口过去再放行，排队等待中');
   } else {
+    for (const stale of removeStaleMigrations(checkout)) notice(`清掉 target 里的过期迁移残留 ${path.relative(checkout, stale)}`);
     for (let slot = 1; slot <= slots; slot++) {
       const code = await runInSlot(slot);
       if (code !== BUSY) process.exit(code);
