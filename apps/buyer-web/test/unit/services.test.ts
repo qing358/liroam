@@ -26,14 +26,14 @@ function fakeApi(result: (call: Call) => unknown = () => null) {
 }
 
 describe('卡与退款接口', () => {
-  it('我的卡与订单卡区块走同一接口，订单卡区块带 orderSn（K4）且只留该订单的卡', async () => {
-    const cards = [{ id: 1, orderSn: 'O-1' }, { id: 2, orderSn: 'O-2' }] as CardView[]
+  it('我的卡与订单卡区块走同一接口，订单卡区块带 orderSn（K4），过滤只认服务端（加包订单的卡归原订单，照单全收）', async () => {
+    const cards = [{ id: 1, orderSn: 'O-ORIGIN' }] as CardView[]
     const { api, calls } = fakeApi(() => cards)
     await listCards(api)
     expect(calls[0]).toMatchObject({ method: 'GET', path: '/buyer/liroam/cards', options: { auth: 'required' } })
     expect(calls[0]!.options.query).toBeUndefined()
 
-    await expect(cardsOfOrder(api, 'O-1')).resolves.toEqual([cards[0]])
+    await expect(cardsOfOrder(api, 'O-1')).resolves.toEqual(cards)
     expect(calls[1]).toMatchObject({ path: '/buyer/liroam/cards', options: { query: { orderSn: 'O-1' } } })
   })
 

@@ -102,10 +102,9 @@ const card = (id: number | string) => `/buyer/liroam/cards/${encodeURIComponent(
 export const listCards = (api: BuyerApi) =>
   api.get<CardView[]>('/buyer/liroam/cards', { auth: 'required' })
 
-/** 订单的卡区块（K4）：同一卡投影按订单号过滤；再按 orderSn 收一遍，后端过滤未上线时也不会混进别的订单的卡 */
+/** 订单的卡区块（K4）：同一卡投影由服务端按订单号过滤（本人的；加包订单的卡归原订单） */
 export const cardsOfOrder = (api: BuyerApi, orderSn: string) =>
   api.get<CardView[]>('/buyer/liroam/cards', { query: { orderSn }, auth: 'required' })
-    .then((cards) => cards.filter((c) => c.orderSn === orderSn))
 
 /** 详情接口顺带排一次用量刷新（有冷却） */
 export const getCard = (api: BuyerApi, id: number | string) =>
