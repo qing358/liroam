@@ -55,7 +55,7 @@ public final class CardViewProjector {
         boolean kycBlocking = KycGateMode.valueOf(card.kycGateMode()) == KycGateMode.BLOCK_DELIVERY && !kyc.passesGate();
         String statusText = card.status() == CardAssetStatus.PROVISIONED && kycBlocking ? kyc.text() : statusText(card.status());
         Long total = totalBytes(live);
-        Integer percent = total == null || total == 0 ? null : (int) Math.min(100, remainingBytes(live) * 100 / total);
+        Integer percent = total == null || total == 0 ? null : (int) Math.min(100, Math.round(remainingBytes(live) * 100d / total));
         boolean lowData = percent != null && percent < LOW_DATA_PERCENT && card.status() == CardAssetStatus.IN_USE;
         return new CardView(card.id(), card.cardNo(), card.productName(), card.usageRegionName(), card.form(), formText(card.form()), formGuide(card.form()),
                 card.status().name(), statusText, card.orderSn(), SourceType.CHANNEL.name().equals(card.sourceType()),

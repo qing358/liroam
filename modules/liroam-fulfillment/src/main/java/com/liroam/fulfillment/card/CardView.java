@@ -16,7 +16,7 @@ import java.util.List;
  * @param orderSn 来源订单号（本站壳订单号或渠道订单号）
  * @param fromChannel 渠道订单的卡：整卡售后走渠道
  * @param totalText 可用套餐的额度合计；有不限量或没有可用套餐时为 null
- * @param remainingPercent 剩余占额度的百分比（向下取整）；同上为 null
+ * @param remainingPercent 剩余占额度的百分比（四舍五入，与两位小数的余量文案一致）；同上为 null
  * @param daysLeftText 「还剩 N 天」「不足 1 天」；未激活、已到期为 null
  * @param lowData 使用中且剩余不足 {@link CardViewProjector#LOW_DATA_PERCENT}%
  */
