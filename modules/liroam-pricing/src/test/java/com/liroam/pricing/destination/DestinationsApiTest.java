@@ -159,6 +159,43 @@ class DestinationsApiTest {
     }
 
     @Test
+    void countryPlansListCoveringRegionGroupPlansSeparately() throws Exception {
+        long world = f.jdbc.queryForObject("SELECT id FROM lr_region_group WHERE code = 'WORLD'", Long.class);
+        onShelf("WORLD-1", 9990, f.groupSku("WORLD-1", c.supplier, c.product, world, "ESIM", c.plan2gb));
+
+        ResultActions jp = mvc.perform(get("/buyer/liroam/destinations/{code}/plans", "JP"))
+                .andExpect(jsonPath("$.result.destination.planCount").value(4))
+                .andExpect(jsonPath("$.result.plans[*].skuId", contains("JP-1", "JP-2", "JP-V", "JP-U")))
+                .andExpect(jsonPath("$.result.regionPlans[*].code", contains("ASIA2", "WORLD")))
+                .andExpect(jsonPath("$.result.regionPlans[0].nameZh").value("亚洲两地"))
+                .andExpect(jsonPath("$.result.regionPlans[0].nameEn").value("Asia 2"))
+                .andExpect(jsonPath("$.result.regionPlans[0].kind").value("REGION_GROUP"))
+                .andExpect(jsonPath("$.result.regionPlans[0].regionCount").value(2))
+                .andExpect(jsonPath("$.result.regionPlans[0].plans[*].skuId", contains("ASIA-1")))
+                .andExpect(jsonPath("$.result.regionPlans[0].plans[0].priceFen").value(6990))
+                .andExpect(jsonPath("$.result.regionPlans[0].plans[0].networks", contains("CMCC", "KDDI", "SoftBank")))
+                .andExpect(jsonPath("$.result.regionPlans[0].plans[0].usageRegionNote", containsString("共 2 个")))
+                .andExpect(jsonPath("$.result.regionPlans[1].kind").value("GLOBAL"))
+                .andExpect(jsonPath("$.result.regionPlans[1].nameZh").value("全球"))
+                .andExpect(jsonPath("$.result.regionPlans[1].regionCount").value(3))
+                .andExpect(jsonPath("$.result.regionPlans[1].plans[*].skuId", contains("WORLD-1")));
+        assertNoSupplierTrace(jp.andReturn().getResponse().getContentAsString());
+
+        plansOf("HK", "form", "ESIM").andExpect(jsonPath("$.result.regionPlans[*].code", contains("WORLD")));
+        plansOf("JP", "form", "PHYSICAL").andExpect(jsonPath("$.result.plans[*].skuId", contains("JP-2")))
+                .andExpect(jsonPath("$.result.regionPlans", hasSize(0)));
+        mvc.perform(get("/buyer/liroam/destinations/{code}/plans", "ASIA2"))
+                .andExpect(jsonPath("$.result.plans[*].skuId", contains("ASIA-1")))
+                .andExpect(jsonPath("$.result.regionPlans", hasSize(0)));
+
+        f.jdbc.update("UPDATE lr_sku_binding SET listing_state = 'DELISTED' WHERE li_goods_sku_id = 'ASIA-1'");
+        shelf.remove("WORLD-1");
+        mvc.perform(get("/buyer/liroam/destinations/{code}/plans", "JP"))
+                .andExpect(jsonPath("$.result.plans", hasSize(4)))
+                .andExpect(jsonPath("$.result.regionPlans", hasSize(0)));
+    }
+
+    @Test
     void plansFilterByFormVoiceAndKyc() throws Exception {
         plansOf("JP", "form", "PHYSICAL").andExpect(jsonPath("$.result.plans[*].skuId", contains("JP-2")));
         plansOf("JP", "voice", "true").andExpect(jsonPath("$.result.plans[*].skuId", contains("JP-V")));

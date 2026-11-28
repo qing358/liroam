@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -25,6 +26,7 @@ import com.liroam.pricing.PricingSettings;
 import com.liroam.pricing.catalog.ShellSkuShelf;
 import com.liroam.pricing.catalog.ShellSkuShelf.ShelfSku;
 import com.liroam.pricing.destination.DestinationPlans.Plan;
+import com.liroam.pricing.destination.DestinationPlans.RegionPlans;
 import com.liroam.pricing.destination.DestinationView.Kind;
 import com.liroam.pricing.region.RegionDictionary;
 import com.liroam.pricing.region.UsageRegionDescriber;
@@ -113,18 +115,29 @@ public class Destinations {
             throw new UserFacingException("套餐形态只能是 ESIM、PHYSICAL 或 SOFT");
         }
         String wanted = code == null ? "" : code.strip();
-        Target target = targets().stream()
+        List<Target> all = targets();
+        Target target = all.stream()
                 .filter(t -> t.code().equalsIgnoreCase(wanted))
                 .min(Comparator.comparing(Target::kind))
                 .orElseThrow(() -> new UserFacingException("这个目的地暂时没有在售套餐"));
-        List<Plan> plans = target.offers().stream()
+        Predicate<Plan> wantedPlan = p -> (form == null || p.form().equals(form))
+                && (filter.voice() == null || p.voice() == filter.voice())
+                && (filter.kyc() == null || p.kycRequired() == filter.kyc());
+        List<RegionPlans> regionPlans = target.kind() != Kind.COUNTRY ? List.of() : all.stream()
+                .filter(g -> g.kind() != Kind.COUNTRY && g.regionIds().contains(target.id()))
+                .sorted(Comparator.comparing(Target::kind).thenComparingInt(g -> g.regionIds().size()).thenComparing(Target::code))
+                .map(g -> new RegionPlans(g.code(), g.nameZh(), g.nameEn(), g.kind(), g.regionIds().size(), plans(g, wantedPlan)))
+                .filter(r -> !r.plans().isEmpty())
+                .toList();
+        return new DestinationPlans(target.view(hotRank()), plans(target, wantedPlan), regionPlans);
+    }
+
+    private List<Plan> plans(Target target, Predicate<Plan> wanted) {
+        return target.offers().stream()
                 .map(o -> plan(o, target))
-                .filter(p -> form == null || p.form().equals(form))
-                .filter(p -> filter.voice() == null || p.voice() == filter.voice())
-                .filter(p -> filter.kyc() == null || p.kycRequired() == filter.kyc())
+                .filter(wanted)
                 .sorted(Comparator.comparingLong(Plan::priceFen).thenComparingInt(Plan::days).thenComparing(Plan::skuId))
                 .toList();
-        return new DestinationPlans(target.view(hotRank()), plans);
     }
 
     private List<Target> targets() {
