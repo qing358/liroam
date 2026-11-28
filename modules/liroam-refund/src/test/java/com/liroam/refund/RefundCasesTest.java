@@ -156,6 +156,7 @@ class RefundCasesTest {
         long[] ids = row.arrange().apply(f);
         long card = ids[0];
         Long plan = ids.length > 1 ? ids[1] : null;
+        f.snapshotOfLine(plan == null ? f.lineOfCard(card) : f.lineOfPlan(plan), 1000);
 
         RefundCaseView applied = f.cases.apply(card, plan, "m1", "行程取消");
 
@@ -167,11 +168,12 @@ class RefundCasesTest {
         assertThat(rc).containsEntry("target_type", plan == null ? "CARD" : "PLAN").containsEntry("card_action", row.cardAction().name())
                 .containsEntry("pool_action", row.poolAction()).containsEntry("reverse_commission", row.reverse()).containsEntry("rule_version", 1);
 
-        assertThat(f.cases.approve(applied.id(), OP).status()).isEqualTo("EXECUTING");
+        f.cases.approve(applied.id(), OP);
         f.h.drain();
-        RefundCaseView done = f.cases.complete(applied.id(), OP);
+        RefundCaseView done = f.cases.settle(applied.id());
 
         assertThat(done.status()).isEqualTo("DONE");
+        assertThat(f.gateway.calls).as("原路退回一次").hasSize(1).first().extracting(RefundFixture.RefundCall::amountFen).isEqualTo(1000L);
         assertThat(f.cardStatus(card)).isEqualTo(row.finalCard());
         assertThat(f.held(card)).as("收尾解冻").isFalse();
         if (plan != null) {
@@ -190,9 +192,9 @@ class RefundCasesTest {
     @Test
     void ct_ref_01_readyTopUpThatCannotBeUndoneGoesToManual() {
         long[] ids = topUp(f, "READY", true);
+        f.snapshotOfLine(f.lineOfPlan(ids[1]), 500);
         long id = f.cases.apply(ids[0], ids[1], "m1", null).id();
-        f.cases.approve(id, OP);
-        f.cases.complete(id, OP);
+        assertThat(f.cases.approve(id, OP).status()).isEqualTo("DONE");
 
         assertThat(f.h.count("lr_manual_task WHERE kind = 'REFUND_EXCEPTION' AND ref_type = 'CARD_PLAN' AND ref_id = ?", Long.toString(ids[1])))
                 .isEqualTo(1);
@@ -269,14 +271,15 @@ class RefundCasesTest {
 
         assertThat(f.cases.approve(applied.id(), OP).status()).isEqualTo("EXECUTING");
         assertThat(f.h.command("TERMINATE", second)).containsEntry("status", "PENDING");
-        assertThatThrownBy(() -> f.cases.complete(applied.id(), OP)).isInstanceOf(UserFacingException.class)
-                .hasMessage("停卡指令还未执行完成，请稍后再完成退款");
+        assertThat(f.cases.settle(applied.id()).status()).as("停卡没执行完不退钱").isEqualTo("EXECUTING");
+        assertThat(f.gateway.calls).isEmpty();
 
         f.h.drain();
         assertThat(f.cardStatus(second)).isEqualTo("TERMINATED");
-        RefundCaseView done = f.cases.complete(applied.id(), OP);
+        RefundCaseView done = f.cases.settle(applied.id());
 
         assertThat(done).extracting(RefundCaseView::status, RefundCaseView::statusText).containsExactly("DONE", "已退款");
+        assertThat(f.gateway.calls).containsExactly(new RefundFixture.RefundCall(applied.id(), "O-V11", "O-V11-1", 1500));
         assertThat(f.h.jdbc.queryForMap("SELECT status, refund_hold FROM lr_card_asset WHERE id = ?", second)).containsEntry("status", "TERMINATED")
                 .containsEntry("refund_hold", false);
         assertThat(f.h.jdbc.queryForList("SELECT status FROM lr_card_pool_item ORDER BY id", String.class)).containsExactlyInAnyOrder("ALLOCATED",
@@ -295,26 +298,26 @@ class RefundCasesTest {
     void terminateDegradesToSuspendOrLocalOnlyAndCompleteWaitsForSuspend() {
         f.h.capsA.statusOps(java.util.Set.of(StatusOp.SUSPEND, StatusOp.RESUME));
         long degraded = delivered(f)[0];
+        f.snapshotOfLine(f.lineOfCard(degraded), 800);
         long id = f.cases.apply(degraded, null, "m1", null).id();
         f.cases.approve(id, OP);
 
         assertThat(f.h.jdbc.queryForObject("SELECT status_request FROM lr_refund_case WHERE id = ?", String.class, id))
                 .isEqualTo("DEGRADED_TO_SUSPEND");
-        assertThatThrownBy(() -> f.cases.complete(id, OP)).isInstanceOf(UserFacingException.class)
-                .hasMessage("停卡指令还未执行完成，请稍后再完成退款");
+        assertThat(f.cases.settle(id).status()).isEqualTo("EXECUTING");
         f.h.drain();
         assertThat(f.cardStatus(degraded)).isEqualTo("SUSPENDED");
-        f.cases.complete(id, OP);
+        assertThat(f.cases.settle(id).status()).isEqualTo("DONE");
         assertThat(f.cardStatus(degraded)).as("停用后本地终止").isEqualTo("TERMINATED");
         assertThat(f.h.count("lr_manual_task WHERE kind = 'RECON_DIFF' AND ref_id = ?", Long.toString(degraded))).isEqualTo(1);
 
         f.h.capsA.statusOps(java.util.Set.of());
         long local = f.deliveredA("O-L", "m1");
+        f.snapshotOfLine(f.lineOfCard(local), 800);
         long localCase = f.cases.apply(local, null, "m1", null).id();
-        f.cases.approve(localCase, OP);
+        assertThat(f.cases.approve(localCase, OP).status()).as("本地终止不用等指令，批准即退款").isEqualTo("DONE");
         assertThat(f.h.jdbc.queryForObject("SELECT status_request FROM lr_refund_case WHERE id = ?", String.class, localCase))
                 .isEqualTo("LOCAL_ONLY");
-        assertThat(f.cases.complete(localCase, OP).status()).isEqualTo("DONE");
         assertThat(f.cardStatus(local)).isEqualTo("TERMINATED");
     }
 
@@ -376,7 +379,8 @@ class RefundCasesTest {
         RefundCaseView auto = f.cases.apply(fresh, null, "m1", null);
         RefundCaseView manual = f.cases.apply(delivered, null, "m1", null);
 
-        assertThat(auto).extracting(RefundCaseView::status, RefundCaseView::decision).containsExactly("EXECUTING", "AUTO_APPROVE");
+        assertThat(auto).as("取消指令即时落定，当场发起原路退款").extracting(RefundCaseView::status, RefundCaseView::decision)
+                .containsExactly("REFUNDING", "AUTO_APPROVE");
         assertThat(f.h.jdbc.queryForObject("SELECT decided_by FROM lr_refund_case WHERE id = ?", String.class, auto.id()))
                 .isEqualTo(RefundCases.AUTO_REVIEWER);
         assertThat(f.h.command("ALLOCATE", fresh)).containsEntry("status", "CANCELLED");

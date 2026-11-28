@@ -36,6 +36,7 @@ import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
 import com.liroam.pricing.price.ShellPriceWriter;
 import com.liroam.refund.CommissionReversal;
+import com.liroam.refund.ShellRefundGateway;
 import com.liroam.refund.config.LiroamRefundAutoConfiguration;
 import com.liroam.schema.LiroamSchemaAutoConfiguration;
 import com.liroam.shell.distribution.ShellAgentDirectory;
@@ -50,9 +51,15 @@ import com.liroam.shell.order.ShellShipping;
 import com.liroam.shell.order.OrderPaidFulfillmentListener;
 import com.liroam.shell.order.PaidOrderCompensationScanner;
 import com.liroam.shell.order.TradeIntoDbListener;
+import com.liroam.shell.refund.ShellOriginalRefunds;
 import com.liroam.shell.security.ShellCurrentActor;
 
 import cn.lili.cache.Cache;
+import cn.lili.common.properties.RocketmqCustomProperties;
+import cn.lili.modules.order.aftersale.service.AfterSaleService;
+import cn.lili.modules.order.aftersale.support.AfterSaleOrderItemSyncSupport;
+import cn.lili.modules.payment.kit.RefundSupport;
+import cn.lili.modules.payment.service.RefundLogService;
 import cn.lili.modules.goods.service.GoodsService;
 import cn.lili.modules.goods.service.GoodsSkuService;
 import cn.lili.modules.member.service.MemberService;
@@ -91,6 +98,11 @@ class ShellBridgeWiringTest {
                 .withBean(MemberService.class, () -> mock(MemberService.class))
                 .withBean(StoreService.class, () -> mock(StoreService.class))
                 .withBean(FreightTemplateService.class, () -> mock(FreightTemplateService.class))
+                .withBean(AfterSaleService.class, () -> mock(AfterSaleService.class))
+                .withBean(AfterSaleOrderItemSyncSupport.class, () -> mock(AfterSaleOrderItemSyncSupport.class))
+                .withBean(RefundSupport.class, () -> mock(RefundSupport.class))
+                .withBean(RefundLogService.class, () -> mock(RefundLogService.class))
+                .withBean(RocketmqCustomProperties.class, RocketmqCustomProperties::new)
                 .withPropertyValues(TestKeys.properties());
     }
 
@@ -120,6 +132,7 @@ class ShellBridgeWiringTest {
             assertThat(ctx.getBean(MenuParking.class)).isInstanceOf(ShellMenuParking.class);
             assertThat(ctx.getBean(com.liroam.ops.feature.SkuPromotions.class)).isInstanceOf(com.liroam.shell.feature.ShellSkuPromotions.class);
             assertThat(ctx.getBean(ShellFeatures.class).sync()).as("功能开关经壳菜单端口同步").containsOnlyKeys(MenuParking.Menu.values());
+            assertThat(ctx.getBean(ShellRefundGateway.class)).isInstanceOf(ShellOriginalRefunds.class);
         });
     }
 

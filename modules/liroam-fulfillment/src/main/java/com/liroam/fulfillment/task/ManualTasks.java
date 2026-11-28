@@ -29,6 +29,8 @@ public class ManualTasks {
         RECON_DIFF,
         /** 退款流程中需人工处理（如未开始的加包无法撤销）。 */
         REFUND_EXCEPTION,
+        /** 原路退款失败、无订单实付快照或提交后无结果：核对支付平台后在退款页重试或确认已退。 */
+        REFUND_FAILED,
         /** 旅行卡已全部交码，但壳订单含实体卡或其它商品，需运营录物流发货。 */
         SHELL_SHIPPING,
         /** 渠道单有 SKU 未映射到本站旅行卡 SKU；补映射后在渠道订单页重放。 */
@@ -86,6 +88,12 @@ public class ManualTasks {
     public List<TaskView> views(Status status) {
         return list(status).stream().map(t -> new TaskView(t.id(), t.kind().name(), t.refType(), t.refId(), t.status().name(), t.note(),
                 DisplayTime.format(UtcColumns.fromColumn(t.createdAt())), DisplayTime.format(UtcColumns.fromColumn(t.updatedAt())))).toList();
+    }
+
+    /** 问题在业务侧已了结（如退款已重试成功）：把该对象该类的 OPEN 待办都关掉。 */
+    public void resolveOpen(Kind kind, String refType, Object refId, String note, String actor) {
+        jdbc.sql("SELECT id FROM lr_manual_task WHERE kind = ? AND ref_type = ? AND ref_id = ? AND status = 'OPEN'")
+                .params(kind.name(), refType, String.valueOf(refId)).query(Long.class).list().forEach(id -> resolve(id, note, actor));
     }
 
     public void resolve(long id, String note, String actor) {

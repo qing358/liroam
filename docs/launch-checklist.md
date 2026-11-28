@@ -10,6 +10,7 @@
 | 4 | 每个启用供应商都有真适配器、过契约套件 | `SupplierAdapterContractTest` 对真适配器全绿；`lr_supplier.adapter_key` 不含 `mock-` |
 | 5 | 汇率来源为真来源 | 后台「定价与汇率」`fxSource` 不是 mock；同步任务有成功记录 |
 | 6 | 退款规则为客户确认值 | `lr_refund_rule` 不是 dev 默认规则（`liroam/dev-seed/refund-rules.sql` 只给 dev/test） |
+| 6a | 原路退款 | 启动日志与装配里 `ShellRefundGateway` 是壳实现（不是 `OfflineRefundGateway`）；微信退款回调地址公网可达；沙箱按余额、支付宝、微信各退一单（含一笔部分退款）：退款单「退款中」→「已退款」，壳 `li_refund_log.is_refund=1`、买家资金到账；告警 `REFUND_FAILED`（严重）、`REFUND_PENDING_STALE` 接值班。本期不做真实扣款 / 退款（用户决定），本机只验余额全链；支付宝 / 微信只有单测（`AliPayPluginRefundTest` 证书模式验签、`WechatRefundNotifyTest` 回调验签解密） |
 | 7 | 演示数据未进生产库 | 生产库无 `SUP_A`/`SUP_B` 供应商、无 `li_goods.id` 落在 `9100000000000000001–9100000000000009999` |
 | 8 | 引用壳列宽 | `ShellReferenceLengthTest` 绿（壳 ID / 单号生成长度 ≤ 64） |
 | 9 | 自有接口挂载面 | buyer-api 只注册 `/buyer/liroam/**`，manager-api 只注册 `/manager/liroam/**`（`liroam.web.surface`） |

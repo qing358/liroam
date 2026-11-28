@@ -20,7 +20,7 @@ import com.liroam.refund.RefundRules;
 import com.liroam.refund.RefundRules.Rule;
 import com.liroam.refund.RefundRules.RuleInput;
 
-/** 后台退款：列表、审批/驳回/完成（钱已退），退款规则查看与修改（改即新版本）。 */
+/** 后台退款：列表、审批/驳回；原路退款转人工后重试或确认已退（兜底）；退款规则查看与修改（改即新版本）。 */
 @RestController
 @RequestMapping("/manager/liroam")
 public class ManagerRefundController {
@@ -50,6 +50,11 @@ public class ManagerRefundController {
     @PostMapping("/refunds/{id}/reject")
     public ApiResult<RefundCaseView> reject(@PathVariable long id) {
         return ApiResult.ok(cases.reject(id, actor.requireOperator()));
+    }
+
+    @PostMapping("/refunds/{id}/retry")
+    public ApiResult<RefundCaseView> retry(@PathVariable long id) {
+        return ApiResult.ok(cases.retryRefund(id, actor.requireOperator()));
     }
 
     @PostMapping("/refunds/{id}/complete")

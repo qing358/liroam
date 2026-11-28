@@ -43,11 +43,21 @@
         <el-table-column label="申请时间" min-width="140">
           <template #default="{ row }">{{ pick(row, "createdText", "createdAt") }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="190" fixed="right" align="center">
+        <el-table-column label="原路退款失败原因" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
-            <el-button link type="primary" @click="act(row, 'approve')">批准</el-button>
-            <el-button link type="danger" @click="act(row, 'reject')">驳回</el-button>
-            <el-button link type="primary" @click="act(row, 'complete')">退款完成</el-button>
+            <el-text v-if="row.refundError" type="danger">{{ row.refundError }}</el-text>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="200" fixed="right" align="center">
+          <template #default="{ row }">
+            <template v-if="row.status === 'HELD'">
+              <el-button link type="primary" @click="act(row, 'approve')">批准</el-button>
+              <el-button link type="danger" @click="act(row, 'reject')">驳回</el-button>
+            </template>
+            <template v-else-if="row.status === 'REFUNDING' && row.refundError">
+              <el-button v-if="row.refundBasis === 'SNAPSHOT'" link type="primary" @click="act(row, 'retry')">重试原路退款</el-button>
+              <el-button link type="warning" @click="act(row, 'complete')">确认已退</el-button>
+            </template>
           </template>
         </el-table-column>
       </el-table>
@@ -66,16 +76,16 @@ defineOptions({ name: "liroam-refund-cases" });
 
 const REFUND_STATUSES = [
   { value: "HELD", label: "待审核" },
-  { value: "APPROVED", label: "已批准" },
-  { value: "EXECUTING", label: "执行中" },
-  { value: "DONE", label: "已完成" },
-  { value: "REJECTED", label: "已驳回" },
-  { value: "RELEASED", label: "已撤销" },
+  { value: "EXECUTING", label: "卡动作执行中" },
+  { value: "REFUNDING", label: "退款中" },
+  { value: "DONE", label: "已退款" },
+  { value: "RELEASED", label: "未通过" },
 ];
 const ACTIONS = {
-  approve: { label: "批准", tip: "批准后按退款规则下发卡动作（停用/终止/取消）。" },
+  approve: { label: "批准", tip: "批准后按退款规则下发卡动作（停用/终止/取消），卡动作完成后自动按原支付方式退款。" },
   reject: { label: "驳回", tip: "驳回后解除这张卡的售后冻结。" },
-  complete: { label: "标记退款完成", tip: "确认款项已退回买家；卡进入终态，池卡按规则归还或作废。" },
+  retry: { label: "重试原路退款", tip: "请先在支付平台确认这笔钱确实没有退出，再重试，避免重复退款。" },
+  complete: { label: "确认已退", tip: "仅在支付平台手工退款后使用：卡进入终态，池卡按规则归还或作废，并冲正佣金。" },
 };
 
 const status = ref("");

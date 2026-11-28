@@ -239,7 +239,7 @@ class CommissionLedgerTest {
         RefundCaseView rc = f.refunds.apply(card, null, "m-buyer", "不想要了");
         f.refunds.approve(rc.id(), OP);
         f.h.drain();
-        f.refunds.complete(rc.id(), OP);
+        f.refunds.settle(rc.id());
 
         assertThat(f.h.status("lr_card_asset", card)).isIn("TERMINATED", "CANCELLED");
         assertThat(f.accruals.runOnce(50)).isZero();
@@ -257,7 +257,7 @@ class CommissionLedgerTest {
         assertThat(rc.decision()).isEqualTo("NEED_APPROVAL");
         f.refunds.approve(rc.id(), OP);
         f.h.drain();
-        f.refunds.complete(rc.id(), OP);
+        f.refunds.settle(rc.id());
 
         assertThat(f.h.status("lr_card_asset", card)).isEqualTo("TERMINATED");
         assertThat(f.amounts("D1", "REVERSE")).containsExactly(-800L);
@@ -287,7 +287,7 @@ class CommissionLedgerTest {
         assertThat(rc.decision()).isEqualTo("DEFAULT_REJECT");
         f.refunds.approve(rc.id(), OP);
         f.h.drain();
-        f.refunds.complete(rc.id(), OP);
+        f.refunds.settle(rc.id());
 
         assertThat(f.h.status("lr_card_asset", card)).isEqualTo("TERMINATED");
         assertThat(f.amounts("D1", "REVERSE")).containsExactly(-800L);
@@ -314,7 +314,7 @@ class CommissionLedgerTest {
             RefundCaseView rc = f.refunds.apply(card, null, "m-buyer", null);
             f.refunds.approve(rc.id(), OP);
             f.h.drain();
-            f.refunds.complete(rc.id(), OP);
+            f.refunds.settle(rc.id());
         }
 
         // 三张卡退款 3334 / 3333 / 3333：冲正 333 / 333 / 末笔轧差 334
@@ -334,7 +334,7 @@ class CommissionLedgerTest {
         RefundCaseView rc = f.refunds.apply(undelivered, null, "m-buyer", null);
         f.refunds.approve(rc.id(), OP);
         f.h.drain();
-        f.refunds.complete(rc.id(), OP);
+        f.refunds.settle(rc.id());
 
         f.accruals.runOnce(50);
         assertThat(f.amounts("D1", "ACCRUE")).containsExactly(500L);

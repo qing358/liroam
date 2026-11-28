@@ -6,6 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterAll;
@@ -27,10 +31,12 @@ import com.liroam.common.web.LiroamApiExceptionHandler;
 import com.liroam.common.web.UserFacingException;
 import com.liroam.fulfillment.card.CardActions;
 import com.liroam.fulfillment.poll.CardRefresh;
+import com.liroam.fulfillment.task.ManualTasks;
 import com.liroam.fulfillment.testing.FulfillmentHarness;
 import com.liroam.refund.AuditOnlyCommissionReversal;
 import com.liroam.refund.RefundCases;
 import com.liroam.refund.RefundRules;
+import com.liroam.refund.ShellRefundGateway;
 
 /** 买家申请退款与后台退款/规则接口的 HTTP 形状：壳同款返回包、分页字段、后台行平铺、业务拒绝走 success=false + 中文提示。 */
 class RefundControllersTest {
@@ -57,8 +63,27 @@ class RefundControllersTest {
         }
     }
 
+    /** 原路退款替身：按预设结果返回，已提交（非失败）的只返回进度。 */
+    static final class StubGateway implements ShellRefundGateway {
+
+        final Map<Long, Result> submitted = new HashMap<>();
+        volatile Result next = new Result(Outcome.PENDING, null);
+
+        @Override
+        public Result refund(long refundCaseId, String orderSn, String orderItemSn, long amountFen, String reason) {
+            return submitted.computeIfAbsent(refundCaseId, id -> next);
+        }
+
+        @Override
+        public Optional<Result> progress(long refundCaseId) {
+            return Optional.ofNullable(submitted.get(refundCaseId));
+        }
+    }
+
     private static FulfillmentHarness h;
     private static final FakeActor actor = new FakeActor();
+    private static final StubGateway gateway = new StubGateway();
+    private static RefundCases cases;
     private static MockMvc buyer;
     private static MockMvc manager;
 
@@ -69,8 +94,8 @@ class RefundControllersTest {
         AuditLog audit = h.bean(AuditLog.class);
         TransactionTemplate tx = new TransactionTemplate(h.bean(PlatformTransactionManager.class));
         RefundRules rules = new RefundRules(tx, jdbc, audit);
-        RefundCases cases = new RefundCases(tx, jdbc, rules, h.bean(CardActions.class), h.bean(CardRefresh.class),
-                new AuditOnlyCommissionReversal(audit), h.bean(Settings.class), audit, h.clock);
+        cases = new RefundCases(tx, jdbc, rules, h.bean(CardActions.class), h.bean(CardRefresh.class), new AuditOnlyCommissionReversal(audit),
+                gateway, h.bean(ManualTasks.class), h.bean(Settings.class), audit, h.clock);
         buyer = MockMvcBuilders.standaloneSetup(new BuyerRefundController(actor, cases)).setControllerAdvice(new LiroamApiExceptionHandler()).build();
         manager = MockMvcBuilders.standaloneSetup(new ManagerRefundController(actor, cases, rules))
                 .setControllerAdvice(new LiroamApiExceptionHandler()).build();
@@ -85,10 +110,23 @@ class RefundControllersTest {
     void reset() {
         h.reset();
         h.jdbc.update("DELETE FROM lr_refund_case");
+        h.jdbc.update("DELETE FROM lr_order_line_snapshot");
         h.jdbc.update("DELETE FROM lr_refund_rule");
         RefundRules.seedDevDefaults(h.bean(DataSource.class));
+        gateway.submitted.clear();
+        gateway.next = new ShellRefundGateway.Result(ShellRefundGateway.Outcome.PENDING, null);
         actor.memberId = "m1";
         actor.operator = "manager:admin";
+    }
+
+    private void snapshotOfCard(long card, long paidFen) {
+        h.jdbc.update("""
+                INSERT INTO lr_order_line_snapshot (source_type, source_line_ref, sku_binding_id, supplier_id, card_product_id, region_id,
+                                                    region_group_id, usage_region_text, unit_price_fen, paid_fen, qty)
+                SELECT l.source_type, l.source_line_ref, b.id, b.supplier_id, b.card_product_id, b.region_id, b.region_group_id, '测试区域', ?, ?, l.qty
+                  FROM lr_card_asset c JOIN lr_fulfillment_line l ON l.id = c.fulfillment_line_id JOIN lr_sku_binding b ON b.id = l.sku_binding_id
+                 WHERE c.id = ?
+                """, paidFen, paidFen, card);
     }
 
     private long deliveredA(String order, String member) {
@@ -136,6 +174,71 @@ class RefundControllersTest {
     }
 
     @Test
+    void buyerListsOwnCardRefundsNewestFirstIncludingRefunding() throws Exception {
+        long card = deliveredA("O-L1", "m1");
+        long other = deliveredA("O-L2", "m2");
+        snapshotOfCard(card, 1200);
+        ok(applyRefund(card, "{\"reason\":\"第一次\"}"));
+        long first = h.jdbc.queryForObject("SELECT id FROM lr_refund_case WHERE card_asset_id = ?", Long.class, card);
+        ok(manager.perform(post("/manager/liroam/refunds/{id}/reject", first)));
+        ok(applyRefund(card, "{\"reason\":\"行程取消\"}"));
+        long second = h.jdbc.queryForObject("SELECT MAX(id) FROM lr_refund_case WHERE card_asset_id = ?", Long.class, card);
+        ok(manager.perform(post("/manager/liroam/refunds/{id}/approve", second)));
+        h.drain();
+        cases.settleDue(10);
+
+        ok(buyer.perform(get("/buyer/liroam/refunds").param("cardId", Long.toString(card))))
+                .andExpect(jsonPath("$.result.length()").value(2))
+                .andExpect(jsonPath("$.result[0].id").value(second))
+                .andExpect(jsonPath("$.result[0].cardAssetId").value(card))
+                .andExpect(jsonPath("$.result[0].status").value("REFUNDING"))
+                .andExpect(jsonPath("$.result[0].statusText").value("退款中"))
+                .andExpect(jsonPath("$.result[0].refundFen").value(1200))
+                .andExpect(jsonPath("$.result[0].reason").value("行程取消"))
+                .andExpect(jsonPath("$.result[0].refundError").doesNotExist())
+                .andExpect(jsonPath("$.result[1].id").value(first))
+                .andExpect(jsonPath("$.result[1].status").value("RELEASED"))
+                .andExpect(jsonPath("$.result[1].statusText").value("未通过"));
+        actor.memberId = "m2";
+        ok(buyer.perform(get("/buyer/liroam/refunds").param("cardId", Long.toString(other)))).andExpect(jsonPath("$.result.length()").value(0));
+
+        actor.memberId = "m1";
+        refused(buyer.perform(get("/buyer/liroam/refunds").param("cardId", Long.toString(other))), "找不到这张卡");
+        actor.memberId = null;
+        refused(buyer.perform(get("/buyer/liroam/refunds").param("cardId", Long.toString(card))), "请先登录");
+    }
+
+    @Test
+    void buyerListsAllOwnRefundsWhenCardIdOmitted() throws Exception {
+        long cardA = deliveredA("O-L3", "m1");
+        long cardB = deliveredA("O-L4", "m1");
+        long others = deliveredA("O-L5", "m2");
+        ok(applyRefund(cardA, "{}"));
+        actor.memberId = "m2";
+        ok(applyRefund(others, "{}"));
+        actor.memberId = "m1";
+        ok(applyRefund(cardB, "{}"));
+        long onA = h.jdbc.queryForObject("SELECT id FROM lr_refund_case WHERE card_asset_id = ?", Long.class, cardA);
+        long onB = h.jdbc.queryForObject("SELECT id FROM lr_refund_case WHERE card_asset_id = ?", Long.class, cardB);
+
+        ok(buyer.perform(get("/buyer/liroam/refunds")))
+                .andExpect(jsonPath("$.result.length()").value(2))
+                .andExpect(jsonPath("$.result[0].id").value(onB))
+                .andExpect(jsonPath("$.result[0].cardAssetId").value(cardB))
+                .andExpect(jsonPath("$.result[0].statusText").value("待审核"))
+                .andExpect(jsonPath("$.result[1].id").value(onA))
+                .andExpect(jsonPath("$.result[1].cardAssetId").value(cardA));
+        ok(buyer.perform(get("/buyer/liroam/refunds").param("cardId", Long.toString(cardA))))
+                .andExpect(jsonPath("$.result.length()").value(1))
+                .andExpect(jsonPath("$.result[0].id").value(onA));
+
+        actor.memberId = "m3";
+        ok(buyer.perform(get("/buyer/liroam/refunds"))).andExpect(jsonPath("$.result.length()").value(0));
+        actor.memberId = null;
+        refused(buyer.perform(get("/buyer/liroam/refunds")), "请先登录");
+    }
+
+    @Test
     void managerListsApprovesAndCompletesRefunds() throws Exception {
         long card = deliveredA("O-3", "m1");
         long rejected = deliveredA("O-4", "m1");
@@ -168,8 +271,14 @@ class RefundControllersTest {
 
         ok(manager.perform(post("/manager/liroam/refunds/{id}/reject", rejectedId))).andExpect(jsonPath("$.result.status").value("RELEASED"));
         ok(manager.perform(post("/manager/liroam/refunds/{id}/approve", id))).andExpect(jsonPath("$.result.status").value("EXECUTING"));
-        refused(manager.perform(post("/manager/liroam/refunds/{id}/complete", id)), "停卡指令还未执行完成，请稍后再完成退款");
+        refused(manager.perform(post("/manager/liroam/refunds/{id}/complete", id)), "这笔退款退款处理中，不能完成");
         h.drain();
+        cases.settleDue(10);
+        ok(manager.perform(get("/manager/liroam/refunds").param("status", "REFUNDING")))
+                .andExpect(jsonPath("$.result.records[0].id").value(id))
+                .andExpect(jsonPath("$.result.records[0].statusText").value("退款中"))
+                .andExpect(jsonPath("$.result.records[0].refundError").value("没有订单实付快照，请核对金额后在支付平台手工退款"));
+        refused(manager.perform(post("/manager/liroam/refunds/{id}/retry", id)), "这笔退款没有订单实付快照，不能原路退回，请在支付平台手工退款后确认已退");
         ok(manager.perform(post("/manager/liroam/refunds/{id}/complete", id))).andExpect(jsonPath("$.result.status").value("DONE"))
                 .andExpect(jsonPath("$.result.statusText").value("已退款"));
         assertThat(h.count("lr_audit_log WHERE action = 'COMMISSION_REVERSAL_DEFERRED' AND target_id = ?", Long.toString(id))).isEqualTo(1);

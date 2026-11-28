@@ -18,6 +18,7 @@ import com.wechat.pay.java.service.refund.RefundService;
 import com.wechat.pay.java.service.refund.model.AmountReq;
 import com.wechat.pay.java.service.refund.model.CreateRequest;
 import com.wechat.pay.java.service.refund.model.Refund;
+import com.wechat.pay.java.service.refund.model.RefundNotification;
 import com.wechat.pay.java.service.refund.model.Status;
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
@@ -118,16 +119,17 @@ public class WechatRefundSupport {
         NotificationParser parser = new NotificationParser(config);
 
         try {
-            Refund refund = parser.parse(requestParam, Refund.class);
+            // 一笔支付可多次部分退款，transaction_id 不唯一，只能按商户退款单号对流水
+            RefundNotification refund = parser.parse(requestParam, RefundNotification.class);
             RefundLog refundLog = refundLogService.getOne(new LambdaQueryWrapper<RefundLog>()
-                    .eq(RefundLog::getPaymentReceivableNo, refund.getTransactionId()));
-            if (refundLog != null) {
-                if (refund.getStatus() != null && Status.SUCCESS.equals(refund.getStatus())) {
+                    .eq(RefundLog::getOutOrderNo, refund.getOutRefundNo()));
+            if (refundLog != null && !Boolean.TRUE.equals(refundLog.getIsRefund())) {
+                if (Status.SUCCESS.equals(refund.getRefundStatus())) {
                     refundLog.setIsRefund(true);
                     refundLog.setReceivableNo(refund.getRefundId());
                 } else {
                     refundLog.setIsRefund(false);
-                    refundLog.setErrorMessage("微信退款异步通知非成功状态: " + refund.getStatus());
+                    refundLog.setErrorMessage("微信退款异步通知非成功状态: " + refund.getRefundStatus());
                 }
                 refundLogService.saveOrUpdate(refundLog);
             }

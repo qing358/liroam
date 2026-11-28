@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
@@ -19,6 +21,7 @@ import com.liroam.fulfillment.testing.FulfillmentHarness;
 import com.liroam.fulfillment.testing.TestCatalog;
 import com.liroam.refund.RefundCases;
 import com.liroam.refund.RefundRules;
+import com.liroam.refund.ShellRefundGateway;
 import com.liroam.refund.config.LiroamRefundAutoConfiguration;
 
 /** 佣金集成测试装配：履约两形状假上游 + 真退款模块 + 佣金模块；代理链用内存替身。 */
@@ -56,6 +59,23 @@ final class CommissionFixture implements AutoCloseable {
         }
     }
 
+    /** 原路退款替身：提交即到账（同余额支付），已提交的只回进度。 */
+    static final class InstantRefunds implements ShellRefundGateway {
+
+        private final Set<Long> refunded = ConcurrentHashMap.newKeySet();
+
+        @Override
+        public Result refund(long refundCaseId, String orderSn, String orderItemSn, long amountFen, String reason) {
+            refunded.add(refundCaseId);
+            return new Result(Outcome.SUCCEEDED, null);
+        }
+
+        @Override
+        public Optional<Result> progress(long refundCaseId) {
+            return refunded.contains(refundCaseId) ? Optional.of(new Result(Outcome.SUCCEEDED, null)) : Optional.empty();
+        }
+    }
+
     final FulfillmentHarness h;
     final TestCatalog c;
     final FakeAgents agents;
@@ -80,6 +100,7 @@ final class CommissionFixture implements AutoCloseable {
         FakeAgents agents = new FakeAgents();
         FulfillmentHarness h = FulfillmentHarness.start(module, Map.of(), context -> {
             context.registerBean(AgentDirectory.class, () -> agents);
+            context.registerBean(ShellRefundGateway.class, InstantRefunds::new);
             context.register(LiroamCommissionAutoConfiguration.class, LiroamRefundAutoConfiguration.class);
         });
         return new CommissionFixture(h, agents);

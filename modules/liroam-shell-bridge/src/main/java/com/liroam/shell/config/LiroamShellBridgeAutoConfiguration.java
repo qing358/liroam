@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -50,9 +51,16 @@ import com.liroam.shell.order.PaidOrderFulfillment;
 import com.liroam.shell.order.ShellPaidOrders;
 import com.liroam.shell.order.TradeIntoDbListener;
 import com.liroam.shell.order.TradeOrderPreparation;
+import com.liroam.refund.ShellRefundGateway;
+import com.liroam.shell.refund.ShellOriginalRefunds;
 import com.liroam.shell.security.ShellCurrentActor;
 
 import cn.lili.cache.Cache;
+import cn.lili.common.properties.RocketmqCustomProperties;
+import cn.lili.modules.order.aftersale.service.AfterSaleService;
+import cn.lili.modules.order.aftersale.support.AfterSaleOrderItemSyncSupport;
+import cn.lili.modules.payment.kit.RefundSupport;
+import cn.lili.modules.payment.service.RefundLogService;
 import cn.lili.modules.goods.service.GoodsService;
 import cn.lili.modules.goods.service.GoodsSkuService;
 import cn.lili.modules.member.service.MemberService;
@@ -64,7 +72,7 @@ import cn.lili.modules.store.service.StoreService;
 import cn.lili.modules.system.service.LogisticsService;
 
 /**
- * 壳挂接点（domain-design §5）：H1/H1′ 支付收单与补偿扫描、H2 交易落库校验与快照、H5 发货回写与物流轨迹、H7 售价写回、K5 自营店身份发布商品、H9 代理（分销员）只读、支付日对账读已支付订单、功能开关的菜单停放，以及操作人、会员手机号端口。
+ * 壳挂接点（domain-design §5）：H1/H1′ 支付收单与补偿扫描、H2 交易落库校验与快照、H5 发货回写与物流轨迹、H7 售价写回、K5 自营店身份发布商品、H9 代理（分销员）只读、支付日对账读已支付订单、功能开关的菜单停放、退款单原路退回（K6），以及操作人、会员手机号端口。
  * worker 类任务只在 {@code liroam.worker.enabled=true} 的进程（manager-api）开。
  */
 @AutoConfiguration(after = { LiroamFulfillmentAutoConfiguration.class, LiroamPricingAutoConfiguration.class },
@@ -85,6 +93,14 @@ public class LiroamShellBridgeAutoConfiguration {
     @Bean
     ShellPayments liroamShellPaidOrders(JdbcClient liroamJdbcClient) {
         return new ShellPaidOrders(liroamJdbcClient);
+    }
+
+    @Bean
+    ShellRefundGateway liroamShellOriginalRefunds(PlatformTransactionManager transactionManager, OrderService orderService,
+            OrderItemService orderItemService, AfterSaleService afterSaleService, AfterSaleOrderItemSyncSupport afterSaleOrderItemSyncSupport,
+            RefundSupport refundSupport, RefundLogService refundLogService, ApplicationEventPublisher events, RocketmqCustomProperties mq) {
+        return new ShellOriginalRefunds(new TransactionTemplate(transactionManager), orderService, orderItemService, afterSaleService,
+                afterSaleOrderItemSyncSupport, refundSupport, refundLogService, events, mq, Clock.systemUTC());
     }
 
     @Bean

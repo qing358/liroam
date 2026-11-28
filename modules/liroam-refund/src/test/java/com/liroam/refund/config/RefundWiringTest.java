@@ -20,8 +20,12 @@ import com.liroam.common.web.CurrentActor;
 import com.liroam.fulfillment.config.LiroamFulfillmentAutoConfiguration;
 import com.liroam.refund.AuditOnlyCommissionReversal;
 import com.liroam.refund.CommissionReversal;
+import com.liroam.refund.OfflineRefundGateway;
+import com.liroam.refund.RefundAlerts;
 import com.liroam.refund.RefundCases;
 import com.liroam.refund.RefundRules;
+import com.liroam.refund.RefundSchedules;
+import com.liroam.refund.ShellRefundGateway;
 import com.liroam.refund.web.BuyerRefundController;
 import com.liroam.refund.web.ManagerRefundController;
 import com.liroam.schema.testing.ItSchema;
@@ -60,6 +64,16 @@ class RefundWiringTest {
                 .hasSingleBean(RefundRules.class).hasSingleBean(RefundCases.class)
                 .getBean(CommissionReversal.class).isInstanceOf(AuditOnlyCommissionReversal.class));
         plain().run(ctx -> assertThat(ctx).doesNotHaveBean(BuyerRefundController.class).doesNotHaveBean(ManagerRefundController.class));
+    }
+
+    @Test
+    void refundGatewayDefaultsToOfflineAndShellImplementationReplacesIt_schedulesOnlyOnWorker() {
+        plain().run(ctx -> assertThat(ctx).hasNotFailed().hasSingleBean(RefundAlerts.class).doesNotHaveBean(RefundSchedules.class)
+                .getBean(ShellRefundGateway.class).isInstanceOf(OfflineRefundGateway.class));
+        ShellRefundGateway shell = mock(ShellRefundGateway.class);
+        plain().withBean(ShellRefundGateway.class, () -> shell).withPropertyValues("liroam.worker.enabled=true").run(ctx -> assertThat(ctx)
+                .hasNotFailed().hasSingleBean(RefundSchedules.class).hasSingleBean(ShellRefundGateway.class)
+                .getBean(ShellRefundGateway.class).isSameAs(shell));
     }
 
     @Test
