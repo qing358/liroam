@@ -28,6 +28,8 @@ import com.liroam.fulfillment.config.LiroamFulfillmentAutoConfiguration;
 import com.liroam.fulfillment.courier.CardTracking;
 import com.liroam.ops.OpsSchedules;
 import com.liroam.ops.config.LiroamOpsAutoConfiguration;
+import com.liroam.ops.feature.MenuParking;
+import com.liroam.ops.feature.ShellFeatures;
 import com.liroam.ops.recon.ShellPayments;
 import com.liroam.pricing.config.LiroamPricingAutoConfiguration;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
@@ -36,6 +38,7 @@ import com.liroam.refund.CommissionReversal;
 import com.liroam.refund.config.LiroamRefundAutoConfiguration;
 import com.liroam.schema.LiroamSchemaAutoConfiguration;
 import com.liroam.shell.distribution.ShellAgentDirectory;
+import com.liroam.shell.feature.ShellMenuParking;
 import com.liroam.shell.goods.ShellGoodsSkus;
 import com.liroam.shell.goods.ShellSkuPriceWriter;
 import com.liroam.shell.logistics.ShellCourierTracking;
@@ -107,6 +110,8 @@ class ShellBridgeWiringTest {
             assertThat(ctx.getBean(CommissionReversal.class)).isInstanceOf(CommissionLedger.class);
             assertThat(ctx.getBean(ShellPayments.class)).isInstanceOf(ShellPaidOrders.class);
             assertThat(ctx.getBean(MemberPhones.class)).isInstanceOf(ShellMemberPhones.class);
+            assertThat(ctx.getBean(MenuParking.class)).isInstanceOf(ShellMenuParking.class);
+            assertThat(ctx.getBean(ShellFeatures.class).sync()).as("功能开关经壳菜单端口同步").containsOnlyKeys(MenuParking.Menu.values());
         });
     }
 

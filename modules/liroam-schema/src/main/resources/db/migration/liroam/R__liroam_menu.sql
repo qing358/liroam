@@ -85,6 +85,10 @@ INSERT INTO lr_tmp_menu_seed (id, level, name, title, parent_id, path, front_rou
     (9100000000000000182, 2, 'liroamReconciliation', '日对账', '9100000000000000180', 'liroam-reconciliation', 'liroam/ops/Reconciliation', 'md-analytics', 1,
         '/manager/liroam/recon*', '支付渠道与供应商日对账、差异处理'),
 
+    -- 设置 › 系统设置（底座分组）
+    (9100000000000000190, 2, 'liroamShellFeatures', '功能开关', '1349237129847005184', 'liroam-shell-features', 'liroam/features/ShellFeatures', 'md-switch', 9,
+        '/manager/liroam/features*', '关掉不用的底座功能：菜单停放、买家端入口隐藏与接口拦截'),
+
     -- 运维 › 系统监控（底座分组）
     (9100000000000000151, 2, 'liroamOpsAlerts', '运营告警', '1349237928434098176', 'liroam-ops-alerts', 'liroam/ops/OpsAlerts', 'md-warning', 0.1,
         '/manager/liroam/ops*', '指令重试、限流、人工积压、交码超时、轮询滞后、回写失败、汇率过期'),

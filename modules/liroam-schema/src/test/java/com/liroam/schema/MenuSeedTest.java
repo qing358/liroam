@@ -49,6 +49,7 @@ class MenuSeedTest {
                 "运营/分销管理/佣金策略", "运营/分销管理/佣金与提现",
                 "统计/统计/经营毛利",
                 "财务/流水/收款记录", "财务/流水/退款流水", "财务/对账/日对账",
+                "设置/系统设置/功能开关",
                 "运维/系统监控/运营告警", "运维/系统监控/运维概览");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_menu WHERE " + OURS + " AND level = 0", Integer.class))
                 .as("不再有旅行卡顶栏").isZero();
@@ -63,7 +64,7 @@ class MenuSeedTest {
                 .as("财务排在统计之后").containsExactly("订单", "商品", "运营", "统计", "财务", "设置", "运维");
 
         List<Map<String, Object>> leaves = jdbc.queryForList("SELECT name, path, front_route, permission FROM li_menu WHERE " + OURS + " AND level = 2");
-        assertThat(leaves).hasSize(16).allSatisfy(leaf -> {
+        assertThat(leaves).hasSize(17).allSatisfy(leaf -> {
             assertThat((String) leaf.get("front_route")).startsWith("liroam/");
             assertThat((String) leaf.get("path")).startsWith("liroam-");
             assertThat((String) leaf.get("permission")).startsWith("/manager/liroam/");
@@ -120,6 +121,7 @@ class MenuSeedTest {
                   (1367044657296441344, 1, 'association', '关联管理', '1367039950368800768', 1.00, 'Main', '/'),
                   (1374173575405109248, 1, 'distributionManager', '分销管理', '1367040599596728320', 1.00, 'Main', '/'),
                   (1367052616634204160, 1, 'statistics', '统计', '1367040819248234496', 0.00, 'Main', '/'),
+                  (1349237129847005184, 1, 'sys', '系统设置', '1348810750596767744', 1.00, 'Main', '/sys'),
                   (1349237928434098176, 1, 'log', '系统监控', '1348810864748945408', 1.00, 'Main', '/log'),
                   (1372808148565360640, 2, 'paymentLog', '收款记录', '1372807928452481024', 1.00, 'order/flow/paymentLog', 'paymentLog'),
                   (1372808352295288832, 2, 'refundLog', '退款流水', '1372807928452481024', 2.00, 'order/flow/refundLog', 'refundLog')""");

@@ -1,6 +1,7 @@
 package com.liroam.ops.config;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.util.Optional;
 
@@ -23,6 +24,9 @@ import com.liroam.common.web.UserFacingException;
 import com.liroam.common.web.WebSurface;
 import com.liroam.fulfillment.config.LiroamFulfillmentAutoConfiguration;
 import com.liroam.ops.OpsSchedules;
+import com.liroam.ops.feature.FeatureMenuStartupSync;
+import com.liroam.ops.feature.MenuParking;
+import com.liroam.ops.feature.ShellFeatures;
 import com.liroam.ops.health.OpsOverview;
 import com.liroam.ops.keys.DataKeyRotation;
 import com.liroam.ops.notify.ExpiryReminders;
@@ -34,7 +38,10 @@ import com.liroam.ops.recon.ReconRuns;
 import com.liroam.ops.recon.ShellPayments;
 import com.liroam.ops.recon.SupplierReconciliation;
 import com.liroam.ops.report.OpsReports;
+import com.liroam.ops.web.BuyerFeatureController;
+import com.liroam.ops.web.BuyerFeatureGate;
 import com.liroam.ops.web.BuyerNotificationController;
+import com.liroam.ops.web.ManagerFeatureController;
 import com.liroam.ops.web.ManagerOpsController;
 import com.liroam.ops.web.ManagerOpsHealthController;
 import com.liroam.schema.SealedTables;
@@ -104,6 +111,21 @@ public class LiroamOpsAutoConfiguration {
         return new DataKeyRotation(liroamJdbcClient, liroamSensitiveCipher, SealedTables.ALL, liroamAuditLog);
     }
 
+    /** 菜单停放 {@link MenuParking} 由 shell-bridge 提供；buyer API 拦截读的已关前缀缓存 {@code liroam.features.api-cache-ttl}（默认 10 秒）。 */
+    @Bean
+    ShellFeatures liroamShellFeatures(PlatformTransactionManager transactionManager, JdbcClient liroamJdbcClient, AuditLog liroamAuditLog,
+            ObjectProvider<MenuParking> parking, Environment env) {
+        return new ShellFeatures(liroamJdbcClient, new TransactionTemplate(transactionManager), liroamAuditLog,
+                Optional.ofNullable(parking.getIfAvailable()), Clock.systemUTC(),
+                env.getProperty("liroam.features.api-cache-ttl", Duration.class, Duration.ofSeconds(10)));
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = WebSurface.PROPERTY, havingValue = WebSurface.MANAGER)
+    FeatureMenuStartupSync liroamFeatureMenuStartupSync(ShellFeatures liroamShellFeatures) {
+        return new FeatureMenuStartupSync(liroamShellFeatures);
+    }
+
     @Bean
     @ConditionalOnProperty(name = "liroam.worker.enabled", havingValue = "true")
     OpsSchedules liroamOpsSchedules(ExpiryReminders liroamExpiryReminders) {
@@ -118,6 +140,16 @@ public class LiroamOpsAutoConfiguration {
         @Bean
         BuyerNotificationController liroamBuyerNotificationController(CurrentActor actor, Notifications liroamNotifications) {
             return new BuyerNotificationController(actor, liroamNotifications);
+        }
+
+        @Bean
+        BuyerFeatureController liroamBuyerFeatureController(ShellFeatures liroamShellFeatures) {
+            return new BuyerFeatureController(liroamShellFeatures);
+        }
+
+        @Bean
+        BuyerFeatureGate liroamBuyerFeatureGate(ShellFeatures liroamShellFeatures) {
+            return new BuyerFeatureGate(liroamShellFeatures);
         }
     }
 
@@ -136,6 +168,11 @@ public class LiroamOpsAutoConfiguration {
         ManagerOpsHealthController liroamManagerOpsHealthController(CurrentActor actor, OpsOverview liroamOpsOverview,
                 DataKeyRotation liroamDataKeyRotation) {
             return new ManagerOpsHealthController(actor, liroamOpsOverview, liroamDataKeyRotation);
+        }
+
+        @Bean
+        ManagerFeatureController liroamManagerFeatureController(CurrentActor actor, ShellFeatures liroamShellFeatures) {
+            return new ManagerFeatureController(actor, liroamShellFeatures);
         }
     }
 }

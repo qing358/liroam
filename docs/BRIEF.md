@@ -93,6 +93,12 @@
 - 主题：只用浅色（关闭 color mode）；颜色只引 `shop/lilishop-ui/brand/theme.css` 的 `--lr-*`，`--ui-primary` → `--lr-primary`、`--ui-text` → `--lr-ink`，Tailwind 不另写色值；品牌闸 `scripts/brand.test.mjs` 扫描范围须含 `apps/buyer-web`（WS9 落地）。
 - 国内可达性：图标本地打包，不走 Iconify 在线接口；`@nuxt/fonts` 关闭远程字体源，用系统字体栈（PingFang SC / Noto Sans SC 优先）。
 
+## 入口归位与功能开关（P8 WS1）
+
+- 导航：自研页面挂底座顶栏（`R__liroam_menu.sql`，号段 `9100000000000000100–299` 按工作流分段，见脚本头）；「店铺」→「财务」、「日志」→「运维」、「关联管理」→「基础资料」，流水组进财务。
+- 功能开关（`liroam-ops` 的 `ShellFeatures`）：`lr_shell_feature` + `lr_shell_feature_binding`（`MANAGER_MENU` / `STORE_MENU` / `BUYER_ROUTE` / `BUYER_API`），种子 `R__liroam_shell_features.sql`（重放不改运营选的开关，绑定按文件覆盖）。关闭 = 后台 / 商家菜单行整行移到 `lr_menu_parking`（连子孙、变空的分组一并移；打开移回；manager-api 启动时按开关再同步一次）+ buyer-api 前缀拦截（HTTP 200、`code=91001`「该功能暂未开放」，`ApiResult.FEATURE_DISABLED`）+ `GET /buyer/liroam/features` 匿名给已关的功能与买家路由名（老买家端 / 新站据此隐藏入口）。切换只许平台管理员，写 `lr_audit_log`。后台「设置 › 系统设置 › 功能开关」。
+- 拦不住的口子：积分兑换 / 拼团 / 秒杀下单走通用 `/buyer/trade/carts`，只能靠不配置此类商品；壳售后申请与投诉接口已拦。
+
 ## 工程方法
 
 见 `.cursor/rules/cross-project-dev.mdc` 与知识库《跨项目开工约定》。

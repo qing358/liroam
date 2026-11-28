@@ -128,3 +128,7 @@ export const createMockChannelOrder = (key, body) => postRequest(mockChannel(key
 export const adjustMockStatement = (key, orderId, paidYuan) => postRequest(mockChannel(key, "/statement/adjust"), { orderId, paidYuan }, JSON_HEADERS);
 export const dropMockStatement = (key, orderId) => postRequest(mockChannel(key, "/statement/drop"), { orderId }, JSON_HEADERS);
 export const failMockWriteBacks = (key, count, rejected) => postRequest(mockChannel(key, "/writeback-faults"), { count, rejected }, JSON_HEADERS);
+
+// 功能开关（底座功能关停：菜单停放、买家端入口隐藏与接口拦截）
+export const listShellFeatures = () => getRequest("/liroam/features");
+export const switchShellFeature = (featureKey, enabled) => putRequest("/liroam/features", { featureKey, enabled }, JSON_HEADERS);

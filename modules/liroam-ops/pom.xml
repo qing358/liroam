@@ -53,11 +53,11 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- MockMvc 需要 Servlet API 与 JSON 转换器 -->
+        <!-- Servlet API：buyer API 功能拦截过滤器（壳进程自带 Tomcat）与 MockMvc -->
         <dependency>
             <groupId>org.apache.tomcat.embed</groupId>
             <artifactId>tomcat-embed-core</artifactId>
-            <scope>test</scope>
+            <scope>provided</scope>
             <exclusions>
                 <exclusion>
                     <groupId>org.apache.tomcat</groupId>

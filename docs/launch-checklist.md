@@ -38,3 +38,5 @@
 | 31 | 站内素材可访问 | 库里装修、会员图标、等级卡等按根路径 `/liroam/...` 引用：PC 三端打包自带（`public/liroam/`）；H5（uni-app，不在本仓）所在域名也要能访问同一路径（同域反代到买家 PC 静态资源或拷一份），否则 H5 首页横幅与商品占位图是破图 |
 | 32 | 新买家站对外地址与客服 | 部署环境设 `NUXT_SITE_URL=https://<生产域名>`（canonical、分享卡片、`sitemap.xml` 用它）；`NUXT_PUBLIC_SUPPORT_HOURS` / `NUXT_PUBLIC_SUPPORT_PHONE` / `NUXT_PUBLIC_SUPPORT_CHAT_URL` 填客户确认的客服时间与方式（未配不显示）；打开 `/robots.txt`、`/sitemap.xml` 地址是生产域名 |
 | 33 | 帮助中心内容 | 迁移后删 Redis `{ARTICLE_CATEGORY}_`（文章分类树缓存不过期）；运营在「文章管理」的帮助中心各分类发布正文并打开「展示」；「设备兼容」按品牌各发一篇（每行「机型 \| 支持情况 \| 说明」），机型清单来自客户 / 供应商确认，不用演示品牌；生产库无 `li_article.id` 落在 `9100000000000003100–9100000000000003199`（`deploy/dev-demo-help.sql` 演示文章） |
+| 34 | 支付方式去余额 | 壳「系统设置」`PAYMENT_SUPPORT` 各端去掉 `WALLET`（本机保留余额支付便于联调）；后台「设置 › 系统设置 › 功能开关」里「预存款」保持关闭（充值 / 提现接口返回「该功能暂未开放」） |
+| 35 | 商品自营免审、底座功能开关 | `GOODS_SETTING.goodsCheck` 与 `selfOperatedGoodsCheck` 按运营定的审核口径（基线 `selfOperatedGoodsCheck=false`，自营店发布免审）；「功能开关」逐项与功能地图一致（IM、售后、积分、优惠券、多店等默认关），切换记录在 `lr_audit_log`（`SHELL_FEATURE_SWITCH`） |
