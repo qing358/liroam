@@ -28,8 +28,10 @@ import com.liroam.fulfillment.store.SupplierCommands;
 /** 卡的读侧：买家只看自己的卡；查看激活码留敏感访问日志；后台分页筛选与详情。 */
 public class CardQueries {
 
-    /** 后台筛选；{@code keyword} 匹配卡号、属主、订单号、ICCID 尾四位。页码从 1 开始。 */
-    public record CardFilter(String status, String supplierCode, String keyword, int pageNumber, int pageSize) {
+    /**
+     * 后台筛选；{@code keyword} 匹配卡号、属主、订单号、ICCID 尾四位；{@code orderSn} 只取该订单开出的卡（加包订单的卡归原订单）。页码从 1 开始。
+     */
+    public record CardFilter(String status, String supplierCode, String keyword, String orderSn, int pageNumber, int pageSize) {
     }
 
     /** 实体卡（{@code kind = SHIPMENT}）无 {@code payload}，给物流公司与运单号。 */
@@ -88,7 +90,16 @@ public class CardQueries {
     }
 
     public List<CardView> listForMember(String memberId) {
-        List<CardRow> rows = jdbc.sql(CARD_SELECT + " WHERE c.owner_member_id = ? ORDER BY c.id DESC").param(memberId).query(CardRow.class).list();
+        return listForMember(memberId, null);
+    }
+
+    /** @param orderSn 为空 = 全部；否则只取本人该订单开出的卡，他人的订单号查不到卡 */
+    public List<CardView> listForMember(String memberId, String orderSn) {
+        String sn = blankToNull(orderSn);
+        List<CardRow> rows = sn == null
+                ? jdbc.sql(CARD_SELECT + " WHERE c.owner_member_id = ? ORDER BY c.id DESC").param(memberId).query(CardRow.class).list()
+                : jdbc.sql(CARD_SELECT + " WHERE c.owner_member_id = ? AND l.source_ref = ? ORDER BY c.id DESC").params(memberId, sn)
+                        .query(CardRow.class).list();
         return project(rows, memberId);
     }
 
@@ -150,6 +161,11 @@ public class CardQueries {
             String kw = filter.keyword().trim();
             where.append(" AND (c.card_no = ? OR c.owner_member_id = ? OR l.source_ref = ? OR c.iccid_last4 = ?)");
             args.addAll(List.of(kw, kw, kw, kw));
+        }
+        String orderSn = blankToNull(filter.orderSn());
+        if (orderSn != null) {
+            where.append(" AND l.source_ref = ?");
+            args.add(orderSn);
         }
         int size = PageResult.clampSize(filter.pageSize());
         int current = Math.max(filter.pageNumber(), 1);
@@ -215,6 +231,10 @@ public class CardQueries {
                 .filter(card -> PollTiers.pollable(card.status()))
                 .filter(card -> rules.topUpBlocker(card, memberId, card.supplierId()).isEmpty())
                 .isPresent();
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
     }
 
     private static AdminCardView admin(CardRow row, CardView view) {

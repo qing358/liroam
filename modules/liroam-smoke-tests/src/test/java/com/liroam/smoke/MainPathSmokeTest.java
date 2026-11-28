@@ -161,7 +161,7 @@ class MainPathSmokeTest {
         CardQueries queries = h.bean(CardQueries.class);
 
         myCards = queries.listForMember(MEMBER);
-        PageResult<AdminCardView> ledger = queries.page(new CardFilter(null, null, null, 1, 10));
+        PageResult<AdminCardView> ledger = queries.page(new CardFilter(null, null, null, null, 1, 10));
 
         assertThat(myCards).extracting(CardView::id).containsExactlyInAnyOrder(a1, a2, b);
         assertThat(myCards).extracting(CardView::id, CardView::supplierCode, CardView::productName, CardView::usageRegionName)

@@ -2,9 +2,9 @@ import request, { Method } from "@/plugins/request.js";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-/** 我的旅行卡列表（CardView[]） */
-export function listMyCards() {
-  return request({ url: "/buyer/liroam/cards", method: Method.GET, needToken: true });
+/** 我的旅行卡列表（CardView[]）；传 orderSn 只取本人该订单开出的卡 */
+export function listMyCards(orderSn) {
+  return request({ url: "/buyer/liroam/cards", method: Method.GET, needToken: true, params: orderSn ? { orderSn } : undefined });
 }
 
 /** 卡详情（含套餐 plans；后端按需刷新，带冷却） */

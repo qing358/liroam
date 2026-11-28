@@ -38,7 +38,7 @@ import com.liroam.fulfillment.state.KycStatus;
 import com.liroam.fulfillment.task.ManualTasks;
 import com.liroam.fulfillment.task.ManualTasks.TaskView;
 
-/** 后台卡台账：分页筛选、详情（含指令历史）、人工录码、实体卡录物流与查轨迹、发货设置、实名核验、交码导入、卡池导入、人工待办。 */
+/** 后台卡台账：分页筛选（含按订单号取卡，订单详情用）、详情（含指令历史）、人工录码、实体卡录物流与查轨迹、发货设置、实名核验、交码导入、卡池导入、人工待办。 */
 @RestController
 @RequestMapping("/manager/liroam/cards")
 public class ManagerCardController {
@@ -88,9 +88,9 @@ public class ManagerCardController {
     @GetMapping
     public ApiResult<PageResult<AdminCardView>> page(@RequestParam(defaultValue = "1") int pageNumber, @RequestParam(defaultValue = "20") int pageSize,
             @RequestParam(required = false) String status, @RequestParam(required = false) String supplierCode,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) String keyword, @RequestParam(required = false) String orderSn) {
         actor.requireOperator();
-        return ApiResult.ok(queries.page(new CardFilter(status, supplierCode, keyword, pageNumber, pageSize)));
+        return ApiResult.ok(queries.page(new CardFilter(status, supplierCode, keyword, orderSn, pageNumber, pageSize)));
     }
 
     @GetMapping("/{id}")

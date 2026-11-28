@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.liroam.common.web.ApiResult;
@@ -48,9 +49,10 @@ public class BuyerCardController {
         this.tracking = tracking;
     }
 
+    /** @param orderSn 订单详情用：只返回本人该订单开出的卡 */
     @GetMapping
-    public ApiResult<List<CardView>> list() {
-        return ApiResult.ok(queries.listForMember(actor.requireMemberId()));
+    public ApiResult<List<CardView>> list(@RequestParam(required = false) String orderSn) {
+        return ApiResult.ok(queries.listForMember(actor.requireMemberId(), orderSn));
     }
 
     /** 返回当前台账；冷却外顺带排一次用量查询，前端稍后再取即可看到新用量。 */

@@ -507,6 +507,9 @@
       </div>
     </el-card>
 
+    <!-- liroam：旅行卡订单的卡与交码（非旅行卡订单无卡，不显示） -->
+    <LiroamOrderCards :order-sn="orderInfo.order.sn || sn" class="section-card" />
+
     <!-- 弹窗：修改金额 -->
     <el-dialog v-model="modal" title="调整订单金额" width="480px" destroy-on-close>
       <el-form ref="modifyPriceFormRef" :model="modifyPriceForm" label-width="90px" :rules="modifyPriceValidate">
@@ -833,6 +836,7 @@ import { printElement } from "@/utils/print";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { unitPrice, clientTypeWay } from "@/utils/filters";
 import { formatCardKeyStatus } from "@/constants/cardKey";
+import LiroamOrderCards from "@/views/liroam/cards/OrderCards.vue";
 import {
   Goods,
   Money,

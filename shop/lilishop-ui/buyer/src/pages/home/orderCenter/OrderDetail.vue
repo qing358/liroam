@@ -249,6 +249,9 @@
       </el-button>
     </div>
 
+    <!-- liroam：旅行卡订单的卡与交码（非旅行卡订单无卡，不显示） -->
+    <LiroamOrderCards :order-sn="order.order.sn" class="panel" />
+
     <!-- 订单商品 -->
     <div class="panel goods-panel">
       <div class="shop-name">
@@ -477,6 +480,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Message } from "@/utils/message";
+import LiroamOrderCards from "@/pages/liroam/components/OrderCards.vue";
 import {
   orderDetail,
   getTraces,

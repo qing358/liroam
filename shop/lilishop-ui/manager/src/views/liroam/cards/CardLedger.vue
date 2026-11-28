@@ -221,7 +221,8 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
   getCard, getCardTracking, getShippingSettings, importCredentials, importPool, listCards, listLogistics, reviewCardKyc, saveCardCredential, saveCardShipment,
@@ -253,7 +254,8 @@ const DETAIL_FIELDS = [
   { key: "updatedText", label: "更新时间", keys: ["updatedText"] },
 ];
 
-const searchForm = reactive({ keyword: "", status: "", supplierCode: "", pageNumber: 1, pageSize: 20 });
+const route = useRoute();
+const searchForm = reactive({ keyword: route.query.keyword || "", status: "", supplierCode: "", pageNumber: 1, pageSize: 20 });
 const loading = ref(false);
 const data = ref([]);
 const total = ref(0);
@@ -431,6 +433,11 @@ async function saveKyc() {
 }
 
 onMounted(load);
+watch(() => route.query.keyword, (keyword) => {
+  if (keyword === undefined) return;
+  searchForm.keyword = keyword;
+  handleSearch();
+});
 </script>
 
 <style scoped>

@@ -182,19 +182,19 @@ class CardQueriesTest {
         long[] ids = seedCards();
         String last4 = h.jdbc.queryForObject("SELECT iccid_last4 FROM lr_card_asset WHERE id = ?", String.class, ids[1]);
 
-        PageResult<AdminCardView> all = queries.page(new CardFilter(null, null, null, 1, 3));
+        PageResult<AdminCardView> all = queries.page(new CardFilter(null, null, null, null, 1, 3));
         assertThat(all.total()).isEqualTo(4);
         assertThat(all.records()).extracting(r -> r.card().id()).containsExactly(ids[3], ids[2], ids[1]);
         assertThat(all.records().get(0)).extracting(AdminCardView::ownerMemberId, AdminCardView::orderSn).containsExactly("m2", "O-X");
         assertThat(all.records().get(0).createdText()).matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}");
-        assertThat(queries.page(new CardFilter(null, null, null, 2, 3)).records()).extracting(r -> r.card().id()).containsExactly(ids[0]);
+        assertThat(queries.page(new CardFilter(null, null, null, null, 2, 3)).records()).extracting(r -> r.card().id()).containsExactly(ids[0]);
 
-        assertThat(queries.page(new CardFilter("IN_USE", null, null, 1, 20)).records()).extracting(r -> r.card().id()).containsExactly(ids[2]);
-        assertThat(queries.page(new CardFilter(null, "SUP_A", null, 1, 20)).total()).isEqualTo(2);
-        assertThat(queries.page(new CardFilter(null, null, "O-X", 1, 20)).records()).extracting(r -> r.card().id()).containsExactly(ids[3]);
-        assertThat(queries.page(new CardFilter(null, null, "m1", 1, 20)).total()).isEqualTo(3);
-        assertThat(queries.page(new CardFilter(null, null, last4, 1, 20)).records()).extracting(r -> r.card().id()).contains(ids[1]);
-        assertThat(queries.page(new CardFilter("TERMINATED", "SUP_B", " ", 1, 20)).total()).isZero();
+        assertThat(queries.page(new CardFilter("IN_USE", null, null, null, 1, 20)).records()).extracting(r -> r.card().id()).containsExactly(ids[2]);
+        assertThat(queries.page(new CardFilter(null, "SUP_A", null, null, 1, 20)).total()).isEqualTo(2);
+        assertThat(queries.page(new CardFilter(null, null, "O-X", null, 1, 20)).records()).extracting(r -> r.card().id()).containsExactly(ids[3]);
+        assertThat(queries.page(new CardFilter(null, null, "m1", null, 1, 20)).total()).isEqualTo(3);
+        assertThat(queries.page(new CardFilter(null, null, last4, null, 1, 20)).records()).extracting(r -> r.card().id()).contains(ids[1]);
+        assertThat(queries.page(new CardFilter("TERMINATED", "SUP_B", " ", null, 1, 20)).total()).isZero();
 
         AdminCardView.Detail detail = queries.detail(ids[2]).orElseThrow();
         assertThat(detail.row().card().statusText()).isEqualTo("使用中");

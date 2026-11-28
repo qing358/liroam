@@ -225,6 +225,48 @@ class CardControllersTest {
     }
 
     @Test
+    void cardsOfOneOrderUseTheListProjectionAndBuyerSeesOnlyOwnOrder() throws Exception {
+        h.importPoolA(3, true);
+        long line = h.acceptShop("O-20", "O-20-1", c.skuANew, 2, "m1");
+        h.drain();
+        long other = deliveredA("O-21", "m1");
+        long foreign = deliveredA("O-22", "m2");
+        long topUpLine = h.acceptTopUp("O-23", "O-23-1", c.skuATopUp, "m1", other);
+        h.drain();
+        List<Long> twoCards = h.bean(JdbcClient.class).sql("SELECT id FROM lr_card_asset WHERE fulfillment_line_id = ? ORDER BY id").param(line)
+                .query(Long.class).list();
+        assertThat(twoCards).hasSize(2);
+
+        ok(buyer.perform(get("/buyer/liroam/cards").param("orderSn", "O-20")))
+                .andExpect(jsonPath("$.result.length()").value(2))
+                .andExpect(jsonPath("$.result[0].id").value(twoCards.get(1)))
+                .andExpect(jsonPath("$.result[1].id").value(twoCards.get(0)))
+                .andExpect(jsonPath("$.result[0].statusText").value("待激活"))
+                .andExpect(jsonPath("$.result[0].plans[0].name").value("日本 5 天 3GB"))
+                .andExpect(jsonPath("$.result[0].ownerMemberId").doesNotExist());
+        ok(buyer.perform(get("/buyer/liroam/cards").param("orderSn", " O-21 ")))
+                .andExpect(jsonPath("$.result.length()").value(1)).andExpect(jsonPath("$.result[0].id").value(other));
+        ok(buyer.perform(get("/buyer/liroam/cards").param("orderSn", "O-22"))).andExpect(jsonPath("$.result.length()").value(0));
+        ok(buyer.perform(get("/buyer/liroam/cards").param("orderSn", "NO-SUCH"))).andExpect(jsonPath("$.result.length()").value(0));
+        assertThat(topUpLine).isPositive();
+        ok(buyer.perform(get("/buyer/liroam/cards").param("orderSn", "O-23")))
+                .andExpect(jsonPath("$.result.length()").value(0));
+        ok(buyer.perform(get("/buyer/liroam/cards").param("orderSn", ""))).andExpect(jsonPath("$.result.length()").value(3));
+
+        ok(manager.perform(get("/manager/liroam/cards").param("orderSn", "O-20")))
+                .andExpect(jsonPath("$.result.total").value(2))
+                .andExpect(jsonPath("$.result.records[0].id").value(twoCards.get(1)))
+                .andExpect(jsonPath("$.result.records[0].orderSn").value("O-20"))
+                .andExpect(jsonPath("$.result.records[0].ownerMemberId").value("m1"))
+                .andExpect(jsonPath("$.result.records[1].orderSn").value("O-20"));
+        ok(manager.perform(get("/manager/liroam/cards").param("orderSn", "O-22")))
+                .andExpect(jsonPath("$.result.total").value(1)).andExpect(jsonPath("$.result.records[0].id").value(foreign));
+        ok(manager.perform(get("/manager/liroam/cards").param("orderSn", "O-20").param("keyword", "m2")))
+                .andExpect(jsonPath("$.result.total").value(0));
+        ok(manager.perform(get("/manager/liroam/cards").param("orderSn", "NO-SUCH"))).andExpect(jsonPath("$.result.total").value(0));
+    }
+
+    @Test
     void managerImportsPoolAndCredentialsAndEntersCredentialByHand() throws Exception {
         String idle = h.upstreamA.idleIccid();
         ok(manager.perform(multipart("/manager/liroam/cards/pool/import")
