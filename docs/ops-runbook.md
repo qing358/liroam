@@ -85,7 +85,7 @@ worker 没跟上或供应商查询接口慢。看 manager-api 是否存活、wor
 ### 供应商故障
 1. 判断范围：告警 `COMMAND_RETRYING` / `COMMAND_MANUAL` / `RATE_LIMITED` 是否集中在同一供应商；「运维概览」`SUPPLIER_COMMANDS` 是否持续增长。
 2. 联系供应商确认故障与预计恢复时间；期间指令自动退避重试，不需要手工重发。
-3. 长时间不可用：在「旅行卡商品」下架该供应商的 SKU，避免继续收单。
+3. 长时间不可用：在「旅行卡上架」页「SKU 绑定」下架该供应商的 SKU，避免继续收单。
 4. 恢复后：积压指令自动消化；`COMMAND_MANUAL` 转人工的逐条按供应商后台实际状态处理；已付款超时未交付的主动联系买家或退款。
 5. 演练（本机）：`POST /manager/liroam/dev/mock-upstream/faults` `{"adapterKey":"mock-shape-a","operation":"PROVISION","failure":"CONNECT_FAILED","count":5}` 让模拟供应商接下来 5 次开卡失败；买一张该供应商的卡观察告警与恢复；`/faults/clear` 清除。只在 dev/test 装配。
 

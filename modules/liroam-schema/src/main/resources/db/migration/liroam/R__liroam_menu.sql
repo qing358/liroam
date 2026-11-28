@@ -3,7 +3,7 @@
 -- 固定 id 号段 9100000000000000100–9100000000000000299 归 liroam 菜单专用：上游 li_menu 现有 id 在 1.0e17–2.2e18
 -- （雪花 id 与上游 update-sql 手写 id），9.1e18 远离两者。各工作流只在分到的子号段内追加（全量开发计划 §4 K2）：
 --   WS1 入口归位与功能开关 100–219 · WS3 供应商 220–229 · WS4 上架向导 230–239 · WS7 运营看板 240–249 · 预留 250–299。
--- 已撤掉的 id 不复用：100（原「旅行卡」顶栏）、120（原「退款」组）、150（原「运维」组）、160（原「佣金」组）。
+-- 已撤掉的 id 不复用：100（原「旅行卡」顶栏）、120（原「退款」组）、150（原「运维」组）、160（原「佣金」组）、141（原「旅行卡商品」四 Tab 页）、133（原「资费表与区域」页，并入「卡产品与资费」）。
 -- 幂等：固定 id + ON DUPLICATE KEY UPDATE，每次改动本文件 Flyway 重放一次，自研菜单回到本文件口径。
 -- 底座行（顶栏改名、组改名、组移位、排序）只在仍是出厂值时改，运营在「菜单管理」改过的不动；出厂值即下面 lr_tmp_menu_shell 的 old_* 列，
 -- 还原时按 old_* 写回即可。
@@ -58,10 +58,12 @@ INSERT INTO lr_tmp_menu_seed (id, level, name, title, parent_id, path, front_rou
 
     -- 商品 › 旅行卡配置
     (9100000000000000140, 1, 'liroam-catalog', '旅行卡配置', '1367039950368800768', '/', 'Main', 'md-pricetag', 0.5, NULL, 'liroam 旅行卡配置'),
-    (9100000000000000141, 2, 'liroamTravelCardSkus', '旅行卡商品', '9100000000000000140', 'liroam-travel-card-skus', 'liroam/catalog/TravelCardSkus', 'md-pricetag', 1,
-        '/manager/liroam/catalog*,/manager/liroam/sku-bindings*,/manager/liroam/card-products*', '卡产品、套餐模板与映射、SKU 绑定、售价与上下架'),
-    (9100000000000000133, 2, 'liroamTariffSheets', '资费表与区域', '9100000000000000140', 'liroam-tariff-sheets', 'liroam/pricing/TariffSheets', 'md-stats', 3,
-        '/manager/liroam/tariff-sheets*,/manager/liroam/card-products*', '供应商资费表导入与卡产品使用区域'),
+    (9100000000000000230, 2, 'liroamTravelCardListing', '旅行卡上架', '9100000000000000140', 'liroam-travel-card-listing', 'liroam/catalog/TravelCardListing', 'md-pricetag', 1,
+        '/manager/liroam/catalog*,/manager/liroam/sku-bindings*,/manager/goods/category/allChildren*', '上架向导（以自营店身份一次建好壳商品、SKU、绑定与售价）与 SKU 绑定、售价、上下架'),
+    (9100000000000000231, 2, 'liroamPlanOfferings', '套餐模板与映射', '9100000000000000140', 'liroam-plan-offerings', 'liroam/catalog/PlanOfferings', 'md-pricetag', 2,
+        '/manager/liroam/catalog*,/manager/liroam/card-products*', '套餐模板与套餐映射（供应商 × 卡产品 × 使用区域 × 套餐模板 → 上游套餐码）'),
+    (9100000000000000232, 2, 'liroamCardProducts', '卡产品与资费', '9100000000000000140', 'liroam-card-products', 'liroam/catalog/CardProducts', 'md-stats', 3,
+        '/manager/liroam/catalog*,/manager/liroam/card-products*,/manager/liroam/tariff-sheets*', '卡产品（含号码、开卖软卡）与供应商资费表导入、使用区域'),
 
     -- 商品 › 定价
     (9100000000000000130, 1, 'liroam-pricing', '定价', '1367039950368800768', '/', 'Main', 'md-stats', 0.6, NULL, 'liroam 定价'),
@@ -144,14 +146,14 @@ EXECUTE liroam_menu_stmt;
 DEALLOCATE PREPARE liroam_menu_stmt;
 
 SET @liroam_menu_sql := IF(@liroam_has_role_menu > 0,
-    'DELETE FROM li_role_menu WHERE menu_id IN (''9100000000000000100'', ''9100000000000000120'', ''9100000000000000150'', ''9100000000000000160'')',
+    'DELETE FROM li_role_menu WHERE menu_id IN (''9100000000000000100'', ''9100000000000000120'', ''9100000000000000150'', ''9100000000000000160'', ''9100000000000000133'', ''9100000000000000141'')',
     'DO 0');
 PREPARE liroam_menu_stmt FROM @liroam_menu_sql;
 EXECUTE liroam_menu_stmt;
 DEALLOCATE PREPARE liroam_menu_stmt;
 
 SET @liroam_menu_sql := IF(@liroam_has_menu > 0,
-    'DELETE FROM li_menu WHERE id IN (9100000000000000100, 9100000000000000120, 9100000000000000150, 9100000000000000160)',
+    'DELETE FROM li_menu WHERE id IN (9100000000000000100, 9100000000000000120, 9100000000000000150, 9100000000000000160, 9100000000000000133, 9100000000000000141)',
     'DO 0');
 PREPARE liroam_menu_stmt FROM @liroam_menu_sql;
 EXECUTE liroam_menu_stmt;

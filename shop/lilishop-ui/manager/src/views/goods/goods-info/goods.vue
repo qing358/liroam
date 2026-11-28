@@ -494,7 +494,7 @@ function upper(v) {
   }).catch(() => {});
 }
 
-// 轻游：自营店里的旅行卡商品由旅行卡上架向导建、在旅行卡商品页管理
+// 轻游：自营店里的旅行卡商品由旅行卡上架向导建、在「旅行卡上架」页管理
 const travelCardStoreId = ref("");
 function loadTravelCardStore() {
   getListingOptions().then((res) => {
@@ -502,7 +502,7 @@ function loadTravelCardStore() {
   }).catch(() => {});
 }
 function editTravelCard() {
-  customRouterPush({ name: "liroamTravelCardSkus", query: { tab: "skus" } });
+  customRouterPush({ name: "liroamTravelCardListing", query: { tab: "skus" } });
 }
 
 //查看商品详情

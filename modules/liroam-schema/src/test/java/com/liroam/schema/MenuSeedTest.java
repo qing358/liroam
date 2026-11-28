@@ -37,7 +37,8 @@ class MenuSeedTest {
         DataSource ds = ItDatabase.fresh("schema_menu");
         JdbcTemplate jdbc = new JdbcTemplate(ds);
         createShellMenuTables(jdbc);
-        jdbc.update("INSERT INTO li_role_menu (id, menu_id, role_id) VALUES (1, '9100000000000000100', 'r1'), (2, '9100000000000000111', 'r1')");
+        jdbc.update("INSERT INTO li_role_menu (id, menu_id, role_id) VALUES (1, '9100000000000000100', 'r1'), (2, '9100000000000000111', 'r1'), "
+                + "(3, '9100000000000000141', 'r1')");
 
         LiroamMigrations.migrate(ds);
 
@@ -45,7 +46,7 @@ class MenuSeedTest {
                 "订单/卡与履约/卡台账", "订单/卡与履约/人工待办",
                 "订单/售后/退款单", "订单/售后/退款规则",
                 "订单/外部渠道/渠道与 SKU 映射", "订单/外部渠道/渠道订单",
-                "商品/旅行卡配置/旅行卡商品", "商品/旅行卡配置/资费表与区域",
+                "商品/旅行卡配置/旅行卡上架", "商品/旅行卡配置/套餐模板与映射", "商品/旅行卡配置/卡产品与资费",
                 "商品/定价/调价", "商品/定价/定价与汇率",
                 "运营/分销管理/佣金策略", "运营/分销管理/佣金与提现",
                 "统计/统计/运营看板", "统计/统计/经营毛利",
@@ -55,7 +56,8 @@ class MenuSeedTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_menu WHERE " + OURS + " AND level = 0", Integer.class))
                 .as("不再有旅行卡顶栏").isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_menu WHERE id IN "
-                + "(9100000000000000100, 9100000000000000120, 9100000000000000150, 9100000000000000160)", Integer.class)).as("撤掉的分组已删").isZero();
+                + "(9100000000000000100, 9100000000000000120, 9100000000000000150, 9100000000000000160, 9100000000000000133, 9100000000000000141)",
+                Integer.class)).as("撤掉的分组与旧页面已删").isZero();
         assertThat(jdbc.queryForList("SELECT menu_id FROM li_role_menu", String.class)).as("撤掉分组的角色授权一并清掉")
                 .containsExactly("9100000000000000111");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_menu c LEFT JOIN li_menu p ON c.parent_id = CAST(p.id AS CHAR) "
@@ -65,13 +67,17 @@ class MenuSeedTest {
                 .as("财务排在统计之后").containsExactly("订单", "商品", "运营", "统计", "财务", "设置", "运维");
 
         List<Map<String, Object>> leaves = jdbc.queryForList("SELECT name, path, front_route, permission FROM li_menu WHERE " + OURS + " AND level = 2");
-        assertThat(leaves).hasSize(18).allSatisfy(leaf -> {
+        assertThat(leaves).hasSize(19).allSatisfy(leaf -> {
             assertThat((String) leaf.get("front_route")).startsWith("liroam/");
             assertThat((String) leaf.get("path")).startsWith("liroam-");
             assertThat((String) leaf.get("permission")).startsWith("/manager/liroam/");
         });
         assertThat(jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamCommissionPolicies'", String.class)).as("底价要选 SKU")
                 .contains("/manager/liroam/catalog/skus*");
+        assertThat(jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamTravelCardListing'", String.class))
+                .as("向导要读壳商品分类").contains("/manager/liroam/catalog*", "/manager/goods/category/allChildren*");
+        assertThat(jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamCardProducts'", String.class)).as("资费表并入卡产品页")
+                .contains("/manager/liroam/tariff-sheets*", "/manager/liroam/card-products*");
         assertThat(jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamCards'", String.class)).as("录物流要读壳物流公司")
                 .contains("/manager/other/logistics*");
         String[] dashboard = jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamOpsDashboard'", String.class).split(",");
