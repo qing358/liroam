@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.Set;
 
 import javax.sql.DataSource;
 
@@ -80,7 +81,7 @@ class FeatureControllersTest {
         }
         actor.operator = "manager:admin";
         ShellFeatures features = new ShellFeatures(jdbc, new TransactionTemplate(new DataSourceTransactionManager(ds)), new AuditLog(jdbc),
-                Optional.empty(), Clock.systemUTC(), Duration.ZERO);
+                Optional.empty(), Optional.of(skuId -> "sku-seckill".equals(skuId) ? Set.of("SECKILL") : Set.of()), Clock.systemUTC(), Duration.ZERO);
         manager = MockMvcBuilders.standaloneSetup(new ManagerFeatureController(actor, features)).setControllerAdvice(new LiroamApiExceptionHandler())
                 .build();
         buyer = MockMvcBuilders.standaloneSetup(new BuyerFeatureController(features), new Probe()).addFilters(new BuyerFeatureGate(features))
@@ -90,9 +91,19 @@ class FeatureControllersTest {
     @org.springframework.web.bind.annotation.RestController
     static class Probe {
 
-        @org.springframework.web.bind.annotation.PostMapping({ "/buyer/trade/recharge", "/buyer/order/complainable" })
+        @org.springframework.web.bind.annotation.PostMapping({ "/buyer/trade/recharge", "/buyer/order/complainable", "/buyer/trade/carts" })
         String hit() {
             return "reached";
+        }
+
+        @org.springframework.web.bind.annotation.GetMapping("/buyer/trade/carts/checked")
+        String checked(@org.springframework.web.bind.annotation.RequestParam String way) {
+            return "reached " + way;
+        }
+
+        @org.springframework.web.bind.annotation.PostMapping("/buyer/trade/carts/create/trade")
+        String trade(@org.springframework.web.bind.annotation.RequestBody String body) {
+            return "reached " + body;
         }
     }
 
@@ -128,5 +139,27 @@ class FeatureControllersTest {
 
         jdbc.sql("UPDATE lr_shell_feature SET enabled = 1 WHERE feature_key = 'deposit'").update();
         buyer.perform(post("/buyer/trade/recharge")).andExpect(content().string("reached"));
+    }
+
+    @Test
+    void closedOrderTypesAreBlockedOnCartEndpointsAndOrdinaryCheckoutPasses() throws Exception {
+        disabled(buyer.perform(post("/buyer/trade/carts").param("skuId", "sku-1").param("num", "1").param("cartType", "PINTUAN")));
+        disabled(buyer.perform(post("/buyer/trade/carts").param("skuId", "sku-1").param("num", "1").param("cartType", "POINTS")));
+        disabled(buyer.perform(post("/buyer/trade/carts").param("skuId", "sku-seckill").param("num", "1").param("cartType", "BUY_NOW")));
+        disabled(buyer.perform(get("/buyer/trade/carts/checked").param("way", "KANJIA")));
+        disabled(buyer.perform(post("/buyer/trade/carts/create/trade").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"client\":\"PC\", \"way\" : \"PINTUAN\", \"remark\":[]}")));
+
+        buyer.perform(post("/buyer/trade/carts").param("skuId", "sku-1").param("num", "1").param("cartType", "BUY_NOW"))
+                .andExpect(content().string("reached"));
+        buyer.perform(post("/buyer/trade/carts").param("skuId", "sku-1").param("num", "1")).andExpect(content().string("reached"));
+        buyer.perform(get("/buyer/trade/carts/checked").param("way", "CART")).andExpect(content().string("reached CART"));
+        String body = "{\"client\":\"PC\",\"way\":\"BUY_NOW\",\"remark\":[]}";
+        buyer.perform(post("/buyer/trade/carts/create/trade").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(content().string("reached " + body));
+    }
+
+    private static void disabled(org.springframework.test.web.servlet.ResultActions r) throws Exception {
+        r.andExpect(status().isOk()).andExpect(jsonPath("$.success").value(false)).andExpect(jsonPath("$.code").value(91001));
     }
 }

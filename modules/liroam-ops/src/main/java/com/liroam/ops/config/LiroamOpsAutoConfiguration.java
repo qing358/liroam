@@ -28,6 +28,7 @@ import com.liroam.ops.OpsSchedules;
 import com.liroam.ops.feature.FeatureMenuStartupSync;
 import com.liroam.ops.feature.MenuParking;
 import com.liroam.ops.feature.ShellFeatures;
+import com.liroam.ops.feature.SkuPromotions;
 import com.liroam.ops.health.OpsDashboard;
 import com.liroam.ops.health.OpsOverview;
 import com.liroam.ops.keys.DataKeyRotation;
@@ -118,12 +119,12 @@ public class LiroamOpsAutoConfiguration {
         return new DataKeyRotation(liroamJdbcClient, liroamSensitiveCipher, SealedTables.ALL, liroamAuditLog);
     }
 
-    /** 菜单停放 {@link MenuParking} 由 shell-bridge 提供；buyer API 拦截读的已关前缀缓存 {@code liroam.features.api-cache-ttl}（默认 10 秒）。 */
+    /** 菜单停放 {@link MenuParking}、SKU 促销 {@link SkuPromotions} 由 shell-bridge 提供；buyer API 拦截读的已关前缀缓存 {@code liroam.features.api-cache-ttl}（默认 10 秒）。 */
     @Bean
     ShellFeatures liroamShellFeatures(PlatformTransactionManager transactionManager, JdbcClient liroamJdbcClient, AuditLog liroamAuditLog,
-            ObjectProvider<MenuParking> parking, Environment env) {
+            ObjectProvider<MenuParking> parking, ObjectProvider<SkuPromotions> promotions, Environment env) {
         return new ShellFeatures(liroamJdbcClient, new TransactionTemplate(transactionManager), liroamAuditLog,
-                Optional.ofNullable(parking.getIfAvailable()), Clock.systemUTC(),
+                Optional.ofNullable(parking.getIfAvailable()), Optional.ofNullable(promotions.getIfAvailable()), Clock.systemUTC(),
                 env.getProperty("liroam.features.api-cache-ttl", Duration.class, Duration.ofSeconds(10)));
     }
 

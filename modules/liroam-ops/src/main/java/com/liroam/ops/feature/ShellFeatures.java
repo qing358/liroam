@@ -6,8 +6,10 @@ import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -18,7 +20,7 @@ import com.liroam.common.web.UserFacingException;
 /**
  * 底座功能开关（集成方案 §4、计划 K1）。开关与绑定在 {@code lr_shell_feature} / {@code lr_shell_feature_binding}（种子 {@code R__liroam_shell_features}）；
  * 关闭的开关：管理端 / 商家端菜单经 {@link MenuParking} 停放，老买家端路由由前端读 {@link #closed()} 隐藏，buyer API 前缀由过滤器按
- * {@link #blocksBuyerApi} 拒绝。
+ * {@link #blocksBuyer} 拒绝（含交易购物车接口上已关的购物车类型与秒杀等促销 SKU）。
  */
 public class ShellFeatures {
 
@@ -26,8 +28,21 @@ public class ShellFeatures {
     public static final String STORE_MENU = "STORE_MENU";
     public static final String BUYER_ROUTE = "BUYER_ROUTE";
     public static final String BUYER_API = "BUYER_API";
+    public static final String BUYER_CART_TYPE = "BUYER_CART_TYPE";
+    public static final String BUYER_PROMOTION = "BUYER_PROMOTION";
 
-    public record Bindings(int managerMenus, int storeMenus, int buyerRoutes, int buyerApis) {
+    /** 壳交易购物车接口（加购 / 立即购买 / 结算 / 下单）；其下按购物车类型拦，根路径本身是加购。 */
+    public static final String CART_PATH = "/buyer/trade/carts";
+
+    public record Bindings(int managerMenus, int storeMenus, int buyerRoutes, int buyerApis, int buyerOrderTypes) {
+    }
+
+    /** 一次买家请求里与开关有关的部分：路径、壳购物车类型（{@code cartType} / {@code way}）、加购的 SKU。 */
+    public record BuyerRequest(String path, String cartType, String skuId) {
+
+        public static BuyerRequest of(String path) {
+            return new BuyerRequest(path, null, null);
+        }
     }
 
     public record Feature(String featureKey, String title, boolean enabled, String note, Bindings bindings) {
@@ -37,22 +52,25 @@ public class ShellFeatures {
     public record BuyerView(List<String> featureKeys, List<String> buyerRoutes) {
     }
 
-    private record Prefixes(List<String> values, Instant loadedAt) {
+    private record Closed(List<String> apiPrefixes, Set<String> cartTypes, Set<String> promotionTypes, Instant loadedAt) {
     }
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final AuditLog audit;
     private final Optional<MenuParking> parking;
+    private final Optional<SkuPromotions> promotions;
     private final Clock clock;
     private final Duration apiCacheTtl;
-    private volatile Prefixes prefixes;
+    private volatile Closed closedCache;
 
-    public ShellFeatures(JdbcClient jdbc, TransactionTemplate tx, AuditLog audit, Optional<MenuParking> parking, Clock clock, Duration apiCacheTtl) {
+    public ShellFeatures(JdbcClient jdbc, TransactionTemplate tx, AuditLog audit, Optional<MenuParking> parking, Optional<SkuPromotions> promotions,
+            Clock clock, Duration apiCacheTtl) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.audit = audit;
         this.parking = parking;
+        this.promotions = promotions;
         this.clock = clock;
         this.apiCacheTtl = apiCacheTtl;
     }
@@ -60,12 +78,13 @@ public class ShellFeatures {
     public List<Feature> list() {
         return jdbc.sql("""
                 SELECT f.feature_key, f.title, f.enabled, f.note,
-                       SUM(b.kind = 'MANAGER_MENU') mm, SUM(b.kind = 'STORE_MENU') sm, SUM(b.kind = 'BUYER_ROUTE') br, SUM(b.kind = 'BUYER_API') ba
+                       SUM(b.kind = 'MANAGER_MENU') mm, SUM(b.kind = 'STORE_MENU') sm, SUM(b.kind = 'BUYER_ROUTE') br, SUM(b.kind = 'BUYER_API') ba,
+                       SUM(b.kind IN ('BUYER_CART_TYPE', 'BUYER_PROMOTION')) bo
                   FROM lr_shell_feature f LEFT JOIN lr_shell_feature_binding b ON b.feature_key = f.feature_key
                  GROUP BY f.id, f.feature_key, f.title, f.enabled, f.note, f.sort_order
                  ORDER BY f.sort_order, f.feature_key
                 """).query((rs, i) -> new Feature(rs.getString("feature_key"), rs.getString("title"), rs.getBoolean("enabled"), rs.getString("note"),
-                new Bindings(rs.getInt("mm"), rs.getInt("sm"), rs.getInt("br"), rs.getInt("ba")))).list();
+                new Bindings(rs.getInt("mm"), rs.getInt("sm"), rs.getInt("br"), rs.getInt("ba"), rs.getInt("bo")))).list();
     }
 
     public BuyerView closed() {
@@ -90,7 +109,7 @@ public class ShellFeatures {
             }
             syncMenus();
         });
-        prefixes = null;
+        closedCache = null;
         return list().stream().filter(f -> f.featureKey().equals(featureKey)).findFirst().orElseThrow();
     }
 
@@ -99,14 +118,36 @@ public class ShellFeatures {
         return tx.execute(status -> syncMenus());
     }
 
-    public boolean blocksBuyerApi(String path) {
-        Prefixes current = prefixes;
+    /**
+     * buyer API 拦截的唯一判定：已关的路径前缀（按路径段匹配）；交易购物车接口上已关的购物车类型（拼团、积分、砍价）；
+     * 加购 / 立即购买的 SKU 此刻有已关的促销（秒杀不改购物车类型）。开关读短缓存 {@code apiCacheTtl}。
+     */
+    public boolean blocksBuyer(BuyerRequest request) {
+        Closed closed = closedNow();
+        String path = request.path();
+        if (closed.apiPrefixes().stream().anyMatch(p -> path.equals(p) || path.startsWith(p.endsWith("/") ? p : p + "/"))) {
+            return true;
+        }
+        if (!path.equals(CART_PATH) && !path.startsWith(CART_PATH + "/")) {
+            return false;
+        }
+        if (request.cartType() != null && closed.cartTypes().contains(request.cartType().trim().toUpperCase(Locale.ROOT))) {
+            return true;
+        }
+        if (!path.equals(CART_PATH) || request.skuId() == null || closed.promotionTypes().isEmpty() || promotions.isEmpty()) {
+            return false;
+        }
+        return promotions.get().activeTypes(request.skuId()).stream().anyMatch(closed.promotionTypes()::contains);
+    }
+
+    private Closed closedNow() {
+        Closed current = closedCache;
         Instant now = clock.instant();
         if (current == null || !now.isBefore(current.loadedAt().plus(apiCacheTtl))) {
-            current = new Prefixes(closedRefs(BUYER_API), now);
-            prefixes = current;
+            current = new Closed(closedRefs(BUYER_API), Set.copyOf(closedRefs(BUYER_CART_TYPE)), Set.copyOf(closedRefs(BUYER_PROMOTION)), now);
+            closedCache = current;
         }
-        return current.values().stream().anyMatch(p -> path.equals(p) || path.startsWith(p.endsWith("/") ? p : p + "/"));
+        return current;
     }
 
     private Map<MenuParking.Menu, Integer> syncMenus() {

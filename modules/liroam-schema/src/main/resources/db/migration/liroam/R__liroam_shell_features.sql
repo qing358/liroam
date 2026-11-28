@@ -2,6 +2,8 @@
 -- 开关：按 feature_key 插入；enabled 只在首次插入时给值，之后以后台「设置 › 功能开关」为准；标题、说明、排序按本文件覆盖；本文件删掉的开关连同绑定删除。
 -- 绑定：整表按本文件覆盖。kind：MANAGER_MENU = li_menu.id，STORE_MENU = li_store_menu.id（停放该行及其子孙，分组因此变空时连分组一起停放），
 -- BUYER_ROUTE = 老买家端路由名（GET /buyer/liroam/features 返回给前端隐藏），BUYER_API = buyer-api 路径前缀（关闭时后端拒绝，只登记会产生数据或资金的入口）。
+-- BUYER_CART_TYPE = 壳 CartTypeEnum 名（/buyer/trade/carts 系列的 cartType / way，含下单体里的 way），BUYER_PROMOTION = 壳 PromotionTypeEnum 名
+-- （加购 / 立即购买时按 SKU 此刻生效的促销判，如秒杀走普通 CART / BUY_NOW）；两者关闭时同样返回 91001。
 -- 同一入口只归一个开关（uk_shell_feature_binding_ref）。菜单停放由 manager-api 启动时与每次切换开关时按本表同步。
 
 CREATE TEMPORARY TABLE lr_tmp_feature_seed (
@@ -73,6 +75,7 @@ INSERT INTO lr_tmp_feature_binding_seed (feature_key, kind, ref) VALUES
     ('points-mall', 'MANAGER_MENU', '1407602441964244994'),
     ('points-mall', 'BUYER_ROUTE', 'PointMall'),
     ('points-mall', 'BUYER_ROUTE', 'PointGoodsDetail'),
+    ('points-mall', 'BUYER_CART_TYPE', 'POINTS'),
 
     ('deposit', 'MANAGER_MENU', '1367042490443497472'),
     ('deposit', 'MANAGER_MENU', '200417160001000003'),
@@ -151,6 +154,9 @@ INSERT INTO lr_tmp_feature_binding_seed (feature_key, kind, ref) VALUES
     ('promotion', 'BUYER_ROUTE', 'topic'),
     ('promotion', 'BUYER_API', '/buyer/promotion/kanjiaGoods'),
     ('promotion', 'BUYER_API', '/buyer/promotion/lottery'),
+    ('promotion', 'BUYER_CART_TYPE', 'PINTUAN'),
+    ('promotion', 'BUYER_CART_TYPE', 'KANJIA'),
+    ('promotion', 'BUYER_PROMOTION', 'SECKILL'),
 
     ('live', 'MANAGER_MENU', '2070335987930095617'),
     ('live', 'MANAGER_MENU', '1407601962899230721'),

@@ -31,7 +31,9 @@ import com.liroam.common.audit.AuditLog;
 import com.liroam.common.web.UserFacingException;
 import com.liroam.ops.feature.MenuParking;
 import com.liroam.ops.feature.ShellFeatures;
+import com.liroam.ops.feature.ShellFeatures.BuyerRequest;
 import com.liroam.ops.feature.ShellFeatures.BuyerView;
+import com.liroam.ops.feature.SkuPromotions;
 import com.liroam.ops.feature.ShellFeatures.Feature;
 
 /**
@@ -74,6 +76,10 @@ class ShellFeaturesTest {
         }
     }
 
+    private static final String CART_ADD = "/buyer/trade/carts";
+    private static final String SECKILL_SKU = "sku-seckill";
+    private static final SkuPromotions PROMOTIONS = skuId -> SECKILL_SKU.equals(skuId) ? Set.of("SECKILL") : Set.of("FULL_DISCOUNT");
+
     private static DataSource ds;
     private static JdbcClient jdbc;
     private FakeParking parking;
@@ -94,7 +100,7 @@ class ShellFeaturesTest {
         parking = new FakeParking();
         clock = new MutableClock();
         features = new ShellFeatures(jdbc, new TransactionTemplate(new DataSourceTransactionManager(ds)), new AuditLog(jdbc),
-                Optional.of(parking), clock, Duration.ofSeconds(10));
+                Optional.of(parking), Optional.of(PROMOTIONS), clock, Duration.ofSeconds(10));
     }
 
     private static void reseed() throws Exception {
@@ -170,24 +176,50 @@ class ShellFeaturesTest {
 
     @Test
     void buyerApiBlockedByPathSegmentPrefixWithShortCache() {
-        assertThat(features.blocksBuyerApi("/buyer/trade/recharge")).isTrue();
-        assertThat(features.blocksBuyerApi("/buyer/promotion/coupon/receive/123")).isTrue();
-        assertThat(features.blocksBuyerApi("/buyer/order/complain")).isTrue();
-        assertThat(features.blocksBuyerApi("/buyer/order/complainable")).as("按路径段匹配").isFalse();
-        assertThat(features.blocksBuyerApi("/buyer/promotion/coupon")).as("只拦领取").isFalse();
-        assertThat(features.blocksBuyerApi("/buyer/liroam/cards")).isFalse();
+        assertThat(features.blocksBuyer(BuyerRequest.of("/buyer/trade/recharge"))).isTrue();
+        assertThat(features.blocksBuyer(BuyerRequest.of("/buyer/promotion/coupon/receive/123"))).isTrue();
+        assertThat(features.blocksBuyer(BuyerRequest.of("/buyer/order/complain"))).isTrue();
+        assertThat(features.blocksBuyer(BuyerRequest.of("/buyer/order/complainable"))).as("按路径段匹配").isFalse();
+        assertThat(features.blocksBuyer(BuyerRequest.of("/buyer/promotion/coupon"))).as("只拦领取").isFalse();
+        assertThat(features.blocksBuyer(BuyerRequest.of("/buyer/liroam/cards"))).isFalse();
 
         jdbc.sql("UPDATE lr_shell_feature SET enabled = 1 WHERE feature_key = 'deposit'").update();
-        assertThat(features.blocksBuyerApi("/buyer/trade/recharge")).as("缓存期内沿用").isTrue();
+        assertThat(features.blocksBuyer(BuyerRequest.of("/buyer/trade/recharge"))).as("缓存期内沿用").isTrue();
         clock.now = clock.now.plusSeconds(11);
-        assertThat(features.blocksBuyerApi("/buyer/trade/recharge")).as("过期后重读").isFalse();
+        assertThat(features.blocksBuyer(BuyerRequest.of("/buyer/trade/recharge"))).as("过期后重读").isFalse();
     }
 
     @Test
     void withoutShellMenusTogglingStillWorks() {
         ShellFeatures bare = new ShellFeatures(jdbc, new TransactionTemplate(new DataSourceTransactionManager(ds)), new AuditLog(jdbc),
-                Optional.empty(), clock, Duration.ZERO);
+                Optional.empty(), Optional.empty(), clock, Duration.ZERO);
+        assertThat(bare.blocksBuyer(new BuyerRequest(CART_ADD, "BUY_NOW", SECKILL_SKU))).as("没有壳促销端口时不按促销拦").isFalse();
         assertThat(bare.setEnabled("deposit", true, OP).enabled()).isTrue();
-        assertThat(bare.blocksBuyerApi("/buyer/trade/recharge")).isFalse();
+        assertThat(bare.blocksBuyer(BuyerRequest.of("/buyer/trade/recharge"))).isFalse();
+    }
+
+    @Test
+    void cartTypesAndSeckillSkusFollowTheirSwitches() {
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "PINTUAN", "sku-1"))).as("拼团归营销活动").isTrue();
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "KANJIA", "sku-1"))).as("砍价归营销活动").isTrue();
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "POINTS", "sku-1"))).as("积分兑换归积分商城").isTrue();
+        assertThat(features.blocksBuyer(new BuyerRequest("/buyer/trade/carts/checked", "POINTS", null))).isTrue();
+        assertThat(features.blocksBuyer(new BuyerRequest("/buyer/trade/carts/create/trade", "pintuan", null))).as("类型不分大小写").isTrue();
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "CART", "sku-1"))).isFalse();
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "BUY_NOW", "sku-1"))).as("只有满减等不改下单类型的促销").isFalse();
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, null, "sku-1"))).as("默认加购物车").isFalse();
+        assertThat(features.blocksBuyer(new BuyerRequest("/buyer/trade/carts/checked", "VIRTUAL", null))).isFalse();
+        assertThat(features.blocksBuyer(new BuyerRequest("/buyer/goods/goods/sku/1", "PINTUAN", null))).as("只认交易购物车接口").isFalse();
+
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "BUY_NOW", SECKILL_SKU))).as("秒杀按 SKU 当前促销判").isTrue();
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "CART", SECKILL_SKU))).isTrue();
+        assertThat(features.blocksBuyer(new BuyerRequest("/buyer/trade/carts/sku/num/" + SECKILL_SKU, "CART", SECKILL_SKU)))
+                .as("只在加购 / 立即购买时查促销").isFalse();
+
+        features.setEnabled("promotion", true, OP);
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "PINTUAN", "sku-1"))).isFalse();
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "BUY_NOW", SECKILL_SKU))).isFalse();
+        assertThat(features.blocksBuyer(new BuyerRequest(CART_ADD, "POINTS", "sku-1"))).as("积分商城仍关").isTrue();
+        assertThat(feature("promotion").bindings().buyerOrderTypes()).isEqualTo(3);
     }
 }

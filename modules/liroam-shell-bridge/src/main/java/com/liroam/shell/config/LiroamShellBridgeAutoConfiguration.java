@@ -28,6 +28,7 @@ import com.liroam.fulfillment.courier.CourierTracking;
 import com.liroam.fulfillment.delivery.CardShipments;
 import com.liroam.fulfillment.task.ManualTasks;
 import com.liroam.ops.feature.MenuParking;
+import com.liroam.ops.feature.SkuPromotions;
 import com.liroam.ops.recon.ShellPayments;
 import com.liroam.pricing.config.LiroamPricingAutoConfiguration;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
@@ -35,6 +36,7 @@ import com.liroam.pricing.price.ShellPriceWriter;
 import com.liroam.pricing.snapshot.OrderLineSnapshots;
 import com.liroam.shell.distribution.ShellAgentDirectory;
 import com.liroam.shell.feature.ShellMenuParking;
+import com.liroam.shell.feature.ShellSkuPromotions;
 import com.liroam.shell.goods.ShellGoodsSkus;
 import com.liroam.shell.goods.ShellSkuPriceWriter;
 import com.liroam.shell.logistics.ShellCourierTracking;
@@ -89,6 +91,11 @@ public class LiroamShellBridgeAutoConfiguration {
     @Bean
     MenuParking liroamShellMenuParking(JdbcClient liroamJdbcClient, Cache<?> cache) {
         return new ShellMenuParking(liroamJdbcClient, cache);
+    }
+
+    @Bean
+    SkuPromotions liroamShellSkuPromotions(JdbcClient liroamJdbcClient, Environment env) {
+        return new ShellSkuPromotions(liroamJdbcClient, Clock.systemUTC(), ZoneId.of(env.getProperty("liroam.shell.zone", "Asia/Shanghai")));
     }
 
     @Bean

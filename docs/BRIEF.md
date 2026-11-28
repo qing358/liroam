@@ -99,7 +99,7 @@
 
 - 导航：自研页面挂底座顶栏（`R__liroam_menu.sql`，号段 `9100000000000000100–299` 按工作流分段，见脚本头）；「店铺」→「财务」、「日志」→「运维」、「关联管理」→「基础资料」，流水组进财务。
 - 功能开关（`liroam-ops` 的 `ShellFeatures`）：`lr_shell_feature` + `lr_shell_feature_binding`（`MANAGER_MENU` / `STORE_MENU` / `BUYER_ROUTE` / `BUYER_API`），种子 `R__liroam_shell_features.sql`（重放不改运营选的开关，绑定按文件覆盖）。关闭 = 后台 / 商家菜单行整行移到 `lr_menu_parking`（连子孙、变空的分组一并移；打开移回；manager-api 启动时按开关再同步一次）+ buyer-api 前缀拦截（HTTP 200、`code=91001`「该功能暂未开放」，`ApiResult.FEATURE_DISABLED`）+ `GET /buyer/liroam/features` 匿名给已关的功能与买家路由名（老买家端 / 新站据此隐藏入口）。切换只许平台管理员，写 `lr_audit_log`。后台「设置 › 系统设置 › 功能开关」。
-- 拦不住的口子：积分兑换 / 拼团 / 秒杀下单走通用 `/buyer/trade/carts`，只能靠不配置此类商品；壳售后申请与投诉接口已拦。
+- 下单类型：交易购物车 `/buyer/trade/carts` 系列按壳购物车类型拦（绑定 `BUYER_CART_TYPE`：拼团、砍价归「营销活动」，积分归「积分商城」；参数 `cartType` / `way`，下单体里的 `way`），秒杀按加购 SKU 此刻的壳促销拦（`BUYER_PROMOTION`，读 `li_promotion_goods`），判定统一在 `ShellFeatures.blocksBuyer`；壳售后申请与投诉接口已拦。
 
 ## 工程方法
 

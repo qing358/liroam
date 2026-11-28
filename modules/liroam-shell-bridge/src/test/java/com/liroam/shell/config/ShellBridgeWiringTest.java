@@ -111,6 +111,7 @@ class ShellBridgeWiringTest {
             assertThat(ctx.getBean(ShellPayments.class)).isInstanceOf(ShellPaidOrders.class);
             assertThat(ctx.getBean(MemberPhones.class)).isInstanceOf(ShellMemberPhones.class);
             assertThat(ctx.getBean(MenuParking.class)).isInstanceOf(ShellMenuParking.class);
+            assertThat(ctx.getBean(com.liroam.ops.feature.SkuPromotions.class)).isInstanceOf(com.liroam.shell.feature.ShellSkuPromotions.class);
             assertThat(ctx.getBean(ShellFeatures.class).sync()).as("功能开关经壳菜单端口同步").containsOnlyKeys(MenuParking.Menu.values());
         });
     }

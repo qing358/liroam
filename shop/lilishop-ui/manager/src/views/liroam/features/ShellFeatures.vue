@@ -43,6 +43,7 @@ function scopeText(b) {
   if (b.storeMenus) parts.push(`商家菜单 ${b.storeMenus}`);
   if (b.buyerRoutes) parts.push(`买家页面 ${b.buyerRoutes}`);
   if (b.buyerApis) parts.push(`买家接口 ${b.buyerApis}`);
+  if (b.buyerOrderTypes) parts.push(`下单类型 ${b.buyerOrderTypes}`);
   return parts.join(" · ") || "-";
 }
 
