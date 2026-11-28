@@ -35,6 +35,10 @@ public final class PricingSettings {
     public static final SettingKey<CarrierRule> TARIFF_CARRIER_RULE = SettingKey.scoped("tariff.carrier_rule", CarrierRule.class,
             CarrierRule.MAX, "同国多运营商折成一条区域资费的规则", SettingScope.Type.SUPPLIER);
 
+    /** 逗号分隔的目的地代码（国家 ISO 码或区域组代码），按先后排在目的地列表前面。 */
+    public static final SettingKey<String> DESTINATION_HOT_CODES = SettingKey.global("destination.hot_codes", String.class,
+            "JP,KR,TH,HK,SG,MO", "买家站热门目的地（逗号分隔，按先后排序）");
+
     public static final SettingKey<Duration> ALERT_REPRICE_PENDING_AGE = SettingKey.global("alert.reprice_pending_age", Duration.class,
             Duration.ofHours(24), "调价建议待确认超过此时长即告警");
 }

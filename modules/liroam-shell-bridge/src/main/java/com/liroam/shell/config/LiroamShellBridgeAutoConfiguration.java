@@ -34,12 +34,14 @@ import com.liroam.ops.recon.ShellPayments;
 import com.liroam.pricing.config.LiroamPricingAutoConfiguration;
 import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
+import com.liroam.pricing.catalog.ShellSkuShelf;
 import com.liroam.pricing.price.ShellPriceWriter;
 import com.liroam.pricing.snapshot.OrderLineSnapshots;
 import com.liroam.shell.distribution.ShellAgentDirectory;
 import com.liroam.shell.feature.ShellMenuParking;
 import com.liroam.shell.feature.ShellSkuPromotions;
 import com.liroam.shell.goods.SelfStoreGoodsPublisher;
+import com.liroam.shell.goods.ShellGoodsShelf;
 import com.liroam.shell.goods.ShellGoodsSkus;
 import com.liroam.shell.goods.ShellSkuPriceWriter;
 import com.liroam.shell.logistics.ShellCourierTracking;
@@ -132,6 +134,11 @@ public class LiroamShellBridgeAutoConfiguration {
     ShellGoodsPublisher liroamSelfStoreGoodsPublisher(GoodsService goodsService, GoodsSkuService goodsSkuService, StoreService storeService,
             FreightTemplateService freightTemplateService, Settings liroamSettings) {
         return new SelfStoreGoodsPublisher(goodsService, goodsSkuService, storeService, freightTemplateService, liroamSettings);
+    }
+
+    @Bean
+    ShellSkuShelf liroamShellGoodsShelf(GoodsSkuService goodsSkuService) {
+        return new ShellGoodsShelf(goodsSkuService);
     }
 
     @Bean

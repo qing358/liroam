@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import javax.sql.DataSource;
@@ -39,6 +40,7 @@ import com.liroam.common.web.CurrentActor;
 import com.liroam.fulfillment.config.LiroamFulfillmentAutoConfiguration;
 import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
+import com.liroam.pricing.catalog.ShellSkuShelf;
 import com.liroam.pricing.config.LiroamPricingAutoConfiguration;
 import com.liroam.pricing.price.ShellPriceWriter;
 import com.liroam.schema.testing.ItSchema;
@@ -84,6 +86,7 @@ class ChannelWiringTest {
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
                 .withBean(ShellPriceWriter.class, () -> (sku, fen) -> { })
                 .withBean(ShellSkuDirectory.class, () -> sku -> Optional.empty())
+                .withBean(ShellSkuShelf.class, () -> skus -> Map.of())
                 .withPropertyValues(TestKeys.properties());
     }
 
@@ -94,6 +97,7 @@ class ChannelWiringTest {
                 .withBean(ShellPriceWriter.class, () -> (sku, fen) -> { })
                 .withBean(ShellSkuDirectory.class, () -> sku -> Optional.empty())
                 .withBean(ShellGoodsPublisher.class, () -> mock(ShellGoodsPublisher.class))
+                .withBean(ShellSkuShelf.class, () -> skus -> Map.of())
                 .withBean(CurrentActor.class, () -> mock(CurrentActor.class))
                 .withPropertyValues(TestKeys.properties());
     }

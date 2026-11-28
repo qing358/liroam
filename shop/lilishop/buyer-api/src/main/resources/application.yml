@@ -105,6 +105,8 @@ ignored:
     - /buyer/other/article/**                   # 帮助中心文章与协议
     - /buyer/other/wechat/h5/callback           # 微信 H5 授权登录回调
     - /buyer/goods/**                           # 商品检索、详情与分类浏览
+    - /buyer/liroam/destinations                # 轻游：目的地列表（只读聚合）
+    - /buyer/liroam/destinations/**             # 轻游：目的地套餐
     - /buyer/store/**                           # 店铺主页与店铺信息展示
     - /buyer/passport/connect/**                # 联合登录（微信/QQ等第三方授权）
     - /buyer/members/**                         # 会员公开信息

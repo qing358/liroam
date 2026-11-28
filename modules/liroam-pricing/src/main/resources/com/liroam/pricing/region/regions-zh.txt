@@ -1,127 +1,127 @@
-# 资费表中文国家/地区名 → ISO 3166-1 alpha-2。格式：代码|规范名|别名（逗号分隔，可空）
+# 资费表中文国家/地区名 → ISO 3166-1 alpha-2。格式：代码|规范名|别名（逗号分隔，可空）|英文名|规范名拼音（音节空格分隔）
 # 别名含资费表笔误与注意事项里的写法；新资费表出现未收录的名字会进导入报告的「未匹配国家」，补在这里。
-AE|阿联酋|阿拉伯联合酋长国
-AL|阿尔巴尼亚|
-AR|阿根廷|
-AT|奥地利|
-AU|澳大利亚|澳洲
-BA|波黑|波黑（波斯尼亚和黑塞哥维那）,波黑(波斯尼亚和黑塞哥维那),波斯尼亚和黑塞哥维那
-BD|孟加拉国|孟加拉
-BE|比利时|
-BF|布基纳法索|
-BG|保加利亚|
-BH|巴林|
-BJ|贝宁|
-BN|文莱|
-BR|巴西|
-BW|博茨瓦纳|
-BY|白俄罗斯|
-CA|加拿大|
-CD|刚果（金）|刚果(金),刚果民主共和国
-CG|刚果（布）|刚果(布),刚果共和国
-CH|瑞士|
-CL|智利|
-CN|中国|中国内地,中国大陆,内地
-CO|哥伦比亚|
-CR|哥斯达黎加|
-CY|塞浦路斯|
-CZ|捷克|
-DE|德国|
-DK|丹麦|
-DO|多米尼加|多米尼加共和国
-EC|厄瓜多尔|
-EE|爱沙尼亚|
-EG|埃及|
-ES|西班牙|
-FI|芬兰|
-FJ|斐济|
-FR|法国|
-GB|英国|
-GH|加纳|
-GI|直布罗陀|
-GR|希腊|
-GU|关岛|
-GY|圭亚那|
-HK|香港|中国香港
-HR|克罗地亚|
-HU|匈牙利|
-ID|印度尼西亚|印尼
-IE|爱尔兰|
-IL|以色列|
-IN|印度|
-IQ|伊拉克|
-IR|伊朗|
-IS|冰岛|
-IT|意大利|
-JP|日本|
-KE|肯尼亚|
-KH|柬埔寨|
-KR|韩国|
-KW|科威特|
-KZ|哈萨克斯坦|
-LA|老挝|
-LI|列支敦士登|
-LK|斯里兰卡|
-LR|利比里亚|
-LS|莱索托|
-LT|立陶宛|
-LU|卢森堡|
-LV|拉脱维亚|
-MA|摩洛哥|
-ME|黑山|
-MG|马达加斯加|
-ML|马里|
-MN|蒙古|
-MO|澳门|中国澳门
-MT|马耳他|
-MU|毛里求斯|
-MV|马尔代夫|
-MW|马拉维|
-MX|墨西哥|
-MY|马来西亚|
-MZ|莫桑比克|
-NG|尼日利亚|
-NL|荷兰|
-NO|挪威|
-NP|尼泊尔|
-NZ|新西兰|
-PA|巴拿马|
-PE|秘鲁|
-PF|法属波利尼西亚|
-PG|巴布亚新几内亚|
-PH|菲律宾|
-PK|巴基斯坦|
-PL|波兰|
-PT|葡萄牙|
-PY|巴拉圭|
-QA|卡塔尔|
-RE|留尼汪|
-RO|罗马尼亚|
-RS|塞尔维亚|
-RU|俄罗斯|
-RW|卢旺达|
-SA|沙特阿拉伯|沙特
-SD|苏丹|
-SE|瑞典|
-SG|新加坡|新加披
-SK|斯洛伐克|
-SL|塞拉利昂|
-SN|塞内加尔|
-SS|南苏丹|
-SZ|斯威士兰|埃斯瓦蒂尼
-TD|乍得|
-TH|泰国|
-TJ|塔吉克斯坦|
-TN|突尼斯|
-TO|汤加|
-TR|土耳其|
-TW|台湾|中国台湾
-TZ|坦桑尼亚|
-UG|乌干达|
-US|美国|
-UY|乌拉圭|
-UZ|乌兹别克斯坦|
-VN|越南|
-VU|瓦努阿图|
-ZA|南非|
-ZM|赞比亚|
+AE|阿联酋|阿拉伯联合酋长国|United Arab Emirates|a lian qiu
+AL|阿尔巴尼亚||Albania|a er ba ni ya
+AR|阿根廷||Argentina|a gen ting
+AT|奥地利||Austria|ao di li
+AU|澳大利亚|澳洲|Australia|ao da li ya
+BA|波黑|波黑（波斯尼亚和黑塞哥维那）,波黑(波斯尼亚和黑塞哥维那),波斯尼亚和黑塞哥维那|Bosnia and Herzegovina|bo hei
+BD|孟加拉国|孟加拉|Bangladesh|meng jia la guo
+BE|比利时||Belgium|bi li shi
+BF|布基纳法索||Burkina Faso|bu ji na fa suo
+BG|保加利亚||Bulgaria|bao jia li ya
+BH|巴林||Bahrain|ba lin
+BJ|贝宁||Benin|bei ning
+BN|文莱||Brunei|wen lai
+BR|巴西||Brazil|ba xi
+BW|博茨瓦纳||Botswana|bo ci wa na
+BY|白俄罗斯||Belarus|bai e luo si
+CA|加拿大||Canada|jia na da
+CD|刚果（金）|刚果(金),刚果民主共和国|DR Congo|gang guo
+CG|刚果（布）|刚果(布),刚果共和国|Republic of the Congo|gang guo
+CH|瑞士||Switzerland|rui shi
+CL|智利||Chile|zhi li
+CN|中国|中国内地,中国大陆,内地|China|zhong guo
+CO|哥伦比亚||Colombia|ge lun bi ya
+CR|哥斯达黎加||Costa Rica|ge si da li jia
+CY|塞浦路斯||Cyprus|sai pu lu si
+CZ|捷克||Czechia|jie ke
+DE|德国||Germany|de guo
+DK|丹麦||Denmark|dan mai
+DO|多米尼加|多米尼加共和国|Dominican Republic|duo mi ni jia
+EC|厄瓜多尔||Ecuador|e gua duo er
+EE|爱沙尼亚||Estonia|ai sha ni ya
+EG|埃及||Egypt|ai ji
+ES|西班牙||Spain|xi ban ya
+FI|芬兰||Finland|fen lan
+FJ|斐济||Fiji|fei ji
+FR|法国||France|fa guo
+GB|英国||United Kingdom|ying guo
+GH|加纳||Ghana|jia na
+GI|直布罗陀||Gibraltar|zhi bu luo tuo
+GR|希腊||Greece|xi la
+GU|关岛||Guam|guan dao
+GY|圭亚那||Guyana|gui ya na
+HK|香港|中国香港|Hong Kong|xiang gang
+HR|克罗地亚||Croatia|ke luo di ya
+HU|匈牙利||Hungary|xiong ya li
+ID|印度尼西亚|印尼|Indonesia|yin du ni xi ya
+IE|爱尔兰||Ireland|ai er lan
+IL|以色列||Israel|yi se lie
+IN|印度||India|yin du
+IQ|伊拉克||Iraq|yi la ke
+IR|伊朗||Iran|yi lang
+IS|冰岛||Iceland|bing dao
+IT|意大利||Italy|yi da li
+JP|日本||Japan|ri ben
+KE|肯尼亚||Kenya|ken ni ya
+KH|柬埔寨||Cambodia|jian pu zhai
+KR|韩国||South Korea|han guo
+KW|科威特||Kuwait|ke wei te
+KZ|哈萨克斯坦||Kazakhstan|ha sa ke si tan
+LA|老挝||Laos|lao wo
+LI|列支敦士登||Liechtenstein|lie zhi dun shi deng
+LK|斯里兰卡||Sri Lanka|si li lan ka
+LR|利比里亚||Liberia|li bi li ya
+LS|莱索托||Lesotho|lai suo tuo
+LT|立陶宛||Lithuania|li tao wan
+LU|卢森堡||Luxembourg|lu sen bao
+LV|拉脱维亚||Latvia|la tuo wei ya
+MA|摩洛哥||Morocco|mo luo ge
+ME|黑山||Montenegro|hei shan
+MG|马达加斯加||Madagascar|ma da jia si jia
+ML|马里||Mali|ma li
+MN|蒙古||Mongolia|meng gu
+MO|澳门|中国澳门|Macau|ao men
+MT|马耳他||Malta|ma er ta
+MU|毛里求斯||Mauritius|mao li qiu si
+MV|马尔代夫||Maldives|ma er dai fu
+MW|马拉维||Malawi|ma la wei
+MX|墨西哥||Mexico|mo xi ge
+MY|马来西亚||Malaysia|ma lai xi ya
+MZ|莫桑比克||Mozambique|mo sang bi ke
+NG|尼日利亚||Nigeria|ni ri li ya
+NL|荷兰||Netherlands|he lan
+NO|挪威||Norway|nuo wei
+NP|尼泊尔||Nepal|ni po er
+NZ|新西兰||New Zealand|xin xi lan
+PA|巴拿马||Panama|ba na ma
+PE|秘鲁||Peru|bi lu
+PF|法属波利尼西亚||French Polynesia|fa shu bo li ni xi ya
+PG|巴布亚新几内亚||Papua New Guinea|ba bu ya xin ji nei ya
+PH|菲律宾||Philippines|fei lv bin
+PK|巴基斯坦||Pakistan|ba ji si tan
+PL|波兰||Poland|bo lan
+PT|葡萄牙||Portugal|pu tao ya
+PY|巴拉圭||Paraguay|ba la gui
+QA|卡塔尔||Qatar|ka ta er
+RE|留尼汪||Reunion|liu ni wang
+RO|罗马尼亚||Romania|luo ma ni ya
+RS|塞尔维亚||Serbia|sai er wei ya
+RU|俄罗斯||Russia|e luo si
+RW|卢旺达||Rwanda|lu wang da
+SA|沙特阿拉伯|沙特|Saudi Arabia|sha te a la bo
+SD|苏丹||Sudan|su dan
+SE|瑞典||Sweden|rui dian
+SG|新加坡|新加披|Singapore|xin jia po
+SK|斯洛伐克||Slovakia|si luo fa ke
+SL|塞拉利昂||Sierra Leone|sai la li ang
+SN|塞内加尔||Senegal|sai nei jia er
+SS|南苏丹||South Sudan|nan su dan
+SZ|斯威士兰|埃斯瓦蒂尼|Eswatini|si wei shi lan
+TD|乍得||Chad|zha de
+TH|泰国||Thailand|tai guo
+TJ|塔吉克斯坦||Tajikistan|ta ji ke si tan
+TN|突尼斯||Tunisia|tu ni si
+TO|汤加||Tonga|tang jia
+TR|土耳其||Turkey|tu er qi
+TW|台湾|中国台湾|Taiwan|tai wan
+TZ|坦桑尼亚||Tanzania|tan sang ni ya
+UG|乌干达||Uganda|wu gan da
+US|美国||United States|mei guo
+UY|乌拉圭||Uruguay|wu la gui
+UZ|乌兹别克斯坦||Uzbekistan|wu zi bie ke si tan
+VN|越南||Vietnam|yue nan
+VU|瓦努阿图||Vanuatu|wa nu a tu
+ZA|南非||South Africa|nan fei
+ZM|赞比亚||Zambia|zan bi ya

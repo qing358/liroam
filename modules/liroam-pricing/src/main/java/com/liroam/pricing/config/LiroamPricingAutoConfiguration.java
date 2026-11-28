@@ -23,6 +23,8 @@ import com.liroam.pricing.catalog.CatalogAdmin;
 import com.liroam.pricing.catalog.ListingWizard;
 import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
+import com.liroam.pricing.catalog.ShellSkuShelf;
+import com.liroam.pricing.destination.Destinations;
 import com.liroam.pricing.fx.FxRateSource;
 import com.liroam.pricing.fx.FxRates;
 import com.liroam.pricing.fx.FxSync;
@@ -41,11 +43,12 @@ import com.liroam.pricing.region.UsageRegionDescriber;
 import com.liroam.pricing.snapshot.OrderLineSnapshots;
 import com.liroam.pricing.tariff.TariffImports;
 import com.liroam.pricing.web.CatalogManagerController;
+import com.liroam.pricing.web.DestinationBuyerController;
 import com.liroam.pricing.web.PricingBuyerController;
 import com.liroam.pricing.web.PricingManagerController;
 
 /**
- * 定价与旅行卡商品配置。{@link ShellPriceWriter}（H7）、{@link ShellSkuDirectory}、{@link ShellGoodsPublisher}（K5）与 {@link CurrentActor} 由 {@code liroam-shell-bridge} 提供；
+ * 定价与旅行卡商品配置。{@link ShellPriceWriter}（H7）、{@link ShellSkuDirectory}、{@link ShellGoodsPublisher}（K5）、{@link ShellSkuShelf}与 {@link CurrentActor} 由 {@code liroam-shell-bridge} 提供；
  * 汇率来源按 {@link FxRateSource} Bean 收集（mock 在 {@code ..pricing.mock..}，只 dev/test 装配）。
  */
 @AutoConfiguration(after = LiroamCatalogAutoConfiguration.class)
@@ -170,6 +173,18 @@ public class LiroamPricingAutoConfiguration {
     @ConditionalOnProperty(name = WebSurface.PROPERTY, havingValue = WebSurface.BUYER)
     PricingBuyerController liroamPricingBuyerController(UsageRegionDescriber liroamUsageRegionDescriber) {
         return new PricingBuyerController(liroamUsageRegionDescriber);
+    }
+
+    @Bean
+    Destinations liroamDestinations(JdbcClient liroamJdbcClient, Settings liroamSettings, RegionDictionary liroamRegionDictionary,
+            UsageRegionDescriber liroamUsageRegionDescriber, ShellSkuShelf shellSkuShelf) {
+        return new Destinations(liroamJdbcClient, liroamSettings, liroamRegionDictionary, liroamUsageRegionDescriber, shellSkuShelf);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = WebSurface.PROPERTY, havingValue = WebSurface.BUYER)
+    DestinationBuyerController liroamDestinationBuyerController(Destinations liroamDestinations) {
+        return new DestinationBuyerController(liroamDestinations);
     }
 
     @Bean

@@ -15,6 +15,7 @@ import com.liroam.channel.spi.ChannelAdapter;
 import com.liroam.fulfillment.testing.FulfillmentHarness;
 import com.liroam.fulfillment.testing.TestCatalog;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
+import com.liroam.pricing.catalog.ShellSkuShelf;
 import com.liroam.pricing.config.LiroamPricingAutoConfiguration;
 import com.liroam.pricing.price.ShellPriceWriter;
 
@@ -56,6 +57,7 @@ public final class ChannelFixture implements AutoCloseable {
             ctx.registerBean(FakeMemberPhones.class, () -> phones);
             ctx.registerBean(ShellPriceWriter.class, () -> (sku, fen) -> { });
             ctx.registerBean(ShellSkuDirectory.class, () -> sku -> Optional.empty());
+            ctx.registerBean(ShellSkuShelf.class, () -> skus -> Map.of());
             ctx.register(LiroamPricingAutoConfiguration.class, LiroamChannelAutoConfiguration.class);
             extras.accept(ctx);
         });

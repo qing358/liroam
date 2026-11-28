@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -25,16 +26,32 @@ public final class RegionDictionary {
     public record KnownRegion(String code, String name) {
     }
 
+    /**
+     * 买家搜索与展示用的一行字典。
+     *
+     * @param aliases 资费表写法与俗称（中文）
+     * @param pinyin  规范名拼音，音节以空格分隔，如 {@code ri ben}
+     */
+    public record RegionProfile(String code, String name, List<String> aliases, String nameEn, String pinyin) {
+
+        public RegionProfile {
+            aliases = List.copyOf(aliases);
+        }
+    }
+
     private final Map<String, KnownRegion> byName;
+    private final Map<String, RegionProfile> byCode;
     private final List<String> namesLongestFirst;
 
-    private RegionDictionary(Map<String, KnownRegion> byName) {
+    private RegionDictionary(Map<String, KnownRegion> byName, Map<String, RegionProfile> byCode) {
         this.byName = Map.copyOf(byName);
+        this.byCode = Map.copyOf(byCode);
         this.namesLongestFirst = byName.keySet().stream().sorted(Comparator.comparingInt(String::length).reversed()).toList();
     }
 
     public static RegionDictionary load() {
         Map<String, KnownRegion> byName = new HashMap<>();
+        Map<String, RegionProfile> byCode = new HashMap<>();
         try (InputStream in = RegionDictionary.class.getResourceAsStream(RESOURCE)) {
             if (in == null) {
                 throw new IllegalStateException("缺少资源 " + RESOURCE);
@@ -46,21 +63,25 @@ public final class RegionDictionary {
                     continue;
                 }
                 String[] parts = t.split("\\|", -1);
-                if (parts.length != 3) {
-                    throw new IllegalStateException(RESOURCE + " 行格式应为 代码|规范名|别名：" + t);
+                if (parts.length != 5 || parts[3].isBlank() || parts[4].isBlank()) {
+                    throw new IllegalStateException(RESOURCE + " 行格式应为 代码|规范名|别名|英文名|拼音：" + t);
                 }
                 KnownRegion region = new KnownRegion(parts[0].strip(), parts[1].strip());
                 put(byName, region.name(), region);
-                for (String alias : parts[2].split(",")) {
-                    if (!alias.isBlank()) {
-                        put(byName, alias.strip(), region);
-                    }
+                List<String> aliases = Arrays.stream(parts[2].split(",")).map(String::strip).filter(a -> !a.isEmpty()).toList();
+                for (String alias : aliases) {
+                    put(byName, alias, region);
                 }
+                byCode.put(region.code(), new RegionProfile(region.code(), region.name(), aliases, parts[3].strip(), parts[4].strip()));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return new RegionDictionary(byName);
+        return new RegionDictionary(byName, byCode);
+    }
+
+    public Optional<RegionProfile> profile(String code) {
+        return Optional.ofNullable(byCode.get(code));
     }
 
     private static void put(Map<String, KnownRegion> byName, String name, KnownRegion region) {

@@ -204,6 +204,13 @@ test('devAssetsEnv 让 manager-api 把仓内 deploy/dev-assets 挂在免鉴权�
   assert.match(yml, /^\s+- \/static\/\*\*/m, 'manager-api 的 ignored.urls 须放行 /static/**');
 });
 
+test('buyer-api 只把目的地聚合接口匿名放行，/buyer/liroam 其余接口仍须登录', () => {
+  const yml = fs.readFileSync(path.join(repoRoot, 'shop/lilishop/buyer-api/src/main/resources/application.yml'), 'utf8');
+  assert.match(yml, /^\s+- \/buyer\/liroam\/destinations\s/m, 'ignored.urls 须放行 /buyer/liroam/destinations');
+  assert.match(yml, /^\s+- \/buyer\/liroam\/destinations\/\*\*\s/m, 'ignored.urls 须放行 /buyer/liroam/destinations/**');
+  assert.doesNotMatch(yml, /^\s+- \/buyer\/liroam\/\*\*/m, '/buyer/liroam/** 不能整段匿名');
+});
+
 test('种子与迁移（含 dev-seed 会话变量）不得出现 file:// 与本机绝对路径', () => {
   const local = /file:\/\/|(?:^|['"\s(,=])(?:\/root\/|\/home\/[a-z][\w-]*\/|\/Users\/|\/mnt\/[a-z]\/|\/tmp\/|[A-Za-z]:[\\/]|\\\\wsl)/m;
   const sqlFiles = [
