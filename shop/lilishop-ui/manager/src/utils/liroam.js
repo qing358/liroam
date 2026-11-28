@@ -206,6 +206,11 @@ export function cardActions(card) {
   };
 }
 
+/** 本地日期 yyyy-MM-dd（经营毛利按北京时间自然日归集，后台在国内使用）。 */
+export function ymd(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function alertLevelTag(level) {
   if (level === "CRITICAL") return "danger";
   if (level === "WARN") return "warning";

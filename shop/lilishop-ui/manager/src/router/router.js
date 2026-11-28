@@ -57,7 +57,7 @@ export const otherRouter = {
       title: '首页',
       name: "home_index",
       meta: { firstRouterName: "home_index" },
-      component: () => import("@/views/home/home.vue")
+      component: () => import("@/views/liroam/ops/OpsDashboard.vue")
     },
     {
       path: "personal-center",

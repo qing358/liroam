@@ -13,6 +13,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.util.PatternMatchUtils;
 
 import com.liroam.common.testing.ItDatabase;
 
@@ -47,7 +48,7 @@ class MenuSeedTest {
                 "商品/旅行卡配置/旅行卡商品", "商品/旅行卡配置/资费表与区域",
                 "商品/定价/调价", "商品/定价/定价与汇率",
                 "运营/分销管理/佣金策略", "运营/分销管理/佣金与提现",
-                "统计/统计/经营毛利",
+                "统计/统计/运营看板", "统计/统计/经营毛利",
                 "财务/流水/收款记录", "财务/流水/退款流水", "财务/对账/日对账",
                 "设置/系统设置/功能开关",
                 "运维/系统监控/运营告警", "运维/系统监控/运维概览");
@@ -64,7 +65,7 @@ class MenuSeedTest {
                 .as("财务排在统计之后").containsExactly("订单", "商品", "运营", "统计", "财务", "设置", "运维");
 
         List<Map<String, Object>> leaves = jdbc.queryForList("SELECT name, path, front_route, permission FROM li_menu WHERE " + OURS + " AND level = 2");
-        assertThat(leaves).hasSize(17).allSatisfy(leaf -> {
+        assertThat(leaves).hasSize(18).allSatisfy(leaf -> {
             assertThat((String) leaf.get("front_route")).startsWith("liroam/");
             assertThat((String) leaf.get("path")).startsWith("liroam-");
             assertThat((String) leaf.get("permission")).startsWith("/manager/liroam/");
@@ -73,6 +74,13 @@ class MenuSeedTest {
                 .contains("/manager/liroam/catalog/skus*");
         assertThat(jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamCards'", String.class)).as("录物流要读壳物流公司")
                 .contains("/manager/other/logistics*");
+        String[] dashboard = jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamOpsDashboard'", String.class).split(",");
+        assertThat(PatternMatchUtils.simpleMatch(dashboard, "/manager/liroam/ops/dashboard")).isTrue();
+        assertThat(PatternMatchUtils.simpleMatch(dashboard, "/manager/liroam/reports/overview")).as("只授运营看板的角色看不到资金数字").isFalse();
+        assertThat(PatternMatchUtils.simpleMatch(dashboard, "/manager/liroam/ops/data-keys/reseal")).as("看板授权不带运维写操作").isFalse();
+        assertThat(PatternMatchUtils.simpleMatch(
+                jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamOpsReports'", String.class).split(","),
+                "/manager/liroam/reports/overview")).as("资金数字随经营毛利授权").isTrue();
 
         int total = jdbc.queryForObject("SELECT COUNT(*) FROM li_menu", Integer.class);
         jdbc.update("UPDATE li_menu SET title = '被改', delete_flag = b'1' WHERE id = 9100000000000000111");

@@ -45,10 +45,25 @@ class OpsOverviewTest {
         assertThat(o.tables()).isNotEmpty().hasSizeLessThanOrEqualTo(OpsOverview.TOP_TABLES)
                 .isSortedAccordingTo((a, b) -> Long.compare(b.bytes(), a.bytes()));
         assertThat(o.backlogs()).extracting(OpsOverview.Backlog::key)
-                .containsExactly("SUPPLIER_COMMANDS", "MANUAL_TASKS", "SHELL_DELIVERIES", "CHANNEL_WRITEBACKS", "RECON_DIFFS");
+                .containsExactly("PENDING_CREDENTIAL", "SUPPLIER_COMMANDS", "MANUAL_TASKS", "SHELL_DELIVERIES", "CHANNEL_WRITEBACKS", "RECON_DIFFS");
         assertThat(o.backlogs()).filteredOn(b -> b.key().equals("MANUAL_TASKS")).singleElement()
                 .satisfies(b -> assertThat(b.count()).isEqualTo(1));
         assertThat(f.bean(OpsOverview.class).check(f.now())).isEmpty();
+    }
+
+    @Test
+    void pendingCredentialCountsProvisionedCardsOnly() {
+        f.h.importPoolA(1, false);
+        long waiting = f.h.acceptCard("O-WAIT", f.h.catalog.skuANew, "m1");
+        f.h.drain();
+        f.deliveredCard("O-DONE", "m2");
+        assertThat(f.h.jdbc.queryForObject("SELECT status FROM lr_card_asset WHERE id = ?", String.class, waiting)).isEqualTo("PROVISIONED");
+
+        assertThat(f.bean(OpsOverview.class).overview().backlogs()).filteredOn(b -> b.key().equals("PENDING_CREDENTIAL")).singleElement()
+                .satisfies(b -> {
+                    assertThat(b.count()).as("已交码的卡不算").isEqualTo(1);
+                    assertThat(b.label()).isEqualTo("已开通待交码的卡");
+                });
     }
 
     @Test

@@ -77,6 +77,9 @@ INSERT INTO lr_tmp_menu_seed (id, level, name, title, parent_id, path, front_rou
         '/manager/liroam/commission/withdrawals*,/manager/liroam/commission/balances*,/manager/liroam/commission/entries*', '提现审批、打款登记、分销员余额、佣金流水'),
 
     -- 统计 › 统计（底座分组）
+    -- 运营看板（WS7，同为后台首页）：授权只含不带金额的看板接口；今日实付 / 毛利另需「经营毛利」授权才显示
+    (9100000000000000241, 2, 'liroamOpsDashboard', '运营看板', '1367052616634204160', 'liroam-ops-dashboard', 'liroam/ops/OpsDashboard', 'md-analytics', 7,
+        '/manager/liroam/ops/dashboard*', '待交码、人工待办、告警；有经营毛利授权时加今日订单行、实付、毛利'),
     (9100000000000000181, 2, 'liroamOpsReports', '经营毛利', '1367052616634204160', 'liroam-ops-reports', 'liroam/ops/OpsReports', 'md-analytics', 8,
         '/manager/liroam/reports*', '按日订单、实付、退款、成本、佣金、毛利（含渠道订单；壳统计只含本站订单）'),
 

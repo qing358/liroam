@@ -52,6 +52,7 @@ export const setSkuPrice = (id, priceFen) => postRequest(`/liroam/sku-bindings/$
 // 运营告警
 export const listOpsAlerts = () => getRequest("/liroam/ops/alerts");
 export const getOpsHealth = () => getRequest("/liroam/ops/overview");
+export const getOpsDashboard = () => getRequest("/liroam/ops/dashboard");
 export const getDataKeyStatus = () => getRequest("/liroam/ops/data-keys");
 export const resealDataKeys = (batchSize) => postRequest("/liroam/ops/data-keys/reseal", { batchSize }, JSON_HEADERS);
 // 壳物流公司（上游设置 → 物流公司）

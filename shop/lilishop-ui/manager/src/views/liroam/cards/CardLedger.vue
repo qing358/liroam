@@ -432,10 +432,18 @@ async function saveKyc() {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  if (typeof route.query.status === "string") searchForm.status = route.query.status;
+  load();
+});
 watch(() => route.query.keyword, (keyword) => {
   if (keyword === undefined) return;
   searchForm.keyword = keyword;
+  handleSearch();
+});
+watch(() => route.query.status, (status) => {
+  if (route.name !== "liroamCards" || typeof status !== "string") return;
+  searchForm.status = status;
   handleSearch();
 });
 </script>

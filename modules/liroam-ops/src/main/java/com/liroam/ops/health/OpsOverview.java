@@ -38,6 +38,7 @@ public class OpsOverview implements OpsAlertSource {
     }
 
     private static final List<BacklogQuery> BACKLOGS = List.of(
+            new BacklogQuery("PENDING_CREDENTIAL", "已开通待交码的卡", "SELECT COUNT(*) FROM lr_card_asset WHERE status = 'PROVISIONED'"),
             new BacklogQuery("SUPPLIER_COMMANDS", "待执行的供应商指令", "SELECT COUNT(*) FROM lr_supplier_command WHERE status IN ('PENDING', 'LOOKUP_PENDING')"),
             new BacklogQuery("MANUAL_TASKS", "打开的人工待办", "SELECT COUNT(*) FROM lr_manual_task WHERE status = 'OPEN'"),
             new BacklogQuery("SHELL_DELIVERIES", "待回写商城发货", "SELECT COUNT(*) FROM lr_shell_delivery WHERE status = 'PENDING'"),
@@ -58,8 +59,13 @@ public class OpsOverview implements OpsAlertSource {
                   FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
                  ORDER BY b DESC, t LIMIT ?
                 """).param(TOP_TABLES).query((rs, i) -> new TableSize(rs.getString("t"), rs.getLong("r"), rs.getLong("b"))).list();
-        List<Backlog> backlogs = BACKLOGS.stream().map(q -> new Backlog(q.key(), q.label(), jdbc.sql(q.sql()).query(Long.class).single())).toList();
-        return new Overview(databaseBytes(), settings.get(CAPACITY_MB) * MB, tables, backlogs);
+        return new Overview(databaseBytes(), settings.get(CAPACITY_MB) * MB, tables, backlogs(BACKLOGS.stream().map(BacklogQuery::key).toList()));
+    }
+
+    /** 按给定顺序计数指定的积压；未知 key 忽略。 */
+    public List<Backlog> backlogs(List<String> keys) {
+        return keys.stream().flatMap(key -> BACKLOGS.stream().filter(q -> q.key().equals(key)))
+                .map(q -> new Backlog(q.key(), q.label(), jdbc.sql(q.sql()).query(Long.class).single())).toList();
     }
 
     private long databaseBytes() {

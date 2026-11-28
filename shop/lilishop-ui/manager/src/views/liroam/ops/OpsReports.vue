@@ -32,7 +32,7 @@
 <script setup>
 import { onMounted, ref } from "vue";
 import { getOpsOverview } from "@/api/liroam";
-import { fenToYuan } from "@/utils/liroam";
+import { fenToYuan, ymd } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-ops-reports" });
 
@@ -46,10 +46,6 @@ const FIGURES = [
   { key: "commissionFen", label: "佣金", money: true },
   { key: "grossFen", label: "毛利", money: true },
 ];
-
-function ymd(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 const today = new Date();
 const range = ref([ymd(new Date(today.getTime() - 6 * 86400000)), ymd(today)]);

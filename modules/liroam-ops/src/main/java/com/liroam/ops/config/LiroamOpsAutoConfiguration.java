@@ -18,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.liroam.common.audit.AuditLog;
 import com.liroam.common.crypto.SensitiveCipher;
+import com.liroam.common.ops.OpsAlerts;
 import com.liroam.common.setting.Settings;
 import com.liroam.common.web.CurrentActor;
 import com.liroam.common.web.UserFacingException;
@@ -27,6 +28,7 @@ import com.liroam.ops.OpsSchedules;
 import com.liroam.ops.feature.FeatureMenuStartupSync;
 import com.liroam.ops.feature.MenuParking;
 import com.liroam.ops.feature.ShellFeatures;
+import com.liroam.ops.health.OpsDashboard;
 import com.liroam.ops.health.OpsOverview;
 import com.liroam.ops.keys.DataKeyRotation;
 import com.liroam.ops.notify.ExpiryReminders;
@@ -107,6 +109,11 @@ public class LiroamOpsAutoConfiguration {
     }
 
     @Bean
+    OpsDashboard liroamOpsDashboard(OpsOverview liroamOpsOverview, OpsAlerts liroamOpsAlerts) {
+        return new OpsDashboard(liroamOpsOverview, liroamOpsAlerts);
+    }
+
+    @Bean
     DataKeyRotation liroamDataKeyRotation(JdbcClient liroamJdbcClient, SensitiveCipher liroamSensitiveCipher, AuditLog liroamAuditLog) {
         return new DataKeyRotation(liroamJdbcClient, liroamSensitiveCipher, SealedTables.ALL, liroamAuditLog);
     }
@@ -166,8 +173,8 @@ public class LiroamOpsAutoConfiguration {
 
         @Bean
         ManagerOpsHealthController liroamManagerOpsHealthController(CurrentActor actor, OpsOverview liroamOpsOverview,
-                DataKeyRotation liroamDataKeyRotation) {
-            return new ManagerOpsHealthController(actor, liroamOpsOverview, liroamDataKeyRotation);
+                DataKeyRotation liroamDataKeyRotation, OpsDashboard liroamOpsDashboard) {
+            return new ManagerOpsHealthController(actor, liroamOpsOverview, liroamDataKeyRotation, liroamOpsDashboard);
         }
 
         @Bean
