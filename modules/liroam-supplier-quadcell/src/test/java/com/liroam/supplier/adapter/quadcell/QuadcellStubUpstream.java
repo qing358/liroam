@@ -39,8 +39,8 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
     public static final String BASE_PACK = "DATAPKG01";
     public static final String TOPUP_PACK = "DATAPKG02";
     /** 桩的读超时放宽到秒级：本机满载时桩线程调度也会慢过几百毫秒，超时语义由 {@link #TIMEOUT_PROBE_READ_TIMEOUT} 单独验证。 */
-    static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
-    static final Duration TIMEOUT_PROBE_READ_TIMEOUT = Duration.ofMillis(300);
+    public static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
+    public static final Duration TIMEOUT_PROBE_READ_TIMEOUT = Duration.ofMillis(300);
     private static final Duration TIMEOUT_PROBE_REPLY_DELAY = Duration.ofSeconds(2);
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
