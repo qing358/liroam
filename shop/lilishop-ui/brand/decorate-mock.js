@@ -40,16 +40,24 @@ export const MOCK_BRAND_WALL = [
 ];
 
 export const MOCK_PROMO_CARDS = [
-  { title: '限时特价', subtitle: '热门套餐限时优惠', bgImg: `${IMG}/promo-1.svg`, url: '/seckill' },
+  { title: '日韩出行', subtitle: '日本、韩国热门套餐', bgImg: `${IMG}/promo-1.svg`, url: byKeyword('日本') },
   { title: '新上架', subtitle: '新开通目的地套餐', bgImg: `${IMG}/promo-2.svg`, url: '/goodsList' },
   { title: '续费加包', subtitle: '原卡在线办理，无需换卡', bgImg: `${IMG}/promo-3.svg`, url: '/home/MyTravelCards' },
 ];
 
 export const MOCK_CHANNELS = [
   { title: '按目的地选', subtitle: '天数流量标明', img: `${IMG}/channel-1.svg`, url: '/goodsList' },
-  { title: '领券中心', subtitle: '先领再买', img: `${IMG}/channel-2.svg`, url: '/couponCenter' },
+  { title: '开卡指南', subtitle: '安装与设备兼容', img: `${IMG}/channel-2.svg`, url: '/article' },
   { title: '我的卡', subtitle: '用量与续费', img: `${IMG}/channel-3.svg`, url: '/home/MyTravelCards' },
   { title: '开卡指南', subtitle: 'eSIM 与实体卡', img: `${IMG}/channel-4.svg`, url: '/article' },
+];
+
+// 用户权益卡片底部快捷入口；icon 为 Element Plus 图标名，买家端渲染与管理端编辑器按同一组图标取值。
+export const MOCK_USER_SERVICES = [
+  { name: '我的卡', url: '/home/MyTravelCards', icon: 'CreditCard' },
+  { name: '订单', url: '/home/MyOrder', icon: 'List' },
+  { name: '佣金', url: '/home/MyCommission', icon: 'Wallet' },
+  { name: '帮助', url: '/article', icon: 'Service' },
 ];
 
 export const MOCK_CATEGORY_NAV = ['日本', '韩国', '泰国', '新加坡', '中国香港', '欧洲多国', '美国', '澳新', '中东', '全球通用']

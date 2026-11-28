@@ -17,7 +17,7 @@
       <!-- 2. 搜索核心区（紧凑居中，含商品/店铺 Tab、搜索框和热门推荐词） -->
       <div class="search-main">
         <!-- 搜索类型切换：商品 / 店铺 -->
-        <div class="search-tabs" v-if="options.showSearchTypes !== false">
+        <div class="search-tabs" v-if="options.showSearchTypes !== false && isOpen('/storeList')">
           <span
             class="tab-item"
             :class="{ active: currentSearchType === 'goods' }"
@@ -81,6 +81,7 @@ import { Search, ShoppingCart } from '@element-plus/icons-vue';
 import { useAppStore } from '@/stores/app.js';
 import { cartCount as fetchCartCount } from '@/api/cart.js';
 import storage from '@/plugins/storage.js';
+import { useFeatures } from '@/composables/useFeatures';
 
 const props = defineProps({
   options: {
@@ -97,6 +98,7 @@ const emit = defineEmits(['search']);
 
 const router = useRouter();
 const route = useRoute();
+const { isOpen } = useFeatures();
 const appStore = useAppStore();
 
 const currentSearchType = ref(

@@ -18,7 +18,7 @@ function harness({ expired = false, refresh = async () => ({ success: false }), 
   const Storage = { getItem: k => values.get(k), setItem: (k,v) => values.set(k,v), removeItem: k => values.delete(k) };
   const helperSource = fs.readFileSync(path.join(__dirname, '../src/utils/requestError.js'), 'utf8').replace(/export /g, '');
   const helper = new Function(helperSource + '; return { markHandledRequestError, isHandledRequestError, catchHandledRequestError, setupRequestErrorHandling };')();
-  let prompts = 0, refreshCalls = 0, closes = 0, opens = 0;
+  let prompts = 0, refreshCalls = 0, closes = 0, opens = 0, forgets = 0;
   const messages = [], sent = [];
   let dismiss, promptOptions;
   const Modal = { confirm(options) { prompts++; promptOptions = options; return new Promise(resolve => { dismiss = resolve; }); } };
@@ -29,14 +29,14 @@ function harness({ expired = false, refresh = async () => ({ success: false }), 
   } }); } };
   const source = fs.readFileSync(path.join(__dirname, '../src/plugins/request.js'), 'utf8')
     .replace(/^import .*;\r?\n/gm, '').replace(/export default function request/, 'function request').replace(/export const /g, 'const ');
-  const names = ['axios','markHandledRequestError','isHandledRequestError','ElLoading','Message','Modal','Storage','router','useAppStore','handleRefreshToken','uuidv4','require','process','BASE','window','setTimeout'];
+  const names = ['axios','markHandledRequestError','isHandledRequestError','ElLoading','Message','Modal','Storage','router','useAppStore','handleRefreshToken','uuidv4','require','process','BASE','window','setTimeout','forgetClosedRoutes','FEATURE_DISABLED_CODE'];
   const request = new Function(...names, source + '; return request;')(
     axiosProxy, helper.markHandledRequestError, helper.isHandledRequestError,
     { service() { opens++; return { close() { closes++; } }; } }, { error: m => messages.push(m) }, Modal, Storage, router,
     () => ({ setCartNum() {} }), async () => { refreshCalls++; return refresh(jwt); }, () => 'uuid', require,
-    { env: { NODE_ENV: 'development' } }, { API_DEV: { buyer: '/api' } }, { atob: v => Buffer.from(v,'base64').toString('binary') }, fn => fn()
+    { env: { NODE_ENV: 'development' } }, { API_DEV: { buyer: '/api' } }, { atob: v => Buffer.from(v,'base64').toString('binary') }, fn => fn(), () => { forgets++; }, 91001
   );
-  return { request, values, helper, sent, messages, get prompts() { return prompts; }, get refreshCalls() { return refreshCalls; }, get opens() { return opens; }, get closes() { return closes; }, dismiss: () => dismiss(), get promptOptions() { return promptOptions; } };
+  return { request, values, helper, sent, messages, get prompts() { return prompts; }, get forgets() { return forgets; }, get refreshCalls() { return refreshCalls; }, get opens() { return opens; }, get closes() { return closes; }, dismiss: () => dismiss(), get promptOptions() { return promptOptions; } };
 }
 
 /** 构造后端拒绝登录的 HTTP 响应。 */
@@ -192,3 +192,18 @@ for (const [file, api] of [['orderCenter/MyOrder.vue','getOrderList'], ['orderCe
     assert.deepEqual(list.value, [{ id: 'new' }]);
   });
 }
+
+test('功能已关闭（91001）：业务结果原样返回给页面提示，并让已关功能清单在下次切页时重新读取', async () => {
+  const h = harness({ adapter: config => ({ data: { success: false, code: 91001, message: '该功能暂未开放' }, status: 200, config, headers: {} }) });
+  const res = await h.request({ url: '/buyer/promotion/coupon/receive/1' });
+  assert.deepEqual(res, { success: false, code: 91001, message: '该功能暂未开放' });
+  assert.equal(h.forgets, 1);
+  assert.equal(h.prompts, 0);
+  assert.deepEqual(h.messages, []);
+});
+
+test('普通业务失败不刷新已关功能清单', async () => {
+  const h = harness({ adapter: config => ({ data: { success: false, code: 400, message: '参数错误' }, status: 200, config, headers: {} }) });
+  await h.request({ url: '/x' });
+  assert.equal(h.forgets, 0);
+});

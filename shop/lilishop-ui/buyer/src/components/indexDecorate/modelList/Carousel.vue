@@ -57,7 +57,7 @@
 
           <div class="gray-line"></div>
           <div class="icon-list flex flex-j-sb" >
-            <div class="icon-item" @click="entryControl(item)" :key="index" v-for="(item, index) in entranceList">
+            <div class="icon-item" @click="entryControl(item)" :key="index" v-for="(item, index) in openItems(entranceList, 'path')">
               <img class="icon" :src="getIconUrl(item.icon)">
               <div>
                 {{ item.label }}
@@ -65,7 +65,7 @@
             </div>
           </div>
           <div class="icon-list flex flex-j-sb" >
-            <div class="icon-item" :key="index"  @click="entryControl(item)" v-for="(item, index) in appendList">
+            <div class="icon-item" :key="index"  @click="entryControl(item)" v-for="(item, index) in openItems(appendList, 'path')">
               <img class="icon" :src="getIconUrl(item.icon)">
               <div>
                 {{ item.label }}
@@ -90,12 +90,14 @@ import storage from "@/plugins/storage";
 import config from "@/config";
 import defaultAvatar from "@/assets/images/default.png";
 import { getIconUrl } from "@/assets/iconfont/iconMap";
+import { useFeatures } from "@/composables/useFeatures";
 
 defineOptions({ name: "modelCarousel" });
 
 const props = defineProps(["data"]);
 
 const router = useRouter();
+const { openItems } = useFeatures();
 
 const carouselList = computed(() => {
   return props.data?.options?.list || [];

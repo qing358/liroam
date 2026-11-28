@@ -21,7 +21,7 @@
       <!-- 2. 分类导航项水平列表 -->
       <ul class="nav-items-ul">
         <li
-          v-for="(item, idx) in options.navItems"
+          v-for="(item, idx) in navItems"
           :key="idx"
           class="nav-li"
         >
@@ -52,6 +52,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import { useFeatures } from '@/composables/useFeatures';
 import { Menu, ArrowDown } from '@element-plus/icons-vue';
 
 const props = defineProps({
@@ -64,6 +65,9 @@ const props = defineProps({
     default: () => ({})
   }
 });
+
+const { openItems } = useFeatures();
+const navItems = computed(() => openItems(props.options.navItems || []));
 
 const customStyle = computed(() => {
   const s = props.componentStyle || {};

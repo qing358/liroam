@@ -98,6 +98,7 @@ import { goodsList, hotWords } from '@/api/goods.js'
 import { Search as SearchIcon } from '@element-plus/icons-vue'
 import SearchSuggest from '@/components/SearchSuggest.vue'
 import { useAppStore } from '@/stores/app'
+import { useFeatures } from '@/composables/useFeatures'
 
 defineOptions({ name: 'search' })
 
@@ -128,6 +129,7 @@ const emit = defineEmits(['search'])
 
 const route = useRoute()
 const router = useRouter()
+const { isOpen } = useFeatures()
 const appStore = useAppStore()
 
 const HISTORY_KEY = 'buyerSearchHistory'
@@ -182,7 +184,7 @@ const searchTypes = [
 ]
 const searchType = ref(route.path === '/storeList' ? 'store' : 'goods')
 // 店铺内搜索（传了 storeId）只能搜本店商品，不展示切换
-const showTypeSwitch = computed(() => !props.storeId && props.useClass !== 'fixed-show')
+const showTypeSwitch = computed(() => !props.storeId && props.useClass !== 'fixed-show' && isOpen('/storeList'))
 const isStoreMode = computed(() => searchType.value === 'store' && !props.storeId)
 const placeholderText = computed(() => (isStoreMode.value ? '输入你想查找的店铺' : '输入你想查找的商品'))
 

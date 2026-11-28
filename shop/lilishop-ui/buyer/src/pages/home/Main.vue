@@ -3,7 +3,7 @@
     <div class="home-head">
       <div>
         <div class="home-hello">你好，{{ displayName }}</div>
-        <div class="home-sub">查看订单进度、优惠券和账户余额</div>
+        <div class="home-sub">查看订单进度和账户信息</div>
       </div>
       <button type="button" class="msg-entry" @click="go('MsgList')">
         <el-icon :size="18"><Bell /></el-icon>
@@ -12,7 +12,7 @@
       </button>
     </div>
 
-    <div class="status-grid">
+    <div class="status-grid" :style="gridColumns(orderStats.length)">
       <button
         v-for="item in orderStats"
         :key="item.key"
@@ -25,29 +25,29 @@
       </button>
     </div>
 
-    <div class="asset-grid">
-      <button type="button" class="asset-card" @click="go('Coupons')">
+    <div v-if="assetCards.length" class="asset-grid" :style="gridColumns(assetCards.length)">
+      <button v-if="assetOpen.Coupons" type="button" class="asset-card" @click="go('Coupons')">
         <div>
           <div class="asset-label">优惠券</div>
           <div class="asset-value">{{ couponCount }}<span>张可用</span></div>
         </div>
         <span class="asset-link">查看</span>
       </button>
-      <button type="button" class="asset-card" @click="go('MoneyManagement')">
+      <button v-if="assetOpen.MoneyManagement" type="button" class="asset-card" @click="go('MoneyManagement')">
         <div>
           <div class="asset-label">账户余额</div>
           <div class="asset-value">￥{{ $filters.unitPrice(balance) }}</div>
         </div>
         <span class="asset-link">查看</span>
       </button>
-      <button type="button" class="asset-card" @click="go('Point')">
+      <button v-if="assetOpen.Point" type="button" class="asset-card" @click="go('Point')">
         <div>
           <div class="asset-label">我的积分</div>
           <div class="asset-value">{{ point }}<span>积分</span></div>
         </div>
         <span class="asset-link">查看</span>
       </button>
-      <button type="button" class="asset-card" @click="go('MemberGrade')">
+      <button v-if="assetOpen.MemberGrade" type="button" class="asset-card" @click="go('MemberGrade')">
         <div>
           <div class="asset-label">会员等级</div>
           <div class="asset-value grade-value">{{ gradeName }}</div>
@@ -95,7 +95,7 @@
       <div v-else-if="ordersLoaded" class="panel-empty">暂无订单</div>
     </div>
 
-    <div class="panel">
+    <div v-if="isOpen({ name: 'MyTracks' })" class="panel">
       <div class="panel-head">
         <span class="panel-title">我的足迹</span>
         <button type="button" class="panel-more" @click="go('MyTracks')">查看更多 ›</button>
@@ -118,7 +118,7 @@
       <div v-else-if="tracksLoaded" class="panel-empty">暂无足迹</div>
     </div>
 
-    <div class="panel">
+    <div v-if="isOpen({ name: 'Favorites' })" class="panel">
       <div class="panel-head">
         <span class="panel-title">我的收藏</span>
         <button type="button" class="panel-more" @click="go('Favorites')">查看更多 ›</button>
@@ -160,12 +160,17 @@ import {
 } from "@/api/member";
 import { refreshUnreadMessage } from "@/utils/unreadMessage";
 import { useAppStore } from "@/stores/app";
+import { useFeatures } from "@/composables/useFeatures";
 import { orderStatusList } from "./enumeration.js";
 
 defineOptions({ name: "UserCenterHome" });
 
 const router = useRouter();
 const appStore = useAppStore();
+const { isOpen } = useFeatures();
+const ASSET_ROUTES = ["Coupons", "MoneyManagement", "Point", "MemberGrade"];
+const assetCards = computed(() => ASSET_ROUTES.filter((name) => isOpen({ name })));
+const assetOpen = computed(() => Object.fromEntries(ASSET_ROUTES.map((name) => [name, assetCards.value.includes(name)])));
 
 function totalOf(res) {
   return res && res.success ? Number(res.result && res.result.total) || 0 : 0;
@@ -199,8 +204,8 @@ const orderStats = computed(() => [
   { key: "pay", label: "待付款", count: waitPay.value, action: () => goOrder("WAIT_PAY") },
   { key: "ship", label: "待发货", count: waitShip.value, action: () => goOrder("WAIT_SHIP") },
   { key: "receive", label: "待收货", count: waitReceive.value, action: () => goOrder("WAIT_USE") },
-  { key: "after", label: "售后", count: afterSale.value, action: () => go("AfterSale") },
-]);
+  { key: "after", label: "售后", count: afterSale.value, action: () => go("AfterSale"), route: "AfterSale" },
+].filter((item) => !item.route || isOpen({ name: item.route })));
 
 function readUser() {
   try {
@@ -270,6 +275,10 @@ function loadSummary() {
       gradeName.value = grade && grade.gradeName ? grade.gradeName : "暂无等级";
     }
   );
+}
+
+function gridColumns(count) {
+  return { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` };
 }
 
 function go(name) {

@@ -1,23 +1,25 @@
 <template>
     <div class="shadow-box">
-        <div class="shadow-item flex flex-a-c flex-j-c" v-for="(item,index) in iconList" @click="handleClickIcon(item)" :key="index">
+        <div class="shadow-item flex flex-a-c flex-j-c" v-for="(item,index) in visibleIcons" @click="handleClickIcon(item)" :key="index">
           <img class="icon" :src="getIconUrl(item.icon)">
           <div class="shadow-label">{{item.label}}</div>
-          <div class="line" v-if="iconList.length-1 !=index"></div>
+          <div class="line" v-if="visibleIcons.length-1 !=index"></div>
         </div>
     </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { getIconUrl } from "@/assets/iconfont/iconMap";
 import storage from "@/plugins/storage.js";
+import { useFeatures } from "@/composables/useFeatures";
 
 defineOptions({ name: "fixed-index" });
 
 const route = useRoute();
 const router = useRouter();
+const { openItems } = useFeatures();
 
 const iconList = ref([
   {
@@ -50,6 +52,7 @@ const iconList = ref([
     path:"back"
   },
 ]);
+const visibleIcons = computed(() => openItems(iconList.value, "path"));
 let isScrolling = false;
 let timeoutId = "";
 
@@ -112,7 +115,7 @@ function handleClickIcon (val) {
 <style scoped lang="scss">
 .shadow-box{
   width: 64px;
-  height: 354px;
+  height: auto;
   border-radius: 10px;
   opacity: 1;
 

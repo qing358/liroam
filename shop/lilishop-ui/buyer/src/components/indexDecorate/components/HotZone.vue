@@ -23,6 +23,7 @@
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { MOCK_HOT_ZONE } from '@brand/decorate-mock.js';
+import { useFeatures } from '@/composables/useFeatures';
 
 const router = useRouter();
 
@@ -43,11 +44,13 @@ const displayImageUrl = computed(() => {
   return props.options?.imageUrl || MOCK_HOT_ZONE.imageUrl;
 });
 
+const { openItems } = useFeatures();
+
 const displayZones = computed(() => {
   if (Array.isArray(props.options?.zones) && props.options.zones.length > 0) {
-    return props.options.zones;
+    return openItems(props.options.zones.map(zone => ({ ...zone, url: zone.url || zone.link })));
   }
-  return defaultZones;
+  return openItems(defaultZones);
 });
 
 const customStyle = computed(() => {

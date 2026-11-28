@@ -30,6 +30,7 @@
 <script setup>
 import { computed } from 'vue';
 import { MOCK_BRAND_WALL } from '@brand/decorate-mock.js';
+import { useFeatures } from '@/composables/useFeatures';
 
 const props = defineProps({
   options: {
@@ -42,11 +43,13 @@ const props = defineProps({
   }
 });
 
+const { openItems } = useFeatures();
+
 const brandList = computed(() => {
   if (Array.isArray(props.options.items) && props.options.items.length > 0) {
-    return props.options.items;
+    return openItems(props.options.items);
   }
-  return MOCK_BRAND_WALL;
+  return openItems(MOCK_BRAND_WALL);
 });
 
 const actualColumns = computed(() => {

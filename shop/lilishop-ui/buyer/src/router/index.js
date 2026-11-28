@@ -3,6 +3,8 @@ import NProgress from "nprogress";
 import "nprogress/nprogress.css";
 import Index from "@/pages/Index";
 import config from "@/config";
+import { loadClosedRoutes } from "@/composables/useFeatures";
+import { routeIsClosed } from "@/utils/features";
 
 const Login = () => import("@/pages/Login");
 const SignUp = () => import("@/pages/SignUp");
@@ -387,10 +389,13 @@ export const router = createRouter({
   ],
 });
 
-router.beforeEach((to, from, next) => {
+// 功能开关关掉的页面（含直达地址）回首页。
+router.beforeEach(async (to) => {
   NProgress.start();
   window.document.title = to.meta.title === undefined ? title : to.meta.title;
-  next();
+  const closed = await loadClosedRoutes();
+  if (to.name !== "Index" && routeIsClosed(to, closed)) return { name: "Index", replace: true };
+  return true;
 });
 
 router.afterEach(() => {

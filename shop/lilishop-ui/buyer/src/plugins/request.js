@@ -6,6 +6,8 @@ import Storage from "./storage";
 import { router } from "../router/index.js";
 import { useAppStore } from "@/stores/app";
 import { handleRefreshToken } from "@/api/index";
+import { forgetClosedRoutes } from "@/composables/useFeatures";
+import { FEATURE_DISABLED_CODE } from "@/utils/features";
 import { v4 as uuidv4 } from "uuid";
 
 const qs = require("qs");
@@ -159,6 +161,7 @@ service.interceptors.response.use(
     if (!config.skipAuthHandler && [401, 403, 20004].includes(response.data?.code)) {
       return service(await refresh(config));
     }
+    if (response.data?.code === FEATURE_DISABLED_CODE) forgetClosedRoutes();
     return response.data;
   },
   async (error) => {

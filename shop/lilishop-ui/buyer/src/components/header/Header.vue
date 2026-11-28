@@ -32,15 +32,15 @@
               <!-- eslint-disable-next-line vue/require-toggle-inside-transition -->
               <ul class="drop-items">
                 <li @click="goUserCenter('/home')">我的主页</li>
-                <li @click="goUserCenter('/home/Coupons')">优惠券</li>
-                <li @click="goUserCenter('/home/Favorites')">我的收藏</li>
+                <li v-if="isOpen('/home/Coupons')" @click="goUserCenter('/home/Coupons')">优惠券</li>
+                <li v-if="isOpen('/home/Favorites')" @click="goUserCenter('/home/Favorites')">我的收藏</li>
                 <li @click="signOutFun">退出登录</li>
               </ul>
             </transition>
           </div>
         </li>
         <li @click="goUserCenter('/home/MyOrder')"><span class="nav-item">我的订单</span></li>
-        <li @click="goUserCenter('/home/MyTracks')"><span class="nav-item">我的足迹</span></li>
+        <li v-if="isOpen('/home/MyTracks')" @click="goUserCenter('/home/MyTracks')"><span class="nav-item">我的足迹</span></li>
         <li @click="goUserCenter('/home/MsgList')">
           <span class="nav-item">
             我的消息
@@ -81,7 +81,7 @@
             </template>
           </el-dropdown>
         </li>
-        <li>
+        <li v-if="isOpen('/shopEntry')">
           <span class="nav-item" @click="shopEntry">店铺入驻</span>
         </li>
 
@@ -101,12 +101,14 @@ import {logout} from '@/api/account.js';
 import config from '@/config';
 import { refreshUnreadMessage } from '@/utils/unreadMessage';
 import { useAppStore } from '@/stores/app';
+import { useFeatures } from '@/composables/useFeatures';
 
 defineOptions({ name: 'M-Header' });
 
 const route = useRoute();
 const router = useRouter();
 const appStore = useAppStore();
+const { isOpen } = useFeatures();
 
 const userInfo = ref({}); // 用户信息
 const shoppingCart = ref([]); // 购物车

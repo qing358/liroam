@@ -246,6 +246,9 @@
               <el-option label="足迹" value="Clock" />
               <el-option label="红包" value="Present" />
               <el-option label="客服" value="Service" />
+              <el-option label="卡片" value="CreditCard" />
+              <el-option label="订单" value="List" />
+              <el-option label="钱包" value="Wallet" />
             </el-select>
           </div>
           <div class="service-link-row mt-6">
@@ -281,6 +284,7 @@
 <script setup>
 import { computed, inject } from 'vue';
 import { Picture, Link, Close } from '@element-plus/icons-vue';
+import { MOCK_USER_SERVICES } from '@brand/decorate-mock.js';
 import { ElMessageBox } from 'element-plus';
 
 const props = defineProps({
@@ -319,12 +323,7 @@ if (props.options.cartUrl === undefined) props.options.cartUrl = '/cart';
 if (props.options.couponUrl === undefined) props.options.couponUrl = '/member/coupon';
 if (props.options.orderUrl === undefined) props.options.orderUrl = '/member/order';
 
-const defaultServices = [
-  { name: '收藏', url: '/home/Favorites', icon: 'Star' },
-  { name: '足迹', url: '/home/MyTracks', icon: 'Clock' },
-  { name: '领券', url: '/coupon', icon: 'Present' },
-  { name: '帮助', url: '/article', icon: 'Service' }
-];
+const defaultServices = MOCK_USER_SERVICES;
 
 const ensureServices = computed(() => {
   if (!Array.isArray(props.options.services) || props.options.services.length === 0) {

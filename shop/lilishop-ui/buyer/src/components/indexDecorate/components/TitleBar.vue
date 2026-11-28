@@ -27,7 +27,7 @@
     <a
       href="javascript:;"
       class="more-link"
-      v-if="options.showMore"
+      v-if="options.showMore && isOpen(options.moreUrl || '/goods')"
       @click="handleNavigate(options.moreUrl || '/goods')"
     >
       {{ options.moreText || '查看更多 >' }}
@@ -38,8 +38,11 @@
 <script setup>
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { useFeatures } from '@/composables/useFeatures';
 
 const router = useRouter();
+
+const { isOpen } = useFeatures();
 
 const props = defineProps({
   options: {

@@ -26,6 +26,8 @@ class BrandResidueTest {
     private static final long H5 = 2112712039703707649L;
     private static final String OSS = "https://lilishop-oss.oss-cn-beijing.aliyuncs.com/MANAGER/2117947015370043393/";
     private static final String UPSTREAM_AVATAR = "https://lilishop-oss.oss-cn-beijing.aliyuncs.com/65e87ffa718b42bb9c201712566dbc9a.png";
+    private static final String DESTINATION_HOME_TYPES = "[\"topBar\", \"searchHeader\", \"categoryMegaMenu\", \"promoGroup\", \"titleBar\", \"brandWall\", "
+            + "\"categoryNav\", \"titleBar\", \"goodsList\"]";
     private static final String UPSTREAM_H5 = """
             {"name":"双十一活动","title":"轻游","bgColor":"#FFF2F2","topColor":"#C80A1E","list":[{"type":"homeComb","options":{\
             "logoFixUrl":"https://lilishop-oss.oss-cn-beijing.aliyuncs.com/MANAGER/2112709632299044865/2501af29fb6244488d9b84c4035b307c.png",\
@@ -44,12 +46,14 @@ class BrandResidueTest {
         assertThat(text(jdbc, PC, "$.list[2].components[0].options.activeColor")).isEqualTo("#0B7A75");
         assertThat(json(jdbc, PC, "$.list[2].components[1].options.list[*].img"))
                 .isEqualTo("[\"/liroam/decorate/banner-1.svg\", \"/liroam/decorate/banner-2.svg\", \"/liroam/decorate/banner-3.svg\"]");
-        assertThat(json(jdbc, PC, "$.list[3].components[0].options.cards[*].title")).isEqualTo("[\"限时特价\", \"新上架\", \"续费加包\", \"领券中心\"]");
-        assertThat(text(jdbc, PC, "$.list[4].components[0].options.moreUrl")).isEqualTo("/goodsList");
-        assertThat(text(jdbc, PC, "$.list[5].components[0].options.categoryId")).as("按上架商品自动取数").isEmpty();
-        assertThat(json(jdbc, PC, "$.list[5].components[0].options.goods")).isEqualTo("[]");
-        assertThat(json(jdbc, PC, "$.list[*].components[0].type"))
-                .isEqualTo("[\"topBar\", \"searchHeader\", \"categoryMegaMenu\", \"promoGroup\", \"titleBar\", \"goodsList\"]");
+        assertThat(json(jdbc, PC, "$.list[3].components[0].options.cards[*].title")).isEqualTo("[\"日韩出行\", \"新上架\", \"续费加包\", \"开卡指南\"]");
+        assertThat(text(jdbc, PC, "$.list[7].components[0].options.moreUrl")).isEqualTo("/goodsList");
+        assertThat(text(jdbc, PC, "$.list[8].components[0].options.categoryId")).as("按上架商品自动取数").isEmpty();
+        assertThat(json(jdbc, PC, "$.list[8].components[0].options.goods")).isEqualTo("[]");
+        assertThat(json(jdbc, PC, "$.list[*].components[0].type")).isEqualTo(DESTINATION_HOME_TYPES);
+        assertThat(json(jdbc, PC, "$.list[2].components[2].options.services[*].name")).isEqualTo("[\"我的卡\", \"订单\", \"佣金\", \"帮助\"]");
+        assertThat(page).doesNotContain("\"/seckill\"").doesNotContain("\"/coupon\"").doesNotContain("/couponCenter")
+                .doesNotContain("/member/favorites").doesNotContain("/member/footprint");
         assertThat(text(jdbc, PC, "$.list[0].components[0].options.welcomeText")).isEqualTo("欢迎来到轻游");
         assertThat(json(jdbc, PC, "$.list[2].components[0].options.categories[*].name"))
                 .as("分类菜单自定义占位换成按目的地分区").isEqualTo("[\"热门目的地\", \"欧美澳新\", \"港澳台\", \"按卡型选\"]");
@@ -58,6 +62,44 @@ class BrandResidueTest {
                 .doesNotContain("HuaweiMate").doesNotContain("409EFF").doesNotContain("手机").doesNotContain("1348576427268399")
                 .doesNotContain("精选频道").doesNotContain("企业采购").doesNotContain("生鲜补贴").doesNotContain("母婴满减");
         assertSiteAssetsExist(page, "buyer", "manager");
+    }
+
+    @Test
+    void liroamPcHomeGetsDestinationFloors() throws IOException {
+        JdbcTemplate jdbc = shellTables("schema_residue_pc_dest");
+        jdbc.update("INSERT INTO li_page_data (id, name, page_client_type, page_data) VALUES (?, '平台首页', 'PC', ?)", PC, resource("brand/pc-home-liroam.json"));
+
+        LiroamMigrations.migrate(jdbc.getDataSource());
+
+        assertThat(json(jdbc, PC, "$.list[*].components[0].type")).isEqualTo(DESTINATION_HOME_TYPES);
+        assertThat(json(jdbc, PC, "$.list[4].components[0].options.mainTitle")).isEqualTo("\"热门目的地\"");
+        assertThat(json(jdbc, PC, "$.list[5].components[0].options.items[*].title"))
+                .isEqualTo("[\"日韩专区 · 热门套餐\", \"东南亚 · 多国通用\", \"欧洲多国 · 一卡畅游\", \"港澳台 · 短途必备\"]");
+        assertThat(json(jdbc, PC, "$.list[6].components[0].options.navItems[*].title"))
+                .isEqualTo("[\"日本\", \"韩国\", \"泰国\", \"新加坡\", \"中国香港\", \"欧洲多国\", \"美国\", \"澳新\", \"中东\", \"全球通用\"]");
+        assertThat(text(jdbc, PC, "$.list[6].components[0].options.navItems[0].url")).isEqualTo("/goodsList?keyword=%E6%97%A5%E6%9C%AC");
+        assertThat(json(jdbc, PC, "$.list[3].components[0].options.cards[*].url"))
+                .isEqualTo("[\"/goodsList?keyword=%E6%97%A5%E6%9C%AC\", \"/goodsList\", \"/home/MyTravelCards\", \"/article\"]");
+        assertThat(json(jdbc, PC, "$.list[2].components[2].options.services[*].url"))
+                .isEqualTo("[\"/home/MyTravelCards\", \"/home/MyOrder\", \"/home/MyCommission\", \"/article\"]");
+        String page = pageData(jdbc, PC);
+        assertThat(page).doesNotContain("\"/seckill\"").doesNotContain("\"/coupon\"").doesNotContain("/couponCenter")
+                .doesNotContain("/member/favorites").doesNotContain("/member/footprint");
+        assertSiteAssetsExist(page, "buyer", "manager");
+    }
+
+    @Test
+    void liroamPcHomeKeepsWhatOperatorsChanged() throws IOException {
+        JdbcTemplate jdbc = shellTables("schema_residue_pc_dest_custom");
+        String custom = resource("brand/pc-home-liroam.json").replace("\"title\":\"领券中心\"", "\"title\":\"冰岛专享\"")
+                .replace("\"name\":\"足迹\"", "\"name\":\"最近看过\"").replace("\"id\":\"row_1793267810637_03mmz\"", "\"id\":\"row_mine\"");
+        jdbc.update("INSERT INTO li_page_data (id, name, page_client_type, page_data) VALUES (?, '平台首页', 'PC', ?)", PC, custom);
+
+        LiroamMigrations.migrate(jdbc.getDataSource());
+
+        assertThat(json(jdbc, PC, "$.list[3].components[0].options.cards[*].title")).isEqualTo("[\"限时特价\", \"新上架\", \"续费加包\", \"冰岛专享\"]");
+        assertThat(json(jdbc, PC, "$.list[2].components[2].options.services[*].name")).isEqualTo("[\"收藏\", \"最近看过\", \"红包\", \"客服\"]");
+        assertThat(json(jdbc, PC, "$.list[*].id")).doesNotContain("row_liroam_dest");
     }
 
     @Test
@@ -76,7 +118,8 @@ class BrandResidueTest {
         assertThat(text(jdbc, PC, "$.list[2].components[1].options.list[0].img")).endsWith("mine.png");
         assertThat(text(jdbc, PC, "$.list[4].components[0].options.moreUrl")).isEqualTo("/goodsList?categoryId=9");
         assertThat(text(jdbc, PC, "$.list[6].components[0].type")).as("运营换过商品的推荐流保留").isEqualTo("recommendFeed");
-        assertThat(json(jdbc, PC, "$.list[3].components[0].options.cards[0].title")).as("未改的组件照常换").isEqualTo("\"限时特价\"");
+        assertThat(json(jdbc, PC, "$.list[3].components[0].options.cards[0].title")).as("未改的组件照常换").isEqualTo("\"日韩出行\"");
+        assertThat(json(jdbc, PC, "$.list[*].id")).as("楼层顺序被运营改过（多一排推荐流）时不插目的地楼层").doesNotContain("row_liroam_dest");
         assertThat(json(jdbc, PC, "$.list[2].components[0].options.categories[0].name")).as("改过的分类菜单占位保留").isEqualTo("\"精选频道\"");
     }
 

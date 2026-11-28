@@ -44,7 +44,7 @@
           </div>
         </div>
 
-        <div class="goodsConfig mt_10">
+        <div v-if="isOpen('/home/Favorites')" class="goodsConfig mt_10">
           <span
             class="collect-btn"
             :class="{ 'is-collected': isCollected }"
@@ -105,7 +105,7 @@
         <!-- 独立促销与优惠模块 -->
         <div class="goods-promotions-box" v-if="hasPromotions">
           <!-- 优惠券展示 -->
-          <div class="promo-item-row" v-if="promotionMap['COUPON'] && promotionMap['COUPON'].length">
+          <div class="promo-item-row" v-if="isOpen('/coupon') && promotionMap['COUPON'] && promotionMap['COUPON'].length">
             <span class="promo-title">优惠券</span>
             <div class="coupon-tags">
               <span
@@ -297,6 +297,7 @@ import { addCartGoods } from "@/api/cart.js";
 import { getUsageRegion } from "@/api/liroam";
 import { checkoutCartType } from "@/utils/liroam";
 import playIcon from "@/assets/iconfont/play.svg";
+import { useFeatures } from "@/composables/useFeatures";
 /** 卡密商品（E_COUPON）判定与库存工具，见 @/constants/goodsType */
 import {
   isECoupon,
@@ -324,6 +325,7 @@ const emit = defineEmits(["handleClickSku"]);
 
 const route = useRoute();
 const router = useRouter();
+const { isOpen } = useFeatures();
 
 const count = ref(1); // 商品数量
 const mediaIndex = ref(0); // 展示媒体下标（相册图片/视频）

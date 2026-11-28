@@ -30,6 +30,7 @@
 <script setup>
 import { computed } from 'vue';
 import { MOCK_CAROUSEL } from '@brand/decorate-mock.js';
+import { useFeatures } from '@/composables/useFeatures';
 
 const props = defineProps({
   options: {
@@ -49,7 +50,11 @@ const props = defineProps({
 const isMini = computed(() => props.componentStyle?.widthRatio === '16.67%');
 const isCompact = computed(() => props.componentStyle?.widthRatio === '33.33%');
 
-const slidesList = computed(() => {
+const { openItems } = useFeatures();
+
+const slidesList = computed(() => openItems(configuredSlides.value));
+
+const configuredSlides = computed(() => {
   if (Array.isArray(props.options.list) && props.options.list.length > 0) {
     return props.options.list;
   }

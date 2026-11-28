@@ -8,7 +8,7 @@
       }"
     >
       <router-link
-        v-for="(item, idx) in options.items"
+        v-for="(item, idx) in channelItems"
         :key="idx"
         :to="item.url || '/goods'"
         class="channel-card"
@@ -45,6 +45,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import { useFeatures } from '@/composables/useFeatures';
 
 const props = defineProps({
   options: {
@@ -56,6 +57,9 @@ const props = defineProps({
     default: () => ({})
   }
 });
+
+const { openItems } = useFeatures();
+const channelItems = computed(() => openItems(props.options.items || []));
 
 // 排版宽度比例 (整行: 100%, 三分之二: 66.67%, 一半: 50%, 三分之一: 33.33%, 六分之一: 16.67%)
 const widthRatio = computed(() => {

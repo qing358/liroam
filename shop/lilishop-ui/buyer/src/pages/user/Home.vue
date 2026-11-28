@@ -22,7 +22,7 @@
               <el-icon><House /></el-icon>
               <span>我的主页</span>
             </el-menu-item>
-            <template v-for="(menu, index) in menuList" :key="index">
+            <template v-for="(menu, index) in visibleMenuList" :key="index">
               <el-sub-menu v-if="menu.display" :index="menu.title">
                 <template #title>
                   <el-icon><component :is="menuIcon(menu.icon)" /></el-icon>
@@ -72,6 +72,8 @@ import {
   Warning,
 } from '@element-plus/icons-vue';
 import menuList from "./menu";
+import { useFeatures } from "@/composables/useFeatures";
+import { visibleMenus } from "@/utils/features";
 import Storage from "@/plugins/storage.js";
 import { refreshUnreadMessage } from "@/utils/unreadMessage";
 import { useAppStore } from "@/stores/app";
@@ -80,6 +82,8 @@ defineOptions({ name: "Home" });
 
 const router = useRouter();
 const appStore = useAppStore();
+const { closedRoutes } = useFeatures();
+const visibleMenuList = computed(() => visibleMenus(menuList, closedRoutes.value));
 
 const MENU_ICONS = {
   Bell,

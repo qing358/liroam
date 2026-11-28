@@ -37,11 +37,11 @@
 
       <div class="store-actions">
         <button type="button" class="store-btn" @click="contact">联系客服</button>
-        <button type="button" class="store-btn" :class="{ 'is-on': collected }" @click="toggleCollect">
+        <button v-if="isOpen('/home/Favorites')" type="button" class="store-btn" :class="{ 'is-on': collected }" @click="toggleCollect">
           {{ collected ? "已收藏" : "收藏店铺" }}
         </button>
       </div>
-      <button type="button" class="enter-store" @click="goStore">进店逛逛</button>
+      <button v-if="isOpen('/merchant')" type="button" class="enter-store" @click="goStore">进店逛逛</button>
     </div>
 
     <div class="recommend-card" v-if="recommends.length">
@@ -75,6 +75,7 @@ import { cancelStoreCollect, collectStore, isStoreCollection } from "@/api/membe
 import { getIMDetail } from "@/api/common";
 import { getMemberMsg } from "@/api/login";
 import storage from "@/plugins/storage.js";
+import { useFeatures } from "@/composables/useFeatures";
 
 defineOptions({ name: "StoreSide" });
 
@@ -99,6 +100,7 @@ const props = defineProps({
 
 const route = useRoute();
 const router = useRouter();
+const { isOpen } = useFeatures();
 
 const store = ref({});
 const logoError = ref(false);

@@ -60,7 +60,8 @@
 
 <script setup>
 import { computed } from 'vue';
-import { Star, Clock, Present, Service } from '@element-plus/icons-vue';
+import { Star, Clock, Present, Service, CreditCard, List, Wallet } from '@element-plus/icons-vue';
+import { MOCK_USER_SERVICES } from '@brand/decorate-mock.js';
 
 const props = defineProps({
   options: {
@@ -77,18 +78,16 @@ const props = defineProps({
   }
 });
 
-const defaultServices = [
-  { name: '收藏', url: '/home/Favorites', icon: 'Star' },
-  { name: '足迹', url: '/home/MyTracks', icon: 'Clock' },
-  { name: '领券', url: '/coupon', icon: 'Present' },
-  { name: '帮助', url: '/article', icon: 'Service' }
-];
+const defaultServices = MOCK_USER_SERVICES;
 
 const iconMap = {
   Star,
   Clock,
   Present,
-  Service
+  Service,
+  CreditCard,
+  List,
+  Wallet
 };
 
 function getServiceIcon(iconName) {

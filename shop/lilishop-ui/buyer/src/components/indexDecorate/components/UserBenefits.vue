@@ -42,7 +42,7 @@
         <div class="metric-val">{{ metricText('cart') }}</div>
         <div class="metric-label">{{ options.cartText || '购物车' }}</div>
       </a>
-      <a href="javascript:;" class="metric-card" v-if="options.showCoupons !== false" @click="handleNavigate(metricUrl('coupons'))">
+      <a href="javascript:;" class="metric-card" v-if="showCoupons" @click="handleNavigate(metricUrl('coupons'))">
         <div class="metric-val">{{ metricText('coupons') }}</div>
         <div class="metric-label">{{ options.couponText || '优惠券' }}</div>
       </a>
@@ -75,7 +75,9 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Star, Clock, Present, Service } from '@element-plus/icons-vue';
+import { Star, Clock, Present, Service, CreditCard, List, Wallet } from '@element-plus/icons-vue';
+import { MOCK_USER_SERVICES } from '@brand/decorate-mock.js';
+import { useFeatures } from '@/composables/useFeatures';
 import storage from '@/plugins/storage';
 import { cartCount } from '@/api/cart';
 import { memberCouponList } from '@/api/member';
@@ -84,6 +86,7 @@ import { useAppStore } from '@/stores/app';
 
 const router = useRouter();
 const appStore = useAppStore();
+const { isOpen, openItems } = useFeatures();
 
 const props = defineProps({
   options: {
@@ -147,6 +150,8 @@ function metricUrl(key) {
     : configured;
 }
 
+const showCoupons = computed(() => props.options.showCoupons !== false && isOpen(metricUrl('coupons')));
+
 /** 并行读取汇总；失败独立展示，离开页面后忽略旧请求，重入首页时刷新数量。 */
 async function loadMetrics() {
   if (metricsLoading) return;
@@ -160,7 +165,7 @@ async function loadMetrics() {
   const page = { pageNumber: 1, pageSize: 1 };
   const queries = [
     ['cart', props.options.showCart !== false, () => cartCount()],
-    ['coupons', props.options.showCoupons !== false, () => memberCouponList({ ...page, memberCouponStatus: 'NEW' })],
+    ['coupons', showCoupons.value, () => memberCouponList({ ...page, memberCouponStatus: 'NEW' })],
     ['orders', props.options.showOrders !== false, () => getOrderList({ ...page, tag: 'ALL' })]
   ];
   await Promise.all(queries.filter(([, visible]) => visible).map(async ([key, , fetchCount]) => {
@@ -216,18 +221,16 @@ function handleNavigate(url) {
   }
 }
 
-const defaultServices = [
-  { name: '收藏', url: '/home/Favorites', icon: 'Star' },
-  { name: '足迹', url: '/home/MyTracks', icon: 'Clock' },
-  { name: '领券', url: '/coupon', icon: 'Present' },
-  { name: '帮助', url: '/article', icon: 'Service' }
-];
+const defaultServices = MOCK_USER_SERVICES;
 
 const iconMap = {
   Star,
   Clock,
   Present,
-  Service
+  Service,
+  CreditCard,
+  List,
+  Wallet
 };
 
 function getServiceIcon(iconName) {
@@ -238,7 +241,7 @@ const displayServices = computed(() => {
   const services = Array.isArray(props.options?.services) && props.options.services.length > 0
     ? props.options.services
     : defaultServices;
-  return services.map(normalizeService);
+  return openItems(services.map(normalizeService));
 });
 
 /** 兼容装修中保存的旧默认入口，仅修正已知地址，不覆盖其他自定义链接。 */

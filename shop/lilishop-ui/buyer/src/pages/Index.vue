@@ -56,8 +56,11 @@ import storage from "@/plugins/storage";
 import { indexData, getAutoCoup } from '@/api/index.js';
 import { LIROAM_PAGE_DOCUMENT } from '@/components/indexDecorate/presets/liroamPreset.js';
 import { seckillByDay } from '@/api/promotion';
+import { useFeatures } from '@/composables/useFeatures';
 
 defineOptions({ name: "Index" });
+
+const { isOpen } = useFeatures();
 
 const props = defineProps({
   pageData: {
@@ -241,7 +244,7 @@ function handleScroll() {
 onMounted(() => {
   getIndexData();
   window.onscroll = handleScroll;
-  if (storage.getItem('userInfo')) {
+  if (storage.getItem('userInfo') && isOpen('/coupon')) {
     fetchAutoCoup();
   }
 });

@@ -94,6 +94,11 @@ export function applyWithdrawal(body) {
   return request({ url: "/buyer/liroam/agent/withdrawals", method: Method.POST, needToken: true, headers: JSON_HEADERS, data: body });
 }
 
+/** 已关闭的底座功能与对应路由名 {featureKeys, buyerRoutes}（匿名可读）；读不到时页面照常显示，不弹登录、不提示 */
+export function getClosedFeatures() {
+  return request({ url: "/buyer/liroam/features", method: Method.GET, skipAuthHandler: true, skipMessage: true, timeout: 3000 });
+}
+
 /** 站内通知（到期提醒等） */
 export function listMyNotifications() {
   return request({ url: "/buyer/liroam/notifications", method: Method.GET, needToken: true, skipMessage: true });

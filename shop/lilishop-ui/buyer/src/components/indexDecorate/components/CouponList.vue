@@ -1,5 +1,5 @@
 <template>
-  <div class="decor-coupon-list" :class="`skin-${options.skin || 'accent'}`" :style="customStyle">
+  <div v-if="isOpen('/coupon')" class="decor-coupon-list" :class="`skin-${options.skin || 'accent'}`" :style="customStyle">
     <div
       class="coupon-grid"
       :style="{ gridTemplateColumns: `repeat(${actualColumns}, 1fr)` }"
@@ -31,6 +31,7 @@
 import { computed } from 'vue';
 import { ElMessage } from 'element-plus';
 import { MOCK_COUPONS } from '@brand/decorate-mock.js';
+import { useFeatures } from '@/composables/useFeatures';
 
 const props = defineProps({
   options: {
@@ -75,6 +76,8 @@ const customStyle = computed(() => {
       : '0'
   };
 });
+
+const { isOpen } = useFeatures();
 
 const coupons = computed(() => {
   if (Array.isArray(props.options?.coupons) && props.options.coupons.length > 0) {

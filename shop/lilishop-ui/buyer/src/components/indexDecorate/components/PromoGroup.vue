@@ -25,6 +25,7 @@
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { MOCK_PROMO_CARDS } from '@brand/decorate-mock.js';
+import { useFeatures } from '@/composables/useFeatures';
 
 const router = useRouter();
 
@@ -40,12 +41,13 @@ const props = defineProps({
 });
 
 const defaultCards = MOCK_PROMO_CARDS;
+const { openItems } = useFeatures();
 
 const cardsList = computed(() => {
   if (Array.isArray(props.options?.cards) && props.options.cards.length > 0) {
-    return props.options.cards;
+    return openItems(props.options.cards);
   }
-  return defaultCards;
+  return openItems(defaultCards);
 });
 
 const actualColumns = computed(() => {
