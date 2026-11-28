@@ -115,6 +115,27 @@ class SupplierWiringTest {
                 .run(ctx -> assertThat(ctx).hasNotFailed());
     }
 
+    @Test
+    void simulatedAdaptersAreSelectableOnlyUnderDevOrTestProfile() {
+        SupplierAdapter real = mock(SupplierAdapter.class);
+        ApplicationContextRunner withBoth = runner().withBean("sup_real", SupplierAdapter.class, () -> real)
+                .withBean("sup_sim", SimulatedAdapter.class, SimulatedAdapter::new);
+
+        for (String profile : new String[] {"dev", "test"}) {
+            withBoth.withPropertyValues("spring.profiles.active=" + profile).run(ctx -> {
+                SupplierAdapterRegistry registry = ctx.getBean(SupplierAdapterRegistry.class);
+                assertThat(registry.selectable()).as(profile).containsExactly("sup_real", "sup_sim");
+                assertThat(registry.simulated("sup_sim")).isTrue();
+            });
+        }
+        withBoth.withPropertyValues("spring.profiles.active=local").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            SupplierAdapterRegistry registry = ctx.getBean(SupplierAdapterRegistry.class);
+            assertThat(registry.selectable()).containsExactly("sup_real");
+            assertThat(registry.find("sup_sim")).as("已在用的不受影响，只是不能再被选中").isPresent();
+        });
+    }
+
     /** 只为让 Bean 类型带上 {@code @Simulated}；不模拟任何上游行为。 */
     @Simulated
     static final class SimulatedAdapter implements SupplierAdapter {

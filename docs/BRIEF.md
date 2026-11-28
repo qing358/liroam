@@ -27,6 +27,7 @@
 - 履约触发：支付事务内同步监听 `OrderPaidEvent` 只幂等落 `lr_fulfillment_line`（失败一律 `ServiceException`，保证余额支付退款）＋ manager-api 每分钟补偿扫描；不用壳 Redis 队列。
 - 卡资产只经 `FulfillmentEntry.accept` 写入；SKU 上架锁、卡属主只写一次、卡不换供应商由 DB 触发器兜底。
 - 供应商只经 `SupplierAdapter` + 能力声明接入，过 `SupplierAdapterContractTest`；生产 profile 装到 `@Simulated` 实现即启动失败。架构规则在 `modules/liroam-architecture-tests`。
+- 供应商后台（P8 B1）：「商品 › 旅行卡配置 › 供应商」（`/manager/liroam/suppliers`，`SupplierAdmin` 唯一写入口）新增、改名称 / 限流 / 对接人 / 结算备注、启停与可否上架（启用须适配器已装配；停用一并关上架；关了即该供应商 SKU 不能上架、不能下单）、切换适配器（须输入供应商代号确认）；每次改动写 `lr_audit_log`（`SUPPLIER_CREATE / PROFILE / STATUS / ADAPTER_SWITCH`）。适配器下拉只列本进程已装配的 `SupplierAdapter` Bean，`@Simulated` 实现只在 dev / test profile 列出。新增的供应商停用、不开放上架。
 
 ## Demo 竖切（P2 已落地，mock 上游）
 

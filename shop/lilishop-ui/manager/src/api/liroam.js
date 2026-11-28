@@ -33,6 +33,20 @@ export const importPool = (file, supplierId, cardProductId, form) => upload("/li
 export const listManualTasks = (params) => getRequest("/liroam/cards/manual-tasks", params);
 export const resolveManualTask = (id, note) => postRequest(`/liroam/cards/manual-tasks/${encodeURIComponent(id)}/resolve`, { note }, JSON_HEADERS);
 
+// 供应商
+export const listSuppliers = () => getRequest("/liroam/suppliers");
+/** 本进程可选的适配器：[{ key, simulated, defaultRateLimitPerMin }] */
+export const listSupplierAdapters = () => getRequest("/liroam/suppliers/adapters");
+/** { code, name, adapterKey, rateLimitPerMin, contactName, contactInfo, settlementNote }；新建的供应商停用且不开放上架 */
+export const createSupplier = (body) => postRequest("/liroam/suppliers", body, JSON_HEADERS);
+/** { name, rateLimitPerMin, contactName, contactInfo, settlementNote }，整体替换 */
+export const updateSupplier = (id, body) => putRequest(`/liroam/suppliers/${encodeURIComponent(id)}`, body, JSON_HEADERS);
+/** { enabled?, listingEnabled? }；停用时一并关闭上架 */
+export const updateSupplierStatus = (id, body) => putRequest(`/liroam/suppliers/${encodeURIComponent(id)}/status`, body, JSON_HEADERS);
+/** confirmCode 须等于供应商代号 */
+export const switchSupplierAdapter = (id, adapterKey, confirmCode) =>
+  putRequest(`/liroam/suppliers/${encodeURIComponent(id)}/adapter`, { adapterKey, confirmCode }, JSON_HEADERS);
+
 // 旅行卡商品
 export const listCatalogCardProducts = () => getRequest("/liroam/catalog/card-products");
 export const setCardProductHasNumber = (id, hasNumber) => putRequest(`/liroam/catalog/card-products/${encodeURIComponent(id)}/has-number`, { hasNumber }, JSON_HEADERS);

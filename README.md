@@ -83,7 +83,7 @@ node scripts/dev.mjs retire-data-key <n>   # 下线旧版本：经后台接口�
 ## 供应商接入（Quadcell）
 
 1. 配好 `LIROAM_SUPPLIER_QUADCELL_APIKEY`（及必要的 base-url / 代理），出口 IP 进供应商白名单。
-2. 后台把该供应商的 `adapter_key` 设为 `quadcell`；资费/套餐的供应商编码填 `packCode`。
+2. 后台「商品 › 旅行卡配置 › 供应商」把该供应商切换到适配器 `quadcell`（下拉只列已装配的适配器，须输入供应商代号确认，留审计）；资费/套餐的供应商编码填 `packCode`。
 3. SKU 套餐模板 payload 可写：开卡 `svcCode`、`mode`、`vDay`、`actwPack`，套餐 `pcrfCode`、`pcrfReset`、`autoAct`、`priority`（加包只认套餐字段）；未知字段或类型不对在本地拒绝，不调上游。
 4. 池卡：导入供应商给的 Idle 卡；开订阅后上游卡状态为 Provisioned，交码走导入或人工（上游无交码接口）。
 5. 其余可调项（`liroam.supplier.quadcell.*`）：`time-zone`（默认 `Asia/Hong_Kong`）、`bytes-per-mb`（默认 1048576，待供应商确认）、`connect-timeout` / `read-timeout`、`throttle-retry-after`。
