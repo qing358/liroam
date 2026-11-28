@@ -27,8 +27,10 @@ npm run lint && npm run typecheck && npm test && npm run build && npm run test:s
 
 | 事项 | 唯一位置 |
 |------|----------|
-| buyer-api 基址、微信内 JSAPI 支付开关、支付结果逐张开卡进度开关（`NUXT_PUBLIC_CARDS_BY_ORDER`，K4 合入前关） | `nuxt.config.ts` 的 `runtimeConfig.public`，运行时用 `NUXT_PUBLIC_BUYER_API_URL` / `NUXT_PUBLIC_WECHAT_JSAPI_ENABLED` 覆盖 |
-| 会话键（accessToken / refreshToken / uuid） | `app/utils/session.ts` |
+| buyer-api 基址、微信内 JSAPI 支付开关、支付结果逐张开卡进度开关（`NUXT_PUBLIC_CARDS_BY_ORDER`，默认开） | `nuxt.config.ts` 的 `runtimeConfig.public`，运行时用 `NUXT_PUBLIC_BUYER_API_URL` / `NUXT_PUBLIC_WECHAT_JSAPI_ENABLED` 覆盖 |
+| 会话键（accessToken / refreshToken / uuid / 推广来源 distributionId） | `app/utils/session.ts` |
+| 订单详情、按订单取卡 | `app/services/orders.ts` 的 `orderDetail`、`app/services/cards.ts` 的 `cardsOfOrder`（支付结果页、订单详情共用） |
+| 卡分组（使用中 / 待安装 / 配送中 / 已结束）、iOS 一键安装链接、退款进度步骤 | `app/utils/cards.ts`；用量条、剩余天数、流量不足由后端卡投影给出 |
 | 终端类型、壳 clientType、每种支付方式的调起方式 | `app/utils/terminal.ts` |
 | 请求、拆包、续期 | `app/utils/buyer-api.ts`；接口按领域放 `app/services/` |
 | 渲染方式 | `nuxt.config.ts` 的 `routeRules`：首页、`/esim/**`、`/help/**` SSR + swr；登录、结算、支付、我的卡、订单、账户纯客户端 |

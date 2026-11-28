@@ -1,5 +1,7 @@
 package com.liroam.fulfillment.card;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -15,6 +17,7 @@ import com.liroam.fulfillment.FulfillmentRequest.SourceType;
 import com.liroam.fulfillment.state.CardAssetStatus;
 import com.liroam.fulfillment.state.CardPlanStatus;
 import com.liroam.fulfillment.state.KycStatus;
+import com.liroam.fulfillment.store.CardPlans;
 
 /** 台账行 → {@link CardView}：状态文案、流量/语音/短信余量、实名、到期时间（北京时间）都在这里定，买家端与后台同一份。 */
 public final class CardViewProjector {
@@ -27,7 +30,7 @@ public final class CardViewProjector {
     }
 
     /** 套餐台账行（已联查套餐模板）；语音、短信的额度与已用为上游镜像值，没同步过为空。 */
-    public record PlanRow(long id, long cardAssetId, String name, CardPlanStatus status, Long remainingBytes, LocalDateTime expiresAt,
+    public record PlanRow(long id, long cardAssetId, String kind, String name, CardPlanStatus status, Long remainingBytes, LocalDateTime expiresAt,
             Long templateQuotaBytes, int validityDays, Long voiceRemainingSeconds, Long templateVoiceSeconds, Integer smsRemaining,
             Integer templateSmsCount, Long voiceQuotaSeconds, Long voiceUsedSeconds, Integer smsQuota, Integer smsUsed) {
     }
@@ -36,19 +39,27 @@ public final class CardViewProjector {
     private static final Set<CardAssetStatus> REFUND_CLOSED = EnumSet.of(CardAssetStatus.CANCELLED, CardAssetStatus.TERMINATED);
     private static final Set<CardPlanStatus> LIVE = EnumSet.of(CardPlanStatus.READY, CardPlanStatus.IN_USE);
     private static final String NONE = "—";
+    /** 剩余低于该百分比（不含）提示加包 */
+    public static final int LOW_DATA_PERCENT = 20;
 
     private CardViewProjector() {
     }
 
-    /** @param canTopUp 由调用方按 {@code FulfillmentRules} 判定 */
-    public static CardView project(CardRow card, List<PlanRow> plans, boolean canTopUp) {
+    /**
+     * @param canTopUp 由调用方按 {@code FulfillmentRules} 判定
+     * @param now 算剩余天数用
+     */
+    public static CardView project(CardRow card, List<PlanRow> plans, boolean canTopUp, Instant now) {
         List<PlanRow> live = plans.stream().filter(p -> LIVE.contains(p.status())).toList();
         KycStatus kyc = KycStatus.valueOf(card.kycStatus());
         boolean kycBlocking = KycGateMode.valueOf(card.kycGateMode()) == KycGateMode.BLOCK_DELIVERY && !kyc.passesGate();
         String statusText = card.status() == CardAssetStatus.PROVISIONED && kycBlocking ? kyc.text() : statusText(card.status());
+        Long total = totalBytes(live);
+        Integer percent = total == null || total == 0 ? null : (int) Math.min(100, remainingBytes(live) * 100 / total);
+        boolean lowData = percent != null && percent < LOW_DATA_PERCENT && card.status() == CardAssetStatus.IN_USE;
         return new CardView(card.id(), card.cardNo(), card.productName(), card.usageRegionName(), card.form(), formText(card.form()), formGuide(card.form()),
-                card.status().name(),
-                statusText, remainingText(live), time(card.expiresAt()),
+                card.status().name(), statusText, card.orderSn(), SourceType.CHANNEL.name().equals(card.sourceType()),
+                remainingText(live), total == null ? null : bytes(total), percent, lowData, time(card.expiresAt()), daysLeftText(card.expiresAt(), now),
                 time(card.lastPolledAt() != null ? card.lastPolledAt() : card.updatedAt()), canTopUp,
                 refundOnSite(card.sourceType()) && canApplyRefund(card.status(), card.refundHold()), card.refundHold(), card.iccidLast4(), card.supplierCode(),
                 capabilityText(card), card.capVoice() ? voiceText(live) : null, card.capSms() ? smsText(live) : null,
@@ -112,7 +123,7 @@ public final class CardViewProjector {
                 : p.status() == CardPlanStatus.READY || p.status() == CardPlanStatus.PENDING || p.status() == CardPlanStatus.PROVISIONING
                         ? "激活后 " + p.validityDays() + " 天有效" : NONE;
         List<PlanRow> self = LIVE.contains(p.status()) ? List.of(p) : List.of();
-        return new CardView.PlanView(p.id(), p.name(), p.status().name(), planStatusText(p.status()), self.isEmpty() ? NONE : remainingText(self),
+        return new CardView.PlanView(p.id(), p.name(), CardPlans.Kind.TOP_UP.name().equals(p.kind()), p.status().name(), planStatusText(p.status()), self.isEmpty() ? NONE : remainingText(self),
                 card.capVoice() ? voiceText(self) : null, card.capSms() ? smsText(self) : null,
                 card.capVoice() ? usageText(p.voiceQuotaSeconds(), p.voiceUsedSeconds(), p.voiceRemainingSeconds(), p.templateVoiceSeconds(), 60, "分钟") : null,
                 card.capSms() ? usageText(toLong(p.smsQuota()), toLong(p.smsUsed()), toLong(p.smsRemaining()), toLong(p.templateSmsCount()), 1, "条") : null,
@@ -191,6 +202,36 @@ public final class CardViewProjector {
             total += Math.max(bytes, 0);
         }
         return bytes(total);
+    }
+
+    /** 可用套餐模板额度合计；有不限量或没有可用套餐时为 null */
+    private static Long totalBytes(List<PlanRow> live) {
+        if (live.isEmpty()) {
+            return null;
+        }
+        long total = 0;
+        for (PlanRow p : live) {
+            if (p.templateQuotaBytes() == null) {
+                return null;
+            }
+            total += p.templateQuotaBytes();
+        }
+        return total;
+    }
+
+    private static long remainingBytes(List<PlanRow> live) {
+        return live.stream().mapToLong(p -> Math.max(p.remainingBytes() != null ? p.remainingBytes() : p.templateQuotaBytes(), 0)).sum();
+    }
+
+    private static String daysLeftText(LocalDateTime expiresAt, Instant now) {
+        if (expiresAt == null) {
+            return null;
+        }
+        Duration left = Duration.between(now, UtcColumns.fromColumn(expiresAt));
+        if (left.isNegative() || left.isZero()) {
+            return null;
+        }
+        return left.toDays() == 0 ? "不足 1 天" : "还剩 " + left.toDays() + " 天";
     }
 
     static String bytes(long bytes) {

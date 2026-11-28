@@ -28,6 +28,19 @@ describe('会话', () => {
     expect(session.uuid()).toBe('u-1')
   })
 
+  it('推广来源：记下的 distributionId 只取一次；空值不覆盖；与令牌互不影响', () => {
+    const storage = memoryStorage()
+    const session = createSessionStore(storage, () => 'u-1')
+    expect(session.takeDistribution()).toBeNull()
+    session.rememberDistribution(' d-1 ')
+    session.rememberDistribution('')
+    expect(storage.getItem(SESSION_KEYS.distributionId)).toBe('d-1')
+    session.save({ accessToken: 'a', refreshToken: 'r' })
+    session.clear()
+    expect(session.takeDistribution()).toBe('d-1')
+    expect(session.takeDistribution()).toBeNull()
+  })
+
   it('JWT 过期判断：exp 未到为有效，已到或无法解析为过期', () => {
     const now = 1_800_000_000_000
     expect(isTokenExpired(jwt(now / 1000 + 60), now)).toBe(false)

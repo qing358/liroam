@@ -1,5 +1,7 @@
 package com.liroam.fulfillment.card;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,7 +66,7 @@ public class CardQueries {
               LEFT JOIN lr_region_group g ON g.id = c.region_group_id
             """;
     private static final String PLAN_SELECT = """
-            SELECT cp.id, cp.card_asset_id, t.name, cp.status, cp.remaining_bytes, cp.expires_at, t.data_quota_bytes AS template_quota_bytes,
+            SELECT cp.id, cp.card_asset_id, cp.kind, t.name, cp.status, cp.remaining_bytes, cp.expires_at, t.data_quota_bytes AS template_quota_bytes,
                    t.validity_days, cp.voice_remaining_seconds, t.voice_seconds AS template_voice_seconds, cp.sms_remaining,
                    t.sms_count AS template_sms_count, cp.voice_quota_seconds, cp.voice_used_seconds, cp.sms_quota, cp.sms_used
               FROM lr_card_plan cp JOIN lr_plan_template t ON t.id = cp.plan_template_id
@@ -77,9 +79,10 @@ public class CardQueries {
     private final SupplierCommands commands;
     private final FulfillmentRules rules;
     private final SensitiveCipher cipher;
+    private final Clock clock;
 
     public CardQueries(TransactionOperations tx, JdbcClient jdbc, CardAssets cards, CardCredentials credentials, SupplierCommands commands,
-            FulfillmentRules rules, SensitiveCipher cipher) {
+            FulfillmentRules rules, SensitiveCipher cipher, Clock clock) {
         this.tx = tx;
         this.jdbc = jdbc;
         this.cards = cards;
@@ -87,6 +90,7 @@ public class CardQueries {
         this.commands = commands;
         this.rules = rules;
         this.cipher = cipher;
+        this.clock = clock;
     }
 
     public List<CardView> listForMember(String memberId) {
@@ -221,8 +225,9 @@ public class CardQueries {
         Map<Long, List<PlanRow>> plans = jdbc.sql(PLAN_SELECT + " WHERE cp.card_asset_id IN (:ids) ORDER BY cp.id")
                 .param("ids", rows.stream().map(CardRow::id).toList()).query(PlanRow.class).list().stream()
                 .collect(Collectors.groupingBy(PlanRow::cardAssetId));
+        Instant now = clock.instant();
         return rows.stream().map(r -> CardViewProjector.project(r, plans.getOrDefault(r.id(), List.of()),
-                canTopUp(r.id(), viewerMemberId != null ? viewerMemberId : r.ownerMemberId()))).toList();
+                canTopUp(r.id(), viewerMemberId != null ? viewerMemberId : r.ownerMemberId()), now)).toList();
     }
 
     /** 与加包下单同一份规则（{@link FulfillmentRules#topUpBlocker}），且卡已交付。 */
@@ -238,7 +243,7 @@ public class CardQueries {
     }
 
     private static AdminCardView admin(CardRow row, CardView view) {
-        return new AdminCardView(view, row.ownerMemberId(), row.orderSn(), DisplayTime.format(UtcColumns.fromColumn(row.createdAt())));
+        return new AdminCardView(view, row.ownerMemberId(), DisplayTime.format(UtcColumns.fromColumn(row.createdAt())));
     }
 
     private CredentialView view(Credential c) {

@@ -13,6 +13,12 @@ import java.util.List;
  * @param smsRemainingText 卡产品无短信能力时为 null
  * @param kycBlocking 实名闸拦着交付（BLOCK_DELIVERY 且尚未自报/核验）
  * @param canDeclareKyc 买家可提交「已按要求实名」
+ * @param orderSn 来源订单号（本站壳订单号或渠道订单号）
+ * @param fromChannel 渠道订单的卡：整卡售后走渠道
+ * @param totalText 可用套餐的额度合计；有不限量或没有可用套餐时为 null
+ * @param remainingPercent 剩余占额度的百分比（向下取整）；同上为 null
+ * @param daysLeftText 「还剩 N 天」「不足 1 天」；未激活、已到期为 null
+ * @param lowData 使用中且剩余不足 {@link CardViewProjector#LOW_DATA_PERCENT}%
  */
 public record CardView(
         long id,
@@ -24,8 +30,14 @@ public record CardView(
         String formGuide,
         String status,
         String statusText,
+        String orderSn,
+        boolean fromChannel,
         String remainingText,
+        String totalText,
+        Integer remainingPercent,
+        boolean lowData,
         String expiresText,
+        String daysLeftText,
         String updatedText,
         boolean canTopUp,
         boolean canRefund,
@@ -45,8 +57,11 @@ public record CardView(
         plans = List.copyOf(plans);
     }
 
-    /** @param voiceUsageText 如「已用 15 / 共 100 分钟」；卡产品无语音能力时为 null（短信同） */
-    public record PlanView(long id, String name, String status, String statusText, String remainingText, String voiceRemainingText,
+    /**
+     * @param topUp 加包（可单独退款）；否则为首购套餐，随整卡退
+     * @param voiceUsageText 如「已用 15 / 共 100 分钟」；卡产品无语音能力时为 null（短信同）
+     */
+    public record PlanView(long id, String name, boolean topUp, String status, String statusText, String remainingText, String voiceRemainingText,
             String smsRemainingText, String voiceUsageText, String smsUsageText, String expiresText) {
     }
 }

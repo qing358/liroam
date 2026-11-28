@@ -4,6 +4,8 @@ export const SESSION_KEYS = {
   accessToken: 'liroam.buyer.accessToken',
   refreshToken: 'liroam.buyer.refreshToken',
   uuid: 'liroam.buyer.uuid',
+  /** 访客经推广链接进站时带的壳分销员 id，登录后绑定一次即删 */
+  distributionId: 'liroam.buyer.distributionId',
 } as const
 
 export interface KeyValueStorage {
@@ -23,6 +25,8 @@ export interface SessionStore {
   clear(): void
   /** 壳按 uuid 关联滑块、短信验证码与登录，同一浏览器保持不变 */
   uuid(): string
+  rememberDistribution(id: string): void
+  takeDistribution(): string | null
 }
 
 /** 服务端渲染与测试用：不持久化 */
@@ -56,6 +60,15 @@ export function createSessionStore(storage: KeyValueStorage, newUuid: () => stri
         id = newUuid()
         storage.setItem(SESSION_KEYS.uuid, id)
       }
+      return id
+    },
+    rememberDistribution(id) {
+      const value = String(id ?? '').trim()
+      if (value) storage.setItem(SESSION_KEYS.distributionId, value)
+    },
+    takeDistribution() {
+      const id = storage.getItem(SESSION_KEYS.distributionId)
+      storage.removeItem(SESSION_KEYS.distributionId)
       return id
     },
   }

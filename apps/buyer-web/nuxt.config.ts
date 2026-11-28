@@ -41,8 +41,8 @@ export default defineNuxtConfig({
       buyerApiUrl: 'http://localhost:39888',
       /** 微信内 JSAPI 支付（需公众号网页授权），材料到位前关闭：NUXT_PUBLIC_WECHAT_JSAPI_ENABLED */
       wechatJsapiEnabled: false,
-      /** 支付结果页逐张显示开卡进度，依赖 K4（/buyer/liroam/cards?orderSn=）；K4 合入前关闭，只按订单状态显示：NUXT_PUBLIC_CARDS_BY_ORDER */
-      cardsByOrder: false,
+      /** 支付结果页逐张显示开卡进度（K4：卡投影带 orderSn，按订单号取卡）；关掉则只按订单状态显示：NUXT_PUBLIC_CARDS_BY_ORDER */
+      cardsByOrder: true,
       /** 帮助中心客服方式（运营配置，空则不显示该项）：NUXT_PUBLIC_SUPPORT_HOURS / NUXT_PUBLIC_SUPPORT_PHONE / NUXT_PUBLIC_SUPPORT_CHAT_URL */
       supportHours: '',
       supportPhone: '',

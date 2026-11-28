@@ -247,9 +247,9 @@ public class LiroamFulfillmentAutoConfiguration {
     @Bean
     CardQueries liroamCardQueries(TransactionTemplate liroamFulfillmentTx, JdbcClient liroamJdbcClient, CardAssets liroamCardAssets,
             CardCredentials liroamCardCredentials, SupplierCommands liroamSupplierCommands, FulfillmentRules liroamFulfillmentRules,
-            SensitiveCipher liroamSensitiveCipher) {
+            SensitiveCipher liroamSensitiveCipher, Clock liroamFulfillmentClock) {
         return new CardQueries(liroamFulfillmentTx, liroamJdbcClient, liroamCardAssets, liroamCardCredentials, liroamSupplierCommands,
-                liroamFulfillmentRules, liroamSensitiveCipher);
+                liroamFulfillmentRules, liroamSensitiveCipher, liroamFulfillmentClock);
     }
 
     /** 轨迹来源按 {@link CourierTracking} Bean 收集：壳插件在 shell-bridge，mock 在 {@code ..fulfillment.courier.mock..} 只 dev/test 装配。 */

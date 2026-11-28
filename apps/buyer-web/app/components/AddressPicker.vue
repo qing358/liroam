@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { z } from 'zod'
-import { createAddress, listAddresses, regionChildren, type Address, type Region } from '~/services/address'
+import { createAddress, deleteAddress, listAddresses, regionChildren, type Address, type Region } from '~/services/address'
 
-// 实体卡寄送地址：选已有地址或新建（省 / 市 / 区三级取壳地区字典）
+// 实体卡寄送地址：选已有地址或新建（省 / 市 / 区三级取壳地区字典）；manage 为账户页的地址管理（可删、不选）
+const props = defineProps<{ manage?: boolean }>()
 const selected = defineModel<string | undefined>()
 const { $buyerApi } = useNuxtApp()
 const toast = useToast()
@@ -20,8 +21,18 @@ const schema = z.object({
 
 async function refresh() {
   addresses.value = await listAddresses($buyerApi)
-  if (!selected.value) selected.value = (addresses.value.find((a) => a.isDefault) ?? addresses.value[0])?.id
+  if (!selected.value && !props.manage) selected.value = (addresses.value.find((a) => a.isDefault) ?? addresses.value[0])?.id
   adding.value = addresses.value.length === 0
+}
+
+async function remove(id: string) {
+  try {
+    await deleteAddress($buyerApi, id)
+    await refresh()
+  }
+  catch (e) {
+    toast.add({ title: (e as Error).message, color: 'error' })
+  }
 }
 
 async function loadLevel(index: number, parentId: string) {
@@ -71,7 +82,21 @@ onMounted(async () => {
 <template>
   <div class="space-y-3">
     <template v-if="!adding">
-      <URadioGroup v-model="selected" :items="options" />
+      <ul v-if="manage" class="divide-y divide-default">
+        <li v-for="a in addresses" :key="a.id" class="flex items-start gap-3 py-3">
+          <div class="flex-1">
+            <p class="text-highlighted">
+              {{ a.name }} {{ a.mobile }}
+              <UBadge v-if="a.isDefault" size="sm" variant="subtle" label="默认" />
+            </p>
+            <p class="text-sm text-muted">
+              {{ a.consigneeAddressPath.replace(/,/g, ' ') }} {{ a.detail }}
+            </p>
+          </div>
+          <UButton size="sm" variant="ghost" color="neutral" icon="i-lucide-trash-2" aria-label="删除地址" @click="remove(a.id)" />
+        </li>
+      </ul>
+      <URadioGroup v-else v-model="selected" :items="options" />
       <UButton variant="link" icon="i-lucide-plus" label="新增收货地址" @click="adding = true" />
     </template>
 

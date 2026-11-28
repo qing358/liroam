@@ -81,6 +81,9 @@ class CardQueriesTest {
                         "2026-11-22 18:00", true, true);
         assertThat(b.plans()).extracting(CardView.PlanView::name, CardView.PlanView::statusText, CardView.PlanView::remainingText,
                 CardView.PlanView::expiresText).containsExactly(tuple("美国 7 天 5GB", "使用中", "1536 B", "2026-12-31 23:59"));
+        assertThat(b).extracting(CardView::orderSn, CardView::fromChannel, CardView::totalText, CardView::remainingPercent, CardView::lowData)
+                .containsExactly("O-B", false, "5 GB", 0, true);
+        assertThat(b.plans()).extracting(CardView.PlanView::topUp).containsExactly(false);
 
         for (CardView a : mine.subList(1, 3)) {
             assertThat(a).extracting(CardView::productName, CardView::usageRegionName, CardView::status, CardView::statusText,
@@ -89,6 +92,8 @@ class CardQueriesTest {
             assertThat(a.plans()).extracting(CardView.PlanView::statusText, CardView.PlanView::expiresText)
                     .containsExactly(tuple("未激活", "激活后 5 天有效"));
             assertThat(a.iccidLast4()).hasSize(4);
+            assertThat(a).extracting(CardView::orderSn, CardView::remainingPercent, CardView::lowData, CardView::daysLeftText)
+                    .containsExactly("O-A", 100, false, null);
         }
         assertThat(mine.get(1).cardNo()).isNotEqualTo(mine.get(2).cardNo());
 
@@ -185,7 +190,7 @@ class CardQueriesTest {
         PageResult<AdminCardView> all = queries.page(new CardFilter(null, null, null, null, 1, 3));
         assertThat(all.total()).isEqualTo(4);
         assertThat(all.records()).extracting(r -> r.card().id()).containsExactly(ids[3], ids[2], ids[1]);
-        assertThat(all.records().get(0)).extracting(AdminCardView::ownerMemberId, AdminCardView::orderSn).containsExactly("m2", "O-X");
+        assertThat(all.records().get(0)).extracting(AdminCardView::ownerMemberId, r -> r.card().orderSn()).containsExactly("m2", "O-X");
         assertThat(all.records().get(0).createdText()).matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}");
         assertThat(queries.page(new CardFilter(null, null, null, null, 2, 3)).records()).extracting(r -> r.card().id()).containsExactly(ids[0]);
 
