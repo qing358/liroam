@@ -34,7 +34,8 @@ const minMemGb = Number(process.env.LIROAM_HEAVY_MIN_MEM_GB ?? 5);
 const pollMs = Number(process.env.LIROAM_HEAVY_POLL_MS || 5000);
 const rampMs = Number(process.env.LIROAM_HEAVY_RAMP_MS ?? 30000);
 const reserve = reserveGb(command);
-const admitDir = path.join(lockDir, 'admit');
+const admitFile = path.join(lockDir, 'admit.stamp');
+const admitGate = path.join(lockDir, 'admit.gate');
 
 const secretsPath = path.join(mainCheckout, '.env');
 const sdkJava = readSdkmanJava(checkout);
@@ -54,20 +55,34 @@ function runInSlot(slot) {
   });
 }
 
-// 放行闸：admit 目录的存在时间 = 距上次放行多久；mkdir 原子，只有一个等待者能抢到
+// 放行闸：admit 文件的 mtime = 上次放行时刻。判定与改写必须互斥，否则两个等待者同时看到「已过窗口」会一起放行；
+// gate 目录（mkdir 原子）做互斥，临界区是同步代码，几乎不会死在里面，超过 5s 的残留 gate 视为陈旧并清掉。
 function claimAdmit() {
   try {
-    if (Date.now() - fs.statSync(admitDir).mtimeMs < rampMs) return false;
-    fs.rmSync(admitDir, { recursive: true, force: true });
+    fs.mkdirSync(admitGate);
   } catch (e) {
-    if (e.code !== 'ENOENT') throw e;
+    if (e.code !== 'EEXIST') throw e;
+    try {
+      if (Date.now() - fs.statSync(admitGate).mtimeMs > 5000) fs.rmSync(admitGate, { recursive: true, force: true });
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+    }
+    return false;
   }
   try {
-    fs.mkdirSync(admitDir);
+    let last = 0;
+    try {
+      last = fs.statSync(admitFile).mtimeMs;
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+    }
+    if (Date.now() - last < rampMs) return false;
+    fs.writeFileSync(admitFile, '');
+    const now = new Date();
+    fs.utimesSync(admitFile, now, now);
     return true;
-  } catch (e) {
-    if (e.code === 'EEXIST') return false;
-    throw e;
+  } finally {
+    fs.rmSync(admitGate, { recursive: true, force: true });
   }
 }
 
@@ -89,7 +104,7 @@ for (;;) {
       const code = await runInSlot(slot);
       if (code !== BUSY) process.exit(code);
     }
-    fs.rmSync(admitDir, { recursive: true, force: true });
+    fs.rmSync(admitFile, { force: true });
     notice(`${slots} 个重活槽位都在用，排队等待中（锁目录 ${lockDir}）`);
   }
   await sleep(pollMs);

@@ -90,6 +90,16 @@ test('放行间隔：爬坡窗口内后到的任务等前一个放行满窗口�
   assert.ok(starts[1] - starts[0] >= 1000 && starts[2] - starts[1] >= 1000, `启动间隔 ${starts.map((s) => s - starts[0])}`);
 });
 
+test('放行间隔：多个等待者同时轮询也不会在同一时刻一起放行', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heavy-'));
+  const log = path.join(dir, 'starts.log');
+  const job = `date +%s%3N >> ${log}; sleep 0.2`;
+  await Promise.all([1, 2, 3, 4, 5, 6].map(() => run(['sh', '-c', job], queueEnv(dir, { LIROAM_HEAVY_RAMP_MS: '600', LIROAM_HEAVY_POLL_MS: '5' }))));
+  const starts = fs.readFileSync(log, 'utf8').trim().split('\n').map(Number).sort((a, b) => a - b);
+  const gaps = starts.slice(1).map((t, i) => t - starts[i]);
+  assert.ok(gaps.every((g) => g >= 300), `启动间隔 ${gaps}`);
+});
+
 test('槽位数可配；命令退出码原样透传', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heavy-'));
   assert.equal((await run(['sh', '-c', 'exit 3'], queueEnv(dir, { LIROAM_HEAVY_SLOTS: '1' }))).code, 3);
