@@ -47,6 +47,11 @@ export const updateSkuGates = (id, gates) => putRequest(`/liroam/catalog/skus/${
 export const listSku = (id) => postRequest(`/liroam/catalog/skus/${encodeURIComponent(id)}/list`, {}, JSON_HEADERS);
 export const delistSku = (id) => postRequest(`/liroam/catalog/skus/${encodeURIComponent(id)}/delist`, {}, JSON_HEADERS);
 export const deleteSku = (id) => deleteRequest(`/liroam/catalog/skus/${encodeURIComponent(id)}`);
+export const getListingOptions = () => getRequest("/liroam/catalog/listing/options");
+export const setListingSelfStore = (storeId) => putRequest("/liroam/catalog/listing/self-store", { storeId }, JSON_HEADERS);
+export const listListingRegions = (cardProductId) => getRequest("/liroam/catalog/listing/regions", { cardProductId });
+export const listListingPlans = (cardProductId, regionId, form) => getRequest("/liroam/catalog/listing/plans", { cardProductId, regionId, form });
+export const publishListing = (body) => postRequest("/liroam/catalog/listing", body, JSON_HEADERS);
 export const setSkuPrice = (id, priceFen) => postRequest(`/liroam/sku-bindings/${encodeURIComponent(id)}/price`, { priceFen }, JSON_HEADERS);
 
 // 运营告警

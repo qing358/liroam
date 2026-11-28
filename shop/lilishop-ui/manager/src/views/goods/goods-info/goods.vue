@@ -189,6 +189,10 @@
               <span class="op-split">|</span>
               <a class="link-text" @click="showDetail(row)">查看</a>
             </template>
+            <template v-if="travelCardStoreId && row.storeId === travelCardStoreId">
+              <span class="op-split">|</span>
+              <a class="link-text" @click="editTravelCard">编辑</a>
+            </template>
           </template>
         </el-table-column>
       </el-table>
@@ -304,6 +308,7 @@ import {
 } from "@/api/goods";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { unitPrice, customRouterPush } from "@/utils/filters";
+import { getListingOptions } from "@/api/liroam";
 
 defineOptions({ name: "goods" });
 const emit = defineEmits(["delete-schedule"]);
@@ -487,6 +492,17 @@ function upper(v) {
       }
     });
   }).catch(() => {});
+}
+
+// 轻游：自营店里的旅行卡商品由旅行卡上架向导建、在旅行卡商品页管理
+const travelCardStoreId = ref("");
+function loadTravelCardStore() {
+  getListingOptions().then((res) => {
+    if (res && res.success && res.result.selfStore) travelCardStoreId.value = res.result.selfStore.id;
+  }).catch(() => {});
+}
+function editTravelCard() {
+  customRouterPush({ name: "liroamTravelCardSkus", query: { tab: "skus" } });
 }
 
 //查看商品详情
@@ -721,6 +737,7 @@ function submitSetGoodsGroup() {
 
 onMounted(() => {
   init();
+  loadTravelCardStore();
 });
 </script>
 <style lang="scss" scoped>

@@ -2,6 +2,9 @@
   <div class="search">
     <el-card>
       <el-tabs v-model="tab" @tab-change="loadTab">
+        <el-tab-pane label="旅行卡上架" name="listing">
+          <listing-wizard @published="onPublished" />
+        </el-tab-pane>
         <el-tab-pane label="SKU 绑定" name="skus">
           <div class="mb_10">
             <el-button type="primary" @click="openSkuCreate">绑定壳 SKU</el-button>
@@ -206,7 +209,9 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
+import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
+import ListingWizard from "./ListingWizard.vue";
 import {
   createCatalogSku, createOffering, createPlanTemplate, deleteSku, delistSku, listCardProductRegions, listCatalogCardProducts, listCatalogSkus,
   listOfferings, listPlanTemplates, listSku, setCardProductHasNumber, setCardProductSoft, setSkuPrice, updateSkuGates,
@@ -217,7 +222,7 @@ import {
 
 defineOptions({ name: "liroam-travel-card-skus" });
 
-const tab = ref("skus");
+const tab = ref(useRoute().query.tab || "listing");
 const loading = ref(false);
 const saving = ref(false);
 const skus = ref([]);
@@ -370,6 +375,11 @@ function toggleSoft(row, value) {
 
 function toggleHasNumber(row, value) {
   run(() => setCardProductHasNumber(row.id, value), value ? "已标记含号码" : "已取消含号码");
+}
+
+function onPublished() {
+  tab.value = "skus";
+  loadTab();
 }
 
 onMounted(loadTab);

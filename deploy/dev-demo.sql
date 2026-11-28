@@ -65,6 +65,8 @@ INSERT IGNORE INTO li_category (id, create_by, create_time, delete_flag, commiss
     (9100000000000002011, 'liroam-demo', NOW(6), b'0', 0.00, 0, '旅行通讯', 0, 1, b'0'),
     (9100000000000002012, 'liroam-demo', NOW(6), b'0', 0.00, 1, '境外上网卡', 9100000000000002011, 1, b'0'),
     (9100000000000002013, 'liroam-demo', NOW(6), b'0', 0.00, 2, '旅行卡', 9100000000000002012, 1, b'0');
+INSERT IGNORE INTO lr_setting (setting_key, scope_type, scope_id, value_json, updated_by)
+VALUES ('listing.self_store_id', 'GLOBAL', 0, JSON_QUOTE('9100000000000002002'), 'liroam-demo');
 SET @store_id := '9100000000000002002';
 SET @store_name := (SELECT store_name FROM li_store WHERE id = @store_id);
 SET @category_path := '9100000000000002011,9100000000000002012,9100000000000002013';
