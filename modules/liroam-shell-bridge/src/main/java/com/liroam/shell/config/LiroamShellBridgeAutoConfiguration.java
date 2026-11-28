@@ -31,12 +31,14 @@ import com.liroam.ops.feature.MenuParking;
 import com.liroam.ops.feature.SkuPromotions;
 import com.liroam.ops.recon.ShellPayments;
 import com.liroam.pricing.config.LiroamPricingAutoConfiguration;
+import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
 import com.liroam.pricing.price.ShellPriceWriter;
 import com.liroam.pricing.snapshot.OrderLineSnapshots;
 import com.liroam.shell.distribution.ShellAgentDirectory;
 import com.liroam.shell.feature.ShellMenuParking;
 import com.liroam.shell.feature.ShellSkuPromotions;
+import com.liroam.shell.goods.SelfStoreGoodsPublisher;
 import com.liroam.shell.goods.ShellGoodsSkus;
 import com.liroam.shell.goods.ShellSkuPriceWriter;
 import com.liroam.shell.logistics.ShellCourierTracking;
@@ -57,10 +59,12 @@ import cn.lili.modules.member.service.MemberService;
 import cn.lili.modules.order.order.service.OrderItemService;
 import cn.lili.modules.order.order.service.OrderPackageService;
 import cn.lili.modules.order.order.service.OrderService;
+import cn.lili.modules.store.service.FreightTemplateService;
+import cn.lili.modules.store.service.StoreService;
 import cn.lili.modules.system.service.LogisticsService;
 
 /**
- * 壳挂接点（domain-design §5）：H1/H1′ 支付收单与补偿扫描、H2 交易落库校验与快照、H5 发货回写与物流轨迹、H7 售价写回、H9 代理（分销员）只读、支付日对账读已支付订单、功能开关的菜单停放，以及操作人、会员手机号端口。
+ * 壳挂接点（domain-design §5）：H1/H1′ 支付收单与补偿扫描、H2 交易落库校验与快照、H5 发货回写与物流轨迹、H7 售价写回、K5 自营店身份发布商品、H9 代理（分销员）只读、支付日对账读已支付订单、功能开关的菜单停放，以及操作人、会员手机号端口。
  * worker 类任务只在 {@code liroam.worker.enabled=true} 的进程（manager-api）开。
  */
 @AutoConfiguration(after = { LiroamFulfillmentAutoConfiguration.class, LiroamPricingAutoConfiguration.class },
@@ -106,6 +110,12 @@ public class LiroamShellBridgeAutoConfiguration {
     @Bean
     ShellSkuDirectory liroamShellGoodsSkus(GoodsSkuService goodsSkuService) {
         return new ShellGoodsSkus(goodsSkuService);
+    }
+
+    @Bean
+    ShellGoodsPublisher liroamSelfStoreGoodsPublisher(GoodsService goodsService, GoodsSkuService goodsSkuService, StoreService storeService,
+            FreightTemplateService freightTemplateService, Settings liroamSettings) {
+        return new SelfStoreGoodsPublisher(goodsService, goodsSkuService, storeService, freightTemplateService, liroamSettings);
     }
 
     @Bean

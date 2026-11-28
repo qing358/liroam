@@ -32,6 +32,7 @@ import com.liroam.ops.feature.MenuParking;
 import com.liroam.ops.feature.ShellFeatures;
 import com.liroam.ops.recon.ShellPayments;
 import com.liroam.pricing.config.LiroamPricingAutoConfiguration;
+import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
 import com.liroam.pricing.price.ShellPriceWriter;
 import com.liroam.refund.CommissionReversal;
@@ -40,6 +41,7 @@ import com.liroam.schema.LiroamSchemaAutoConfiguration;
 import com.liroam.shell.distribution.ShellAgentDirectory;
 import com.liroam.shell.feature.ShellMenuParking;
 import com.liroam.shell.goods.ShellGoodsSkus;
+import com.liroam.shell.goods.SelfStoreGoodsPublisher;
 import com.liroam.shell.goods.ShellSkuPriceWriter;
 import com.liroam.shell.logistics.ShellCourierTracking;
 import com.liroam.shell.member.ShellMemberPhones;
@@ -57,6 +59,8 @@ import cn.lili.modules.member.service.MemberService;
 import cn.lili.modules.order.order.service.OrderItemService;
 import cn.lili.modules.order.order.service.OrderPackageService;
 import cn.lili.modules.order.order.service.OrderService;
+import cn.lili.modules.store.service.FreightTemplateService;
+import cn.lili.modules.store.service.StoreService;
 import cn.lili.modules.system.service.LogisticsService;
 
 /** 壳进程里的装配：监听器两个 API 进程都有；补偿扫描只在开了 worker 的进程（manager-api）。 */
@@ -85,6 +89,8 @@ class ShellBridgeWiringTest {
                 .withBean(GoodsService.class, () -> mock(GoodsService.class))
                 .withBean(Cache.class, () -> mock(Cache.class))
                 .withBean(MemberService.class, () -> mock(MemberService.class))
+                .withBean(StoreService.class, () -> mock(StoreService.class))
+                .withBean(FreightTemplateService.class, () -> mock(FreightTemplateService.class))
                 .withPropertyValues(TestKeys.properties());
     }
 
@@ -103,6 +109,7 @@ class ShellBridgeWiringTest {
             assertThat(ctx.getBean(ShellOrderDelivery.class)).isInstanceOf(ShellShipping.class);
             assertThat(ctx.getBean(ShellPriceWriter.class)).isInstanceOf(ShellSkuPriceWriter.class);
             assertThat(ctx.getBean(ShellSkuDirectory.class)).isInstanceOf(ShellGoodsSkus.class);
+            assertThat(ctx.getBean(ShellGoodsPublisher.class)).isInstanceOf(SelfStoreGoodsPublisher.class);
             assertThat(ctx.getBean(CurrentActor.class)).isInstanceOf(ShellCurrentActor.class);
             assertThat(ctx).hasSingleBean(ShellCourierTracking.class);
             assertThat(ctx.getBean(CardTracking.class).sourceKeys()).containsExactly(ShellCourierTracking.KEY);

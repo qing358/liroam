@@ -18,17 +18,23 @@ public final class SystemOperator {
 
     public static final String USERNAME = "liroam-system";
 
+    static final String NICK_NAME = "轻游系统";
+
     private SystemOperator() {
     }
 
     public static <T> T call(Supplier<T> action) {
+        return callAs(new AuthUser(USERNAME, "0", NICK_NAME, null, UserEnums.MANAGER), action);
+    }
+
+    /** 以给定壳身份执行，结束即恢复原上下文（请求线程里也会盖过请求头里的登录态）。 */
+    static <T> T callAs(AuthUser user, Supplier<T> action) {
         SecurityContext previous = SecurityContextHolder.getContext();
-        SecurityContext system = SecurityContextHolder.createEmptyContext();
-        var token = new UsernamePasswordAuthenticationToken(USERNAME, null, List.of());
-        AuthUser user = new AuthUser(USERNAME, "0", "轻游系统", null, UserEnums.MANAGER);
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        var token = new UsernamePasswordAuthenticationToken(user.getUsername(), null, List.of());
         token.setDetails(user);
-        system.setAuthentication(token);
-        SecurityContextHolder.setContext(system);
+        context.setAuthentication(token);
+        SecurityContextHolder.setContext(context);
         try {
             return action.get();
         } finally {
