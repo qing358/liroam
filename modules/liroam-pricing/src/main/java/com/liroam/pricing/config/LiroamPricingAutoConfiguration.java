@@ -20,6 +20,8 @@ import com.liroam.common.setting.Settings;
 import com.liroam.common.web.CurrentActor;
 import com.liroam.common.web.WebSurface;
 import com.liroam.pricing.catalog.CatalogAdmin;
+import com.liroam.pricing.catalog.ListingWizard;
+import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
 import com.liroam.pricing.fx.FxRateSource;
 import com.liroam.pricing.fx.FxRates;
@@ -43,7 +45,7 @@ import com.liroam.pricing.web.PricingBuyerController;
 import com.liroam.pricing.web.PricingManagerController;
 
 /**
- * 定价与旅行卡商品配置。{@link ShellPriceWriter}（H7）、{@link ShellSkuDirectory} 与 {@link CurrentActor} 由 {@code liroam-shell-bridge} 提供；
+ * 定价与旅行卡商品配置。{@link ShellPriceWriter}（H7）、{@link ShellSkuDirectory}、{@link ShellGoodsPublisher}（K5）与 {@link CurrentActor} 由 {@code liroam-shell-bridge} 提供；
  * 汇率来源按 {@link FxRateSource} Bean 收集（mock 在 {@code ..pricing.mock..}，只 dev/test 装配）。
  */
 @AutoConfiguration(after = LiroamCatalogAutoConfiguration.class)
@@ -152,8 +154,16 @@ public class LiroamPricingAutoConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = WebSurface.PROPERTY, havingValue = WebSurface.MANAGER)
-    CatalogManagerController liroamCatalogManagerController(CurrentActor currentActor, CatalogAdmin liroamCatalogAdmin) {
-        return new CatalogManagerController(currentActor, liroamCatalogAdmin);
+    CatalogManagerController liroamCatalogManagerController(CurrentActor currentActor, CatalogAdmin liroamCatalogAdmin, ListingWizard liroamListingWizard) {
+        return new CatalogManagerController(currentActor, liroamCatalogAdmin, liroamListingWizard);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = WebSurface.PROPERTY, havingValue = WebSurface.MANAGER)
+    ListingWizard liroamListingWizard(JdbcClient liroamJdbcClient, TransactionTemplate liroamPricingTx, CatalogAdmin liroamCatalogAdmin,
+            PriceVersions liroamPriceVersions, ShellGoodsPublisher shellGoodsPublisher, Settings liroamSettings, AuditLog liroamAuditLog) {
+        return new ListingWizard(liroamJdbcClient, liroamPricingTx, liroamCatalogAdmin, liroamPriceVersions, shellGoodsPublisher, liroamSettings,
+                liroamAuditLog);
     }
 
     @Bean

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.liroam.catalog.SkuBinding.KycGateMode;
@@ -23,8 +24,14 @@ import com.liroam.pricing.catalog.CatalogAdmin.NewSku;
 import com.liroam.pricing.catalog.CatalogAdmin.OfferingRow;
 import com.liroam.pricing.catalog.CatalogAdmin.PlanTemplateRow;
 import com.liroam.pricing.catalog.CatalogAdmin.SkuRow;
+import com.liroam.pricing.catalog.ListingWizard;
+import com.liroam.pricing.catalog.ListingWizard.ListingResult;
+import com.liroam.pricing.catalog.ListingWizard.NewListing;
+import com.liroam.pricing.catalog.ListingWizard.Options;
+import com.liroam.pricing.catalog.ListingWizard.PlanOption;
+import com.liroam.pricing.catalog.ListingWizard.RegionOption;
 
-/** 后台「旅行卡商品」：卡产品（含号码）、套餐模板、套餐映射、SKU 绑定与上下架。售价仍走 {@code /manager/liroam/sku-bindings/{id}/price}。 */
+/** 后台「旅行卡商品」：卡产品（含号码）、套餐模板、套餐映射、SKU 绑定与上下架，以及旅行卡上架向导（{@code /listing}）。售价仍走 {@code /manager/liroam/sku-bindings/{id}/price}。 */
 @RestController
 @RequestMapping("/manager/liroam/catalog")
 public class CatalogManagerController {
@@ -38,12 +45,17 @@ public class CatalogManagerController {
     public record GatesRequest(KycGateMode kycGateMode, boolean numberedGate) {
     }
 
+    public record SelfStoreRequest(String storeId) {
+    }
+
     private final CurrentActor actor;
     private final CatalogAdmin admin;
+    private final ListingWizard wizard;
 
-    public CatalogManagerController(CurrentActor actor, CatalogAdmin admin) {
+    public CatalogManagerController(CurrentActor actor, CatalogAdmin admin, ListingWizard wizard) {
         this.actor = actor;
         this.admin = admin;
+        this.wizard = wizard;
     }
 
     @GetMapping("/card-products")
@@ -124,5 +136,34 @@ public class CatalogManagerController {
     public ApiResult<Void> delete(@PathVariable long id) {
         admin.delete(id, actor.requireOperator());
         return ApiResult.ok(null);
+    }
+
+    @GetMapping("/listing/options")
+    public ApiResult<Options> listingOptions() {
+        actor.requireOperator();
+        return ApiResult.ok(wizard.options());
+    }
+
+    @PutMapping("/listing/self-store")
+    public ApiResult<Void> setSelfStore(@RequestBody SelfStoreRequest body) {
+        wizard.setSelfStore(body == null ? null : body.storeId(), actor.requireOperator());
+        return ApiResult.ok(null);
+    }
+
+    @GetMapping("/listing/regions")
+    public ApiResult<List<RegionOption>> listingRegions(@RequestParam long cardProductId) {
+        actor.requireOperator();
+        return ApiResult.ok(wizard.regions(cardProductId));
+    }
+
+    @GetMapping("/listing/plans")
+    public ApiResult<List<PlanOption>> listingPlans(@RequestParam long cardProductId, @RequestParam long regionId, @RequestParam String form) {
+        actor.requireOperator();
+        return ApiResult.ok(wizard.plans(cardProductId, regionId, form));
+    }
+
+    @PostMapping("/listing")
+    public ApiResult<ListingResult> publish(@RequestBody NewListing body) {
+        return ApiResult.ok(wizard.publish(body, actor.requireOperator()));
     }
 }

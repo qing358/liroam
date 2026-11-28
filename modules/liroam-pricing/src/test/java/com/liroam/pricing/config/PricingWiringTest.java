@@ -1,6 +1,7 @@
 package com.liroam.pricing.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import java.util.Optional;
 
@@ -18,6 +19,8 @@ import com.liroam.common.config.LiroamCommonAutoConfiguration;
 import com.liroam.common.testing.ItDatabase;
 import com.liroam.common.testing.TestKeys;
 import com.liroam.common.web.CurrentActor;
+import com.liroam.pricing.catalog.ListingWizard;
+import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
 import com.liroam.pricing.fx.FxSync;
 import com.liroam.pricing.fx.FxSyncJob;
@@ -52,6 +55,7 @@ class PricingWiringTest {
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
                 .withBean(ShellPriceWriter.class, () -> (sku, price) -> { })
                 .withBean(ShellSkuDirectory.class, () -> id -> Optional.empty())
+                .withBean(ShellGoodsPublisher.class, () -> mock(ShellGoodsPublisher.class))
                 .withBean(CurrentActor.class, () -> new CurrentActor() {
                     @Override
                     public String requireMemberId() {
@@ -81,7 +85,7 @@ class PricingWiringTest {
     @Test
     void managerSurfaceRegistersManagerControllerOnly() {
         runner().withPropertyValues("liroam.web.surface=manager").run(ctx -> assertThat(ctx).hasNotFailed()
-                .hasSingleBean(PricingManagerController.class).hasSingleBean(CatalogManagerController.class)
+                .hasSingleBean(PricingManagerController.class).hasSingleBean(CatalogManagerController.class).hasSingleBean(ListingWizard.class)
                 .doesNotHaveBean(PricingBuyerController.class));
     }
 
