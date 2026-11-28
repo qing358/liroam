@@ -83,12 +83,10 @@ class QuadcellPathSmokeTest {
     void poolCardsAreSubscribedOnceEvenWhenTheFirstWriteTimesOut() {
         pool = List.of(upstream.idleIccid(), upstream.idleIccid());
         h.importPoolA(pool);
-        upstream.properties().setReadTimeout(QuadcellStubUpstream.TIMEOUT_PROBE_READ_TIMEOUT);
         upstream.failNext(Failure.TIMEOUT_AFTER_SEND);
 
         h.acceptShop("LO-QC-1", "LO-QC-1-A", c.skuANew, 2, MEMBER);
         h.drain();
-        upstream.properties().setReadTimeout(QuadcellStubUpstream.READ_TIMEOUT);
 
         List<Long> cards = h.jdbc.queryForList("SELECT id FROM lr_card_asset WHERE supplier_id = ? ORDER BY unit_seq", Long.class, c.supplierA);
         a1 = cards.get(0);

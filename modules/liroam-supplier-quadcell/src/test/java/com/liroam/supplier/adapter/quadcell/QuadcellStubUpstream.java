@@ -153,6 +153,9 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
             properties.setBaseUrl("http://127.0.0.1:" + closedPort() + PREFIX);
             return;
         }
+        if (failure == Failure.TIMEOUT_AFTER_SEND) {
+            properties.setReadTimeout(TIMEOUT_PROBE_READ_TIMEOUT);
+        }
         nextFailure.set(failure);
     }
 
@@ -246,6 +249,7 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
         Reply reply = route(ex.getRequestMethod(), path, body);
         if (failure == Failure.TIMEOUT_AFTER_SEND) {
             sleep(TIMEOUT_PROBE_REPLY_DELAY);
+            properties.setReadTimeout(READ_TIMEOUT);
         }
         ex.getResponseHeaders().add("requestId", "req-" + seq.incrementAndGet());
         send(ex, reply.status(), reply.body());
