@@ -36,7 +36,7 @@ export default {
    * 
    * 【重要提示】协议选用原则：
    * - 本地开发/联调环境（无 SSL 证书）必须使用 "ws://" 协议（如 ws://127.0.0.1:8885/lili/webSocket），切勿写成 wss:// 导致握手失败！
-   * - 生产/线上环境配置了 HTTPS/SSL 证书时，必须使用 "wss://" 协议（如 wss://im-api.pickmall.cn/lili/webSocket）
+   * - 生产/线上环境配置了 HTTPS/SSL 证书时，必须使用 "wss://" 协议（如 wss://<IM 接口域名>/lili/webSocket）
    * 
    * 对应环境变量: VUE_APP_WEB_SOCKET_URL
    */
@@ -59,16 +59,14 @@ export default {
   /**
    * PC 买家端商城首页/商品详情页面跳转基准前缀
    * 当用户在聊天窗口中点击商品链接或商品卡片时，在新窗口打开对应的商城商品详情页
-   * 默认值: "https://pc-b2b2c.pickmall.cn"
    * 对应环境变量: VUE_APP_PC_URL
    */
-  PC_URL: process.env.VUE_APP_PC_URL || "https://pc-b2b2c.pickmall.cn",
+  PC_URL: process.env.VUE_APP_PC_URL || "",
 
   /**
    * PC 商家管理后台跳转基准前缀
    * 当客服人员在聊天面板中点击买家咨询的订单卡片时，跳转至商家管理后台对应的订单详情页
-   * 默认值: "https://store-b2b2c.pickmall.cn"
    * 对应环境变量: VUE_APP_PC_STORE
    */
-  PC_STORE: process.env.VUE_APP_PC_STORE || "https://store-b2b2c.pickmall.cn",
+  PC_STORE: process.env.VUE_APP_PC_STORE || "",
 };

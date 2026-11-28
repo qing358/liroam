@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 
 // 品牌闸：四个前端的源码与静态资源里不再出现上游 Lilishop 的名称、公司与官网。
-// 允许的只有：上游移动端仓名（开发注释）、内部错误标记，以及上线前按 launch-checklist 替换的部署地址。
+// 允许的只有：上游移动端仓名（开发注释）与内部错误标记。部署地址不写在仓内，生产由 scripts/ui-config.mjs 按部署变量注入。
 // 上游公开 OSS（lilishop-pc / lilishop-wechat）上的图一律不放行，装修示例图用仓内 /liroam/** 资源。
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const uiRoot = path.join(repoRoot, 'shop/lilishop-ui');
@@ -16,7 +16,6 @@ const ALLOWED = [
   /lilishop-uniapp/g,
   /lilishop\/docs\/requirements/g,
   /lilishop\.buyer\.handledRequestError/g,
-  /(https?|wss?):\/\/(admin-api|buyer-api|im-api|pc-b2b2c|m-b2b2c|store-b2b2c)\.pickmall\.cn/g,
   // 新买家站引用仓内品牌令牌的相对路径（nuxt.config 的 css、设计稿 styles.css 的 @import）
   /(\.\.\/)+shop\/lilishop-ui\/brand\//g,
 ];
@@ -52,8 +51,13 @@ const appFiles = [
   ...buyerWebFiles,
 ];
 
+// IM 的接口与跳转地址在构建期从 .env* 读入
+const envFiles = APPS.flatMap((app) => fs.readdirSync(path.join(uiRoot, app))
+  .filter((name) => name.startsWith('.env'))
+  .map((name) => path.join(uiRoot, app, name)));
+
 test('前端源码与静态资源不出现上游品牌名、公司名与官网', () => {
-  const hits = appFiles.filter((f) => TEXT.test(f) && !f.endsWith('config.local.js')).flatMap(brandHits);
+  const hits = [...appFiles.filter((f) => TEXT.test(f) && !f.endsWith('config.local.js')), ...envFiles].flatMap(brandHits);
   assert.deepEqual(hits, []);
 });
 
@@ -281,7 +285,7 @@ test('库里首页分类菜单占位与前端判定占位的是同一份', async
   assert.deepEqual(JSON.parse(written), MOCK_MENU_PLACEHOLDER);
 });
 
-test('闸本身：能抓到品牌名与上游图床，放过部署地址', () => {
+test('闸本身：能抓到品牌名、上游图床与上游演示站部署地址', () => {
   const probe = (line) => BRAND.test(ALLOWED.reduce((s, re) => s.replace(re, ''), line));
   assert.ok(probe("title: 'lilishop'"));
   assert.ok(probe('Copyright © 2026 Lilishop.'));
@@ -291,5 +295,6 @@ test('闸本身：能抓到品牌名与上游图床，放过部署地址', () =>
   assert.ok(probe("import x from 'shop/lilishop-ui/buyer/src/x'"));
   assert.ok(probe('https://lilishop-pc.oss-cn-beijing.aliyuncs.com/static/goods/goods_1.png'));
   assert.ok(probe('img: "https://lilishop-wechat.oss-cn-beijing.aliyuncs.com/tpl-1.png"'));
-  assert.ok(!probe('API_PROD: { buyer: "https://buyer-api.pickmall.cn" }'));
+  assert.ok(probe('API_PROD: { buyer: "https://buyer-api.pickmall.cn" }'));
+  assert.ok(probe('VUE_APP_WEB_SOCKET_URL=wss://im-api.pickmall.cn/lili/webSocket'));
 });

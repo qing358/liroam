@@ -11,14 +11,13 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 
 import {
-  backendBuildArgs, backendCheckout, backendEnv, buildConfig, buyerWebEnv, devAssetsEnv, devSeedVars, ensureSecretsFile, frontendInstallCommand, parseEnv, readSdkmanJava, selectFrontends, sqlSetVars,
+  backendBuildArgs, backendCheckout, backendEnv, buildConfig, buyerWebEnv, devAssetsEnv, devSeedVars, ensureSecretsFile, frontendInstallCommand, FRONTENDS as FRONTEND_TABLE, parseEnv, readSdkmanJava, selectFrontends, sqlSetVars,
 } from './lib/config.mjs';
 import { backupFileName, compareCounts, latestBackup, parseCounts, restoreArgs } from './lib/backup.mjs';
 import { DATA_KEY_PREFIX, dataKeyVersions, nextDataKey, removeEnvLine, retireBlockers } from './lib/data-keys.mjs';
 import { renderPcConfig } from '../shop/docker/scripts/dev-env-lib.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const uiDir = path.join(rootDir, 'shop/lilishop-ui');
 const portsPath = path.join(rootDir, 'deploy/ports.env');
 const secretsPath = path.join(rootDir, '.env');
 const composeFile = path.join(rootDir, 'deploy/compose.yaml');
@@ -31,13 +30,7 @@ const BACKENDS = [
   { name: 'manager-api', module: 'manager-api', urlKey: 'managerApiUrl', worker: true, devAssets: true },
   { name: 'buyer-api', module: 'buyer-api', urlKey: 'buyerApiUrl', worker: false, devAssets: false },
 ];
-// kind：vue-cli = 上游四端（API 地址写 public/config.local.js）；nuxt = 新买家站（API 地址经运行时配置环境变量注入）
-const FRONTENDS = [
-  { name: 'manager-ui', app: 'manager', dir: path.join(uiDir, 'manager'), kind: 'vue-cli', urlKey: 'managerUrl', apiKey: 'managerApiUrl', prefix: '/manager' },
-  { name: 'seller-ui', app: 'seller', dir: path.join(uiDir, 'seller'), kind: 'vue-cli', urlKey: 'sellerUrl', apiKey: 'managerApiUrl', prefix: '/store' },
-  { name: 'buyer-ui', app: 'buyer', dir: path.join(uiDir, 'buyer'), kind: 'vue-cli', urlKey: 'buyerPcUrl', apiKey: 'buyerApiUrl', prefix: '' },
-  { name: 'buyer-web', app: 'buyer-web', dir: path.join(rootDir, 'apps/buyer-web'), kind: 'nuxt', urlKey: 'buyerWebUrl', apiKey: 'buyerApiUrl', optIn: true },
-];
+const FRONTENDS = FRONTEND_TABLE.map((fe) => ({ ...fe, dir: path.join(rootDir, fe.dir) }));
 
 function loadEnv() {
   const ports = parseEnv(fs.readFileSync(portsPath, 'utf8'));

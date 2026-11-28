@@ -71,6 +71,7 @@ node scripts/dev.mjs retire-data-key <n>   # 下线旧版本：经后台接口�
 | `LIROAM_WORKER_ENABLED` | 自研定时任务（支付补偿扫描等）开关 | `scripts/dev.mjs` 只给 manager-api 设 `true` | 只在一个进程组开 |
 | `JASYPT_ENCRYPTOR_PASSWORD` | 上游 jasypt 解密口令（上游 yml 默认 `lili`） | 未覆盖，用上游默认 | 建议覆盖。2026-11-22 核实：上游配置、SQL、docker 摘取文件中没有任何 `ENC(` 值，`JasyptUtil` 只在其自带 `main` 里用，现无依赖默认口令的密文 |
 | 支付、短信、OSS、快递等三方密钥 | 上游存于库表 `li_setting`，由管理端配置 | 未配置 | 按环境在管理端录入，不进仓库 |
+| `LIROAM_DEPLOY_BUYER_API_URL` / `_MANAGER_API_URL` / `_BUYER_PC_URL`，可选 `_BUYER_H5_URL` | PC 三端（buyer / seller / manager）运行时配置里的接口与跳转地址；仓内 `public/config.js` 不含部署地址 | 不用：`dev.mjs` 按 `deploy/ports.env` 生成 `config.local.js` | 前端构建后对每端执行 `node scripts/ui-config.mjs <buyer\|seller\|manager> <dist>/config.js`；缺变量、填本机地址或上游演示站即失败 |
 
 | `LIROAM_SUPPLIER_QUADCELL_APIKEY` | Quadcell Open API 的 `X-api-key`；不设则不装配该适配器（启用了 `adapter_key=quadcell` 的供应商会让启动失败） | 未配置 | 密钥管理注入 |
 | `LIROAM_SUPPLIER_QUADCELL_BASEURL` | 接口根地址，默认官方 `https://mvne-api.quadcell.com:8443/open-api/1.0`；拿到沙箱地址时覆盖 | 默认值 | 按环境 |

@@ -82,6 +82,42 @@ export function backendCheckout(argv, rootDir) {
   return path.resolve(value);
 }
 
+// dir 相对仓根。kind：vue-cli = 上游 PC 三端（API 地址写 public/config.js，本机为 config.local.js，prefix 为接口路径前缀）；
+// nuxt = 新买家站（API 地址经运行时配置环境变量注入）
+export const FRONTENDS = [
+  { name: 'manager-ui', app: 'manager', dir: 'shop/lilishop-ui/manager', kind: 'vue-cli', urlKey: 'managerUrl', apiKey: 'managerApiUrl', prefix: '/manager' },
+  { name: 'seller-ui', app: 'seller', dir: 'shop/lilishop-ui/seller', kind: 'vue-cli', urlKey: 'sellerUrl', apiKey: 'managerApiUrl', prefix: '/store' },
+  { name: 'buyer-ui', app: 'buyer', dir: 'shop/lilishop-ui/buyer', kind: 'vue-cli', urlKey: 'buyerPcUrl', apiKey: 'buyerApiUrl', prefix: '' },
+  { name: 'buyer-web', app: 'buyer-web', dir: 'apps/buyer-web', kind: 'nuxt', urlKey: 'buyerWebUrl', apiKey: 'buyerApiUrl', optIn: true },
+];
+
+// 生产前端地址只由部署变量注入（本机由 buildConfig 按 ports.env 推出同一组字段）；H5 不在本仓，可不填
+const DEPLOY_UI_VARS = {
+  buyerApiUrl: 'LIROAM_DEPLOY_BUYER_API_URL',
+  managerApiUrl: 'LIROAM_DEPLOY_MANAGER_API_URL',
+  buyerPcUrl: 'LIROAM_DEPLOY_BUYER_PC_URL',
+};
+const DEPLOY_UI_OPTIONAL_VARS = { uniappH5Url: 'LIROAM_DEPLOY_BUYER_H5_URL' };
+const NOT_DEPLOYABLE = /^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])|pickmall\.cn/i;
+
+export function deployUiConfig(env) {
+  const problems = [];
+  const config = {};
+  const take = (field, key, required) => {
+    const value = String(env[key] || '').trim().replace(/\/+$/, '');
+    if (!value) {
+      if (required) problems.push(`${key} 未设置`);
+    } else if (!/^https?:\/\//i.test(value) || NOT_DEPLOYABLE.test(value)) {
+      problems.push(`${key}=${value} 不是可上线地址（须为 http(s) 生产域名，不能是本机或上游演示站）`);
+    }
+    config[field] = value;
+  };
+  for (const [field, key] of Object.entries(DEPLOY_UI_VARS)) take(field, key, true);
+  for (const [field, key] of Object.entries(DEPLOY_UI_OPTIONAL_VARS)) take(field, key, false);
+  if (problems.length) throw new Error(`前端部署地址有误：\n  ${problems.join('\n  ')}`);
+  return config;
+}
+
 export function selectFrontends(argv, frontends) {
   const flag = argv.find((a) => a.startsWith('--ui='));
   if (!flag) return frontends.filter((f) => !f.optIn);
