@@ -2,7 +2,7 @@
 CREATE TABLE lr_listing_request (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     request_key VARCHAR(64)     NOT NULL COMMENT '向导打开时由前端生成，一次上架一个',
-    li_goods_id VARCHAR(32)     NULL COMMENT '建成的壳商品；与本行同一事务写入',
+    li_goods_id VARCHAR(64)     NULL COMMENT '建成的壳商品；与本行同一事务写入',
     created_by  VARCHAR(64)     NOT NULL,
     created_at  DATETIME(3)     NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
     PRIMARY KEY (id),

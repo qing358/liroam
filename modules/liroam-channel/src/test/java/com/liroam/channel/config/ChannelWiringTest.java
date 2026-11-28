@@ -37,6 +37,7 @@ import com.liroam.common.config.LiroamCommonAutoConfiguration;
 import com.liroam.common.testing.TestKeys;
 import com.liroam.common.web.CurrentActor;
 import com.liroam.fulfillment.config.LiroamFulfillmentAutoConfiguration;
+import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
 import com.liroam.pricing.config.LiroamPricingAutoConfiguration;
 import com.liroam.pricing.price.ShellPriceWriter;
@@ -92,6 +93,7 @@ class ChannelWiringTest {
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
                 .withBean(ShellPriceWriter.class, () -> (sku, fen) -> { })
                 .withBean(ShellSkuDirectory.class, () -> sku -> Optional.empty())
+                .withBean(ShellGoodsPublisher.class, () -> mock(ShellGoodsPublisher.class))
                 .withBean(CurrentActor.class, () -> mock(CurrentActor.class))
                 .withPropertyValues(TestKeys.properties());
     }
