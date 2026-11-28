@@ -66,7 +66,7 @@ export const MOCK_CATEGORY_NAV = ['日本', '韩国', '泰国', '新加坡', '�
 export const MOCK_HOT_ZONE = {
   imageUrl: `${IMG}/hotzone.svg`,
   zones: [
-    { title: '领券中心 · 下单前先领券', url: '/couponCenter', left: 3.5, top: 12, width: 28.5, height: 76 },
+    { title: '开卡指南 · eSIM 安装与设备兼容', url: '/article', left: 3.5, top: 12, width: 28.5, height: 76 },
     { title: '热门目的地 · 按天数选购', url: '/goodsList', left: 35.5, top: 12, width: 28.5, height: 76 },
     { title: '续费加包 · 原卡续用', url: '/home/MyTravelCards', left: 67.5, top: 12, width: 29, height: 76 },
   ],

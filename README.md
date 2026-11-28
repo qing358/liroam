@@ -98,7 +98,8 @@ mvn -B -o -pl modules/liroam-supplier-quadcell -am test -Dtest='QuadcellLiveTest
 
 ```bash
 node --test 'scripts/**/*.test.mjs'    # 编排脚本单测
-(cd shop/lilishop-ui/buyer && node --test tests/*.test.cjs && npm run build)    # 买家端单测与构建（manager 同理）
+node --test 'shop/lilishop-ui/*/tests/*.test.cjs'    # 老 PC 前端单测（buyer、manager；需先装各前端依赖，CI 作业 pc-ui 同口径）
+(cd shop/lilishop-ui/buyer && node ../../../scripts/heavy.mjs npm run build)    # 买家端构建（manager 同理）
 # 仓根 reactor（JDK 21）：上游只编译（上游测试见下文 -Pupstream-tests）；自研模块单测、契约套件、集成测试、架构检查、主路径冒烟全跑
 mvn -B -pl shop/lilishop/manager-api,shop/lilishop/buyer-api,modules/liroam-architecture-tests,modules/liroam-smoke-tests -am verify
 ```

@@ -138,7 +138,7 @@ def floor_banner():
 
 def hotzone():
     w, h = 1400, 500
-    zones = [(3.5, 28.5, "teal", "领券中心", "下单前先领券"), (35.5, 28.5, "ink", "热门目的地", "按天数选购"),
+    zones = [(3.5, 28.5, "teal", "开卡指南", "eSIM 安装与设备兼容"), (35.5, 28.5, "ink", "热门目的地", "按天数选购"),
              (67.5, 29, "teal", "续费加包", "原卡续用，无需换卡")]
     body = f'<rect width="{w}" height="{h}" fill="{C["mist"]}"/>'
     for left, width, bg, title, sub in zones:

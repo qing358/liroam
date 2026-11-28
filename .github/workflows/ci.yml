@@ -15,6 +15,28 @@ jobs:
           node-version: 22
       - run: node --test 'scripts/**/*.test.mjs'
 
+  # 老 PC 前端单测：测试直接加载源码，用到 axios、@vue/compiler-sfc 等依赖，先按锁文件装
+  pc-ui:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [buyer, manager]
+    defaults:
+      run:
+        working-directory: shop/lilishop-ui/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: shop/lilishop-ui/${{ matrix.app }}/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: node --test tests/*.test.cjs
+
   buyer-web:
     runs-on: ubuntu-latest
     defaults:

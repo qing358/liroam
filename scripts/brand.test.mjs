@@ -277,6 +277,41 @@ test('装修示例与页面引用的站内素材，在用到它的前端 public 
   assert.deepEqual(missing, []);
 });
 
+// 装修素材是图片，前端按功能开关只能藏链接、藏不掉画进图里的字；底图上不写可关闭功能的叫法（键须是开关种子里的 feature_key）。
+const SWITCHABLE_WORDS = {
+  coupon: ['优惠券', '领券', '红包'],
+  promotion: ['秒杀', '拼团', '砍价', '满减', '满折', '满赠', '特价'],
+  points: ['积分'],
+  'gift-card': ['礼品卡', '提货卡'],
+  deposit: ['预存款', '余额'],
+  'member-grade': ['会员等级'],
+  evaluation: ['评价'],
+  favorites: ['收藏', '足迹'],
+  'multi-store': ['入驻'],
+  live: ['直播'],
+};
+const featureSeed = fs.readFileSync(
+  path.join(repoRoot, 'modules/liroam-schema/src/main/resources/db/migration/liroam/R__liroam_shell_features.sql'), 'utf8');
+
+function bakedSwitchableWords(svgText) {
+  const drawn = [...svgText.matchAll(/<text\b[^>]*>([^<]*)</g)].map((m) => m[1]).join(' ');
+  return Object.values(SWITCHABLE_WORDS).flat().filter((word) => drawn.includes(word));
+}
+
+test('装修素材底图上没有画死可关闭功能的文字', () => {
+  assert.deepEqual(Object.keys(SWITCHABLE_WORDS).filter((key) => !featureSeed.includes(`('${key}',`)), []);
+  const hits = ['buyer', 'seller', 'manager']
+    .flatMap((app) => walk(path.join(uiRoot, app, 'public/liroam/decorate')))
+    .filter((f) => f.endsWith('.svg'))
+    .flatMap((f) => bakedSwitchableWords(fs.readFileSync(f, 'utf8')).map((w) => `${path.relative(repoRoot, f)} 含「${w}」`));
+  assert.deepEqual(hits, []);
+});
+
+test('闸本身：抓得到画进素材的功能文字，不看图形属性和标题', () => {
+  assert.deepEqual(bakedSwitchableWords('<text x="32" font-size="44">领券中心</text>'), ['领券']);
+  assert.deepEqual(bakedSwitchableWords('<title>积分</title><text x="1">续费加包</text>'), []);
+});
+
 test('库里首页分类菜单占位与前端判定占位的是同一份', async () => {
   const { MOCK_MENU_PLACEHOLDER } = await import(pathToFileURL(path.join(uiRoot, 'brand/decorate-mock.js')));
   const sql = fs.readFileSync(
