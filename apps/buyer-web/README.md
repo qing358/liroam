@@ -5,7 +5,8 @@ Nuxt 4 + Nuxt UI 4，移动优先、目的地页服务端渲染。选型与许�
 ## 运行
 
 ```bash
-node scripts/dev.mjs up --ui=buyer-web          # 仓根执行：按 deploy/ports.env 在 39010 起开发服务器，API 指向本机 buyer-api 39888
+node scripts/dev.mjs up                         # 仓根执行：默认起 buyer-web（39010）及其它本机前端；API 指向本机 buyer-api 39888
+node scripts/dev.mjs up --ui=manager,seller,buyer  # 显式不启 buyer-web；--ui=none 只起后端
 ```
 
 worktree 里单独看页面时，端口取 `LIROAM_WORKTREE_UI_PORTS` 段，后端连集成负责人那套，不另起：

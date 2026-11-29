@@ -88,7 +88,7 @@ export const FRONTENDS = [
   { name: 'manager-ui', app: 'manager', dir: 'shop/lilishop-ui/manager', kind: 'vue-cli', urlKey: 'managerUrl', apiKey: 'managerApiUrl', prefix: '/manager' },
   { name: 'seller-ui', app: 'seller', dir: 'shop/lilishop-ui/seller', kind: 'vue-cli', urlKey: 'sellerUrl', apiKey: 'managerApiUrl', prefix: '/store' },
   { name: 'buyer-ui', app: 'buyer', dir: 'shop/lilishop-ui/buyer', kind: 'vue-cli', urlKey: 'buyerPcUrl', apiKey: 'buyerApiUrl', prefix: '' },
-  { name: 'buyer-web', app: 'buyer-web', dir: 'apps/buyer-web', kind: 'nuxt', urlKey: 'buyerWebUrl', apiKey: 'buyerApiUrl', optIn: true },
+  { name: 'buyer-web', app: 'buyer-web', dir: 'apps/buyer-web', kind: 'nuxt', urlKey: 'buyerWebUrl', apiKey: 'buyerApiUrl' },
 ];
 
 // 生产前端地址只由部署变量注入（本机由 buildConfig 按 ports.env 推出同一组字段）；H5 不在本仓，可不填

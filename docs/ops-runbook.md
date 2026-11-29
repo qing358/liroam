@@ -133,7 +133,7 @@ worker 没跟上或供应商查询接口慢。看 manager-api 是否存活、wor
 买家入口从 Lilishop PC 端（`shop/lilishop-ui/buyer`）切到 Nuxt 新站（`apps/buyer-web`）。老端代码保留，生产停部署新买家站制品即可。
 
 **本机**
-1. 起栈：`node scripts/dev.mjs up --ui=buyer-web`（默认 `up` 不起老买家 PC，也不起新站）。
+1. 起栈：`node scripts/dev.mjs up`（默认起 buyer-web；若只要老买家 PC 用 `--ui=manager,seller,buyer`）。
 2. 演示目录：`node scripts/dev.mjs demo`（含区域组 ASIA2/WORLD 与多国在售套餐，使 `/esim/JP` 的 regionPlans 非空）；`node scripts/dev.mjs health` 须 buyer-web 200 且 API 指向 buyer-api。
 3. 地址：切换演练时把管理端 `BASE_SETTING.staticPageAddress` 与 `CONNECT_SETTING.pc` 从老 PC 端口改为 `deploy/ports.env` 里的新站 URL（本机 `http://localhost:39010`），使支付宝 PC 回跳 `/payDone` 落在新站；`dev-seed.sql` 仅在空值时写入老 PC 地址，运营改过后不会自动覆盖。
 4. 验收：手机与 PC 浏览器走「目的地 → 套餐 → 支付 → 我的卡」；API 层可先用演示 SKU 深链 `checkout?skuId=…` 验 BUY_NOW + 余额（新会员须先充值）。步骤表见 Project store `docs/ws14-local-switch-drill.md`。

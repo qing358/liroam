@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import {
-  backendBuildArgs, backendCheckout, backendEnv, buildConfig, buyerWebEnv, devAssetsEnv, devSeedVars, ensureSecretsFile, frontendInstallCommand, generateSecrets, parseEnv, SECRET_KEYS, selectFrontends, sqlSetVars, validatePorts,
+  backendBuildArgs, backendCheckout, backendEnv, buildConfig, buyerWebEnv, devAssetsEnv, devSeedVars, ensureSecretsFile, frontendInstallCommand, FRONTENDS, generateSecrets, parseEnv, SECRET_KEYS, selectFrontends, sqlSetVars, validatePorts,
 } from './config.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -131,18 +131,28 @@ test('ensureSecretsFile 首次生成全部口令，再次运行不覆盖已有�
   assert.equal(third.values.LIROAM_MYSQL_ROOT_PASSWORD, 'keep');
 });
 
-const UIS = [{ name: 'manager-ui', app: 'manager' }, { name: 'seller-ui', app: 'seller' }, { name: 'buyer-ui', app: 'buyer' }];
+const UIS = [
+  { name: 'manager-ui', app: 'manager' },
+  { name: 'seller-ui', app: 'seller' },
+  { name: 'buyer-ui', app: 'buyer' },
+  { name: 'buyer-web', app: 'buyer-web' },
+];
 
-test('selectFrontends 默认起全部前端；--ui 按需只起列出的；--ui=none 一个不起', () => {
-  assert.deepEqual(selectFrontends(['up'], UIS).map((f) => f.app), ['manager', 'seller', 'buyer']);
+test('selectFrontends 默认起全部前端（含 buyer-web）；--ui 按需只起列出的；--ui=none 一个不起', () => {
+  assert.deepEqual(selectFrontends(['up'], UIS).map((f) => f.app), ['manager', 'seller', 'buyer', 'buyer-web']);
   assert.deepEqual(selectFrontends(['up', '--ui=buyer,manager'], UIS).map((f) => f.app), ['manager', 'buyer']);
   assert.deepEqual(selectFrontends(['up', '--ui=none'], UIS), []);
 });
 
-test('selectFrontends 默认不起按需前端（新买家站切换前），--ui 点名才起', () => {
-  const withNew = [...UIS, { name: 'buyer-web', app: 'buyer-web', optIn: true }];
-  assert.deepEqual(selectFrontends(['up'], withNew).map((f) => f.app), ['manager', 'seller', 'buyer']);
-  assert.deepEqual(selectFrontends(['up', '--ui=buyer-web'], withNew).map((f) => f.app), ['buyer-web']);
+test('FRONTENDS 表里 buyer-web 默认启；显式 --ui 不含它则不起；optIn 仍留给其它按需前端', () => {
+  const buyerWeb = FRONTENDS.find((f) => f.app === 'buyer-web');
+  assert.ok(buyerWeb, 'FRONTENDS 须登记 buyer-web');
+  assert.equal(buyerWeb.optIn, undefined);
+  assert.deepEqual(selectFrontends(['up'], FRONTENDS).map((f) => f.app), ['manager', 'seller', 'buyer', 'buyer-web']);
+  assert.deepEqual(selectFrontends(['up', '--ui=manager,seller,buyer'], FRONTENDS).map((f) => f.app), ['manager', 'seller', 'buyer']);
+  const withOptIn = [...FRONTENDS, { name: 'future-ui', app: 'future', optIn: true }];
+  assert.deepEqual(selectFrontends(['up'], withOptIn).map((f) => f.app), ['manager', 'seller', 'buyer', 'buyer-web']);
+  assert.deepEqual(selectFrontends(['up', '--ui=future'], withOptIn).map((f) => f.app), ['future']);
 });
 
 test('buildConfig 给出新买家站地址（端口取 LIROAM_BUYER_WEB_PORT）', () => {

@@ -18,10 +18,10 @@
 前置：Docker（compose v2）、Node 18+、Maven、JDK 21。JDK 21 不改本机默认 JDK：仓内 `.sdkmanrc` 指定 `java=21-openjdk`（sdkman 本地候选，指向 apt 包 `openjdk-21-jdk-headless`），脚本自动使用；手工命令前在仓根执行 `sdk env`。也可用 `LIROAM_JAVA_HOME` 指定。
 
 ```bash
-node scripts/dev.mjs up          # 起中间件 → 首次构建后端/安装前端依赖 → 起 2 个后端 + 3 个前端，全部就绪才返回
+node scripts/dev.mjs up          # 起中间件 → 首次构建后端/安装前端依赖 → 起 2 个后端 + 4 个前端（含 buyer-web），全部就绪才返回
 node scripts/dev.mjs up --build  # 后端代码有改动时强制重新构建
 node scripts/dev.mjs up --ui=manager,buyer  # 按需只起列出的前端（manager / seller / buyer / buyer-web）；--ui=none 只起后端
-node scripts/dev.mjs up --ui=buyer-web      # 新买家站（切换前默认不起，点名才起；说明见 apps/buyer-web/README.md）
+node scripts/dev.mjs up --ui=manager,seller,buyer  # 显式关掉新买家站（默认 up 会起 buyer-web；说明见 apps/buyer-web/README.md）
 node scripts/dev.mjs health      # 健康检查（前端只查本次 up 起过的），全部通过退出码 0，否则 1
 node scripts/dev.mjs status      # 地址与进程
 node scripts/dev.mjs down        # 停进程与容器，保留数据卷

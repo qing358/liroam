@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// liroam 本机一键编排：专用中间件（deploy/compose.yaml）+ Lilishop 后端 + 管理端/商家端/买家 PC 前端；新买家站 buyer-web 只在 --ui 点名时起。
+// liroam 本机一键编排：专用中间件（deploy/compose.yaml）+ Lilishop 后端 + 管理端/商家端/买家 PC + 新买家站 buyer-web。
 // 用法：node scripts/dev.mjs up [--build] [--ui=manager,seller,buyer,buyer-web|none] [--backend-from=<checkout>] | stop-backends | down | status | health | demo | backup | restore-drill [文件] | restore <文件> --yes | rotate-data-key | retire-data-key <版本号>
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -280,7 +280,7 @@ function printUrls(config) {
   console.log(`- 平台管理端  ${config.managerUrl}`);
   console.log(`- 商家端      ${config.sellerUrl}`);
   console.log(`- 买家 PC 端  ${config.buyerPcUrl}`);
-  console.log(`- 新买家站    ${config.buyerWebUrl}（--ui=buyer-web 时启动）`);
+  console.log(`- 新买家站    ${config.buyerWebUrl}`);
   console.log(`- manager-api ${config.managerApiUrl}`);
   console.log(`- buyer-api   ${config.buyerApiUrl}`);
   console.log(`- MySQL       127.0.0.1:${config.mysqlPort}（库 lilishop，口令见 .env）`);
