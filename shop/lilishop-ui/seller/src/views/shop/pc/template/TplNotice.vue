@@ -84,7 +84,7 @@ const isCompact = computed(() => {
 
 const defaultItems = [
   { tag: '最新', title: '日本、韩国、泰国等热门目的地套餐已上架，可按天数选购', time: '10-28', url: '/article' },
-  { tag: '活动', title: '「我的卡」支持在线续费与加包，无需换卡', time: '10-27', url: '/article' },
+  { tag: '活动', title: '我的卡支持在线续费与加包，无需换卡', time: '10-27', url: '/article' },
   { tag: '通知', title: '实名类套餐请在开卡前完成实名认证', time: '10-26', url: '/article' },
   { tag: '热议', title: '出境前如何确认手机支持 eSIM？查看设备兼容说明', time: '10-25', url: '/article' }
 ];

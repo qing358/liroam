@@ -57,7 +57,7 @@
 
           <!-- 服务保障权益 -->
           <div class="big-guarantees">
-            <div class="guar-item"><span class="guar-icon">✓</span> 开卡进度在「我的卡」查看</div>
+            <div class="guar-item"><span class="guar-icon">✓</span> 开卡进度在我的卡查看</div>
             <div class="guar-item"><span class="guar-icon">✓</span> 流量不够可在线加包</div>
           </div>
 

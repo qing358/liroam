@@ -86,7 +86,7 @@ export const MOCK_FLOOR = {
 
 export const MOCK_GOODS_CARD = {
   customTitle: '日本 eSIM · 落地即用',
-  customDesc: '付款后在线发码，扫码即装；每日高速 5GB，用完可在「我的卡」直接加包。',
+  customDesc: '付款后在线发码，扫码即装；每日高速 5GB，用完可在我的卡直接加包。',
   badge: '热门',
 };
 

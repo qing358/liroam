@@ -108,7 +108,7 @@ INSERT IGNORE INTO li_goods (id, create_by, create_time, delete_flag, update_tim
                              goods_name, goods_unit, grade, intro, auth_flag, market_enable, price, quantity, recommend, sales_model,
                              self_operated, store_id, store_name, selling_point, sn, template_id, weight, params, goods_type)
 SELECT d.goods_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, @category_path, 0, 0,
-       d.goods_name, '件', 100, '<p>演示商品：使用区域与限制以页面「使用区域说明」为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
+       d.goods_name, '件', 100, '<p>演示商品：使用区域与限制以页面使用区域说明为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
        b'1', @store_id, @store_name,
        CASE d.form WHEN 'PHYSICAL' THEN '寄送实体卡，插卡即用' WHEN 'SOFT' THEN '写入软卡设备即用' ELSE '扫码即装，到达即用' END,
        CONCAT('LRDEMO', d.goods_id % 10000), '0', 0, '[]', d.goods_type
@@ -118,7 +118,7 @@ INSERT IGNORE INTO li_goods (id, create_by, create_time, delete_flag, update_tim
                              goods_name, goods_unit, grade, intro, auth_flag, market_enable, price, quantity, recommend, sales_model,
                              self_operated, store_id, store_name, selling_point, sn, template_id, weight, params, goods_type)
 SELECT d.goods_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, @category_path, 0, 0,
-       d.goods_name, '件', 100, '<p>演示商品：使用区域与限制以页面「使用区域说明」为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
+       d.goods_name, '件', 100, '<p>演示商品：使用区域与限制以页面使用区域说明为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
        b'1', @store_id, @store_name, '扫码即装，到达即用',
        CONCAT('LRDEMO', d.goods_id % 10000), '0', 0, '[]', d.goods_type
 FROM demo_group_sku d;
@@ -143,6 +143,11 @@ SELECT d.sku_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, 0, @cate
        b'0', 'UPPER', d.price, 999, b'0', 'RETAIL', b'1', @store_id, @store_name, '扫码即装，到达即用',
        CONCAT('LRDEMO', d.sku_id % 10000), '{"images":[]}', 0, '', d.goods_type, 0
 FROM demo_group_sku d;
+
+-- INSERT IGNORE 不覆盖已有介绍：演示号段 intro 按符号口径重写
+UPDATE li_goods SET intro = '<p>演示商品：使用区域与限制以页面使用区域说明为准。</p>'
+WHERE id BETWEEN 9100000000000000001 AND 9100000000000000011
+  AND INSTR(intro, '「使用区域说明」') > 0;
 
 -- 幂等：历史用 NOW() 写入的演示行对齐到种子日（保留时分秒）。
 UPDATE li_member SET create_time = IF(create_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(create_time))))

@@ -115,6 +115,11 @@ UPDATE li_setting
 SET setting_value = JSON_SET(setting_value, '$.loginBypassEnabled', true)
 WHERE id = 'VERIFICATION_SETTING';
 
+-- 分销精选分享模板去掉上游 ✨（文案符号规则；Flyway V202611291340 亦收敛，此处供每次 up 幂等对齐已有库）
+UPDATE li_setting
+SET setting_value = REPLACE(setting_value, '✨', '')
+WHERE id = 'DISTRIBUTION_FEATURED_GOODS_SETTING' AND INSTR(setting_value, '✨') > 0;
+
 -- 上游基线 li_verification_source 为空，前端登录滑块无法生成（至少需 1 张 RESOURCE、2 张 SLIDER）。
 -- 素材为本仓 deploy/dev-assets/verification/（logo/tools/assets.py 生成），由 dev.mjs 起的 manager-api 以 /static/** 对外，
 -- 后台「验证码资源」与后端生成滑块都按 http 下载；只在地址为空或为早期写入的本地文件地址时改写，后台改过的不动。

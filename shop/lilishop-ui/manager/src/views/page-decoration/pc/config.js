@@ -929,10 +929,10 @@ export const COMPONENT_DEFINITIONS = [
 <ul>
   <li><strong>按目的地选购</strong>：套餐标明使用区域、天数和流量，下单前即可核对。</li>
   <li><strong>在线开卡</strong>：eSIM 付款后发放激活码，实体卡发货后可查物流。</li>
-  <li><strong>按卡管理</strong>：在「我的卡」查看开卡进度、已用流量和到期时间。</li>
+  <li><strong>按卡管理</strong>：在我的卡查看开卡进度、已用流量和到期时间。</li>
   <li><strong>续费与加包</strong>：流量不够或行程延长，直接为原卡续费或加包。</li>
 </ul>
-<p>在京东、小红书等渠道购买的轻游旅行卡，可凭订单号和下单手机号认领到「我的卡」统一管理。</p>`
+<p>在京东、小红书等渠道购买的轻游旅行卡，可凭订单号和下单手机号认领到我的卡统一管理。</p>`
     },
     defaultComponentStyle: {
       widthRatio: '100%',
@@ -961,7 +961,7 @@ export const COMPONENT_DEFINITIONS = [
       moreUrl: '/article',
       items: [
         { tag: '最新', title: '日本、韩国、泰国等热门目的地套餐已上架，可按天数选购', time: '10-28', url: '/article' },
-        { tag: '活动', title: '「我的卡」支持在线续费与加包，无需换卡', time: '10-27', url: '/article' },
+        { tag: '活动', title: '我的卡支持在线续费与加包，无需换卡', time: '10-27', url: '/article' },
         { tag: '通知', title: '实名类套餐请在开卡前完成实名认证', time: '10-26', url: '/article' },
         { tag: '热议', title: '出境前如何确认手机支持 eSIM？查看设备兼容说明', time: '10-25', url: '/article' }
       ]
