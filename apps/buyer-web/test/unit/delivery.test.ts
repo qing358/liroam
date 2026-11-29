@@ -20,7 +20,7 @@ describe('支付结果：只按订单状态（K4 合入前）', () => {
     expect(states(p)).toEqual(['已支付:done', '开卡中:now', '可以安装:todo'])
     expect(p.steps[0]!.detail).toBe('11月28日 20:31')
     expect(p.steps[1]!.detail).toBe('通常几分钟内完成')
-    expect(p.steps[2]!.detail).toBe('完成后在「我的卡」扫码安装')
+    expect(p.steps[2]!.detail).toBe('完成后在我的卡扫码安装')
     expect(p.cards).toEqual([])
     expect(p.done).toBe(false)
   })

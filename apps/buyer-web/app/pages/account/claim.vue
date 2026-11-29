@@ -37,7 +37,7 @@ async function submit() {
         认领渠道订单
       </h1>
       <p class="text-sm text-muted">
-        认领后可在「我的卡」查看用量与加包。
+        认领后可在我的卡查看用量与加包。
       </p>
 
       <UCard v-if="claimed">
@@ -47,7 +47,7 @@ async function submit() {
             认领成功
           </p>
           <p class="text-sm text-muted">
-            {{ claimed.cardCount }} 张卡已加入「我的卡」
+            {{ claimed.cardCount }} 张卡已加入我的卡
           </p>
           <UButton to="/cards" label="去我的卡" />
         </div>

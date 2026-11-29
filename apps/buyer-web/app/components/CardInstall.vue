@@ -27,8 +27,8 @@ const oneTap = computed(() => (credential.value && import.meta.client ? iosInsta
 
 const steps = {
   ios: [
-    { title: '打开 设置 → 蜂窝网络 → 添加 eSIM', body: '选择「使用二维码」，扫描二维码' },
-    { title: '给这张卡起名，如「' + (props.card.usageRegionName ?? '出行') + '」', body: '默认线路保留国内号码，蜂窝数据选择这张卡' },
+    { title: '打开 设置 → 蜂窝网络 → 添加 eSIM', body: '选择使用二维码，扫描二维码' },
+    { title: '给这张卡起名，如 ' + (props.card.usageRegionName ?? '出行'), body: '默认线路保留国内号码，蜂窝数据选择这张卡' },
     { title: '到达后开启这张卡的数据漫游', body: '出发前请先关闭，避免提前计时' },
   ],
   android: [

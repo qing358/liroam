@@ -23,7 +23,7 @@ const summary = computed(() => {
   if (status === 'UNPAID') return '请尽快完成支付，超时订单会自动取消'
   if (status === 'CANCELLED') return '订单已关闭'
   if (!cards.value.length) return '付款后正在为你开卡，完成后会通知你'
-  return cards.value.every(cardDelivered) ? '卡已开通，可在下方或「我的卡」安装' : '部分卡还在开通中，完成后会通知你'
+  return cards.value.every(cardDelivered) ? '卡已开通，可在下方或我的卡安装' : '部分卡还在开通中，完成后会通知你'
 })
 
 async function load() {

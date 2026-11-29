@@ -74,7 +74,7 @@ export function deliveryProgress(order: OrderBrief, cards: CardBrief[] | null): 
     }
   }
 
-  const install = (state: StepState) => step('可以安装', state, '完成后在「我的卡」扫码安装')
+  const install = (state: StepState) => step('可以安装', state, '完成后在我的卡扫码安装')
   if (!cards) {
     return { orderSn: order.sn, physical: false, steps: [paid, step('开卡中', 'now', '通常几分钟内完成'), install('todo')], cards: [], done: false }
   }
