@@ -414,6 +414,9 @@ async function demo() {
   for (const [label, n] of [['纯流量 eSIM', 1], ['语音短信 eSIM', 6], ['实名后交付 eSIM', 7], ['实体卡（寄送）', 8], ['纯软卡', 9]]) {
     console.log(`- ${label}：${config.buyerPcUrl}/goodsDetail?skuId=910000000000000100${n}&goodsId=910000000000000000${n}`);
   }
+  console.log(`- 亚洲两地 eSIM：${config.buyerPcUrl}/goodsDetail?skuId=9100000000000001010&goodsId=9100000000000000010`);
+  console.log(`- 全球 eSIM：${config.buyerPcUrl}/goodsDetail?skuId=9100000000000001011&goodsId=9100000000000000011`);
+  console.log(`- 国家页 regionPlans（多国块）：${config.buyerWebUrl}/esim/JP`);
 }
 
 function parseTsv(out) {
