@@ -12,6 +12,11 @@
 - 先搜再挂；禁止平行复制。改规则改唯一源头并更新调用方。
 - 多份口径先收敛再加功能。≥2 处真实复用或改价已高再抽；不为单一内部调用方先做框架。
 
+## 功能与开关（硬约束）
+- **先对照再动手**：加减功能、新菜单、新买家路由或 buyer-api 前，必读 Cursor Project store `docs/feature-map.md` 与后台「设置 › 系统设置 › 功能开关」；生效开关键与绑定以 `modules/liroam-schema/.../R__liroam_shell_features.sql` 为准，与功能地图不一致时以迁移为准并同步功能地图。
+- **禁止平行能力**：能复用既有页面/接口、只改开关或归位入口的，不得另起第二套路由、菜单或聚合层；避免管理端、商家端、老买家 PC、`apps/buyer-web` 对同一需求各读一套口径（与 store `preferences.md`「统一出口与表面」、`principles/unified-exit.md` 一致）。
+- **入库须写清挂点**：确须新增时，同一轮改动写明模块与路径、菜单号段（若涉 `R__liroam_menu.sql`）、`feature_key` 与 binding `kind`（`MANAGER_MENU` / `STORE_MENU` / `BUYER_ROUTE` / `BUYER_API` 等），并更新功能地图；动 `shop/` 须登记 `docs/upstream.md`；产品口径变更须改 `docs/BRIEF.md` 对应节。
+
 ## 已知扩展轴
 - 可换家的外部能力：即使只接 A，也先留边界；核心用领域词，厂商细节留在适配层。
 - 不预支空想未来；也不把设计焊死在唯一厂商上。
