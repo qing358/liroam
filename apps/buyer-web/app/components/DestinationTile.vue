@@ -10,6 +10,7 @@ defineProps<{ destination: Destination, line: string, chevron?: boolean, dense?:
     class="lr-press flex items-center gap-3 bg-default p-3 hover:bg-elevated"
     :class="dense ? 'border-b border-r border-muted' : 'border border-muted hover:border-(--lr-primary-light-5)'"
   >
+    <DestinationCover :destination="destination" :size="dense ? 'sm' : 'md'" :alt="destination.nameZh" />
     <DestinationCode :code="destination.code" :kind="destination.kind" />
     <span class="min-w-0 flex-1">
       <b class="block truncate font-semibold text-highlighted">{{ destination.nameZh }}</b>

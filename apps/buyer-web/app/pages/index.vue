@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { destinationFrom, destinationLine, hotDestinations, listDestinations, multiDestinations } from '~/services/destinations'
+import { HOME_BANNER } from '~/utils/destination-cover'
 
 // 首页：服务端渲染 + swr（nuxt.config routeRules），数据只来自 K3 目的地列表
-// 不做说明书式营销块（三步 / 卖点 / 信任条）；质感靠搜索与目的地列表交互
+// 档 A：hero 叠 banner-1 背景；目的地瓦片叠封面；不做说明书式营销块
 usePageSeo({ title: '出境旅行通信卡', path: '/' })
 
 const { $buyerApi } = useNuxtApp()
@@ -22,8 +23,14 @@ function search() {
 
 <template>
   <div>
-    <section class="bg-(--lr-ink) py-10 text-(--lr-mist) md:py-20">
-      <UContainer class="max-w-3xl">
+    <section class="relative overflow-hidden bg-(--lr-ink) py-10 text-(--lr-mist) md:py-20">
+      <img
+        :src="HOME_BANNER"
+        alt=""
+        class="pointer-events-none absolute inset-0 size-full object-cover object-right opacity-55 md:opacity-70"
+        decoding="async"
+      >
+      <UContainer class="relative z-10 max-w-3xl">
         <h1 class="text-[28px] font-semibold tracking-tight text-inverted md:text-4xl">
           轻游
         </h1>

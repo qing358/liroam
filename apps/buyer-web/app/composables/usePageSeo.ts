@@ -20,6 +20,8 @@ export interface PageSeo {
   description?: MaybeRefOrGetter<string>
   /** canonical 路径；缺省为当前路径（不带查询串） */
   path?: MaybeRefOrGetter<string>
+  /** 分享图绝对 URL；缺省沿用站点默认 og:image */
+  image?: MaybeRefOrGetter<string>
   /** 标题后缀模板，缺省为 SITE.titleTemplate（nuxt.config 同一份） */
   titleTemplate?: string
   /** schema.org 结构化数据（utils/seo.ts 的构造函数） */
@@ -40,6 +42,7 @@ export function usePageSeo(input: PageSeo) {
     ogTitle: () => template.replace('%s', toValue(input.title)),
     ogDescription: description,
     ogUrl: url,
+    ...(input.image ? { ogImage: () => toValue(input.image) } : {}),
   })
   useHead({
     ...(input.titleTemplate ? { titleTemplate: input.titleTemplate } : {}),

@@ -9,7 +9,7 @@
 - 颜色只引用品牌令牌 `shop/lilishop-ui/brand/theme.css` 的 `--lr-*`；中性色（正文二三级、分隔线、浅底）由夜航墨与白混合得到，不写色值。状态色不用红绿：进行中用漫游青，需注意用日出橙文字版，结束用中性灰。
 - 字体：系统字体栈，PingFang SC / Noto Sans SC 优先，数字等宽；不从远程字体服务加载。
 - 图标：`kit.js` 里是示意线稿，实现用 lucide 同名图标（`@iconify-json/lucide` 本地打包）。
-- 目的地用两字母代码圆标（区域与全球用夜航墨底、日光黄字），不用旗帜图与 emoji。
+- 目的地用两字母代码圆标（区域与全球用夜航墨底、日光黄字），不用旗帜图与 emoji。封面叠图例外（档 A，2026-11-29）：`public/decorate/goods-*.svg` 经 `app/utils/destination-cover.ts` 映射，未映射走 placeholder；首页 hero 叠 `banner-1.svg`。
 - 橙色虚线框与小字为设计标注，只说明数据来源与分支，不进实现。
 
 ## 信息架构与路由

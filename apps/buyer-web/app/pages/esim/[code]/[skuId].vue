@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { destinationPlans, planDataText, planDetailBadges, usageRegion } from '~/services/destinations'
+import { destinationCover } from '~/utils/destination-cover'
 import { formatPrice } from '~/utils/money'
 import { absoluteUrl, planJsonLd, planPath } from '~/utils/seo'
 import { SITE } from '~/utils/site'
@@ -34,17 +35,20 @@ const total = computed(() => formatPrice(plan.value.priceFen * num.value))
 const buy = computed(() => ({ path: '/checkout', query: { skuId, num: String(num.value), code: destination.value.code } }))
 
 const description = computed(() => `${name.value}，${formatPrice(plan.value.priceFen)}。${plan.value.usageRegionNote}`)
+const cover = computed(() => destinationCover(destination.value))
 const site = useSiteConfig()
 const path = computed(() => planPath(destination.value.code, skuId))
+const coverUrl = computed(() => absoluteUrl(site.url, cover.value || SITE.shareImage))
 usePageSeo({
   title: name,
   description,
   path,
+  image: coverUrl,
   jsonLd: () => planJsonLd({
     name: name.value,
     description: description.value,
     url: absoluteUrl(site.url, path.value),
-    image: absoluteUrl(site.url, SITE.shareImage),
+    image: coverUrl.value,
     plan: plan.value,
   }),
 })
@@ -63,6 +67,9 @@ const install = [
       <nav class="mb-3 text-sm text-muted max-md:hidden" aria-label="位置">
         <NuxtLink to="/">首页</NuxtLink> / <NuxtLink :to="`/esim/${code}`">{{ destination.nameZh }}</NuxtLink> / {{ plan.days }} 天 {{ planDataText(plan) }}
       </nav>
+      <div class="mb-4 overflow-hidden border border-muted">
+        <img :src="cover" :alt="destination.nameZh" class="h-28 w-full object-cover md:h-36" decoding="async">
+      </div>
       <div class="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div class="min-w-0 space-y-4">
           <UCard>

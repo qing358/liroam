@@ -11,6 +11,7 @@ import {
   regionCoverText,
   type PlanChip,
 } from '~/services/destinations'
+import { destinationCover } from '~/utils/destination-cover'
 import { absoluteUrl, destinationJsonLd, destinationPath } from '~/utils/seo'
 import { SITE } from '~/utils/site'
 
@@ -41,15 +42,17 @@ function toggle(chip: PlanChip) {
 }
 
 const title = computed(() => destinationTitle(destination.value))
+const cover = computed(() => destinationCover(destination.value))
 const site = useSiteConfig()
 usePageSeo({
   title,
   path: () => destinationPath(destination.value.code),
+  image: () => absoluteUrl(site.url, cover.value || SITE.shareImage),
   jsonLd: () => destinationJsonLd({
     name: title.value,
     description: destinationSubtitle(destination.value, networks.value),
     url: absoluteUrl(site.url, destinationPath(destination.value.code)),
-    image: absoluteUrl(site.url, SITE.shareImage),
+    image: absoluteUrl(site.url, cover.value || SITE.shareImage),
     plans: plans.value,
   }),
 })
@@ -65,6 +68,7 @@ const faq = ['什么时候安装最合适？', '流量用完了怎么办？', '�
         <NuxtLink to="/">首页</NuxtLink> / <NuxtLink to="/esim">全部目的地</NuxtLink> / {{ destination.nameZh }}
       </nav>
       <div class="flex items-center gap-3.5">
+        <DestinationCover :destination="destination" size="lg" :alt="destination.nameZh" />
         <DestinationCode :code="destination.code" :kind="destination.kind" size="lg" />
         <div class="min-w-0 flex-1">
           <h1 class="text-xl font-semibold text-highlighted md:text-2xl">
