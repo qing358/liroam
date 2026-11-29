@@ -1,100 +1,81 @@
 <template>
-  <div class="search ops-dashboard">
-    <header class="dash-head">
-      <div class="dash-head-text">
-        <h2 class="dash-title">运营看板</h2>
+  <div class="search ops-dashboard" v-loading="booting">
+    <!-- 对标上游 home.scss .card：白底厚面板，不用整页透明叠雾青 -->
+    <div class="dash-panel">
+      <div class="dash-head">
+        <span class="dash-title">运营看板</span>
         <span v-if="loadedAt" class="dash-hint">更新于 {{ loadedAt }}</span>
+        <el-button type="primary" size="small" class="dash-refresh" :loading="loading" @click="load">刷新</el-button>
       </div>
-      <el-button type="primary" size="small" class="dash-refresh" :loading="loading" @click="load">刷新</el-button>
-    </header>
 
-    <el-empty v-if="!access.ops && !access.money" description="运营看板需在角色管理中授权后查看" />
+      <el-empty v-if="!access.ops && !access.money" description="运营看板需在角色管理中授权后查看" />
 
-    <template v-else>
-      <!-- 待处理 -->
-      <section v-if="access.ops" class="dash-section">
-        <h3 class="dash-section-title">待处理</h3>
-        <div v-if="booting" class="dash-row">
-          <div v-for="n in 3" :key="'boot-todo-' + n" class="dash-tile dash-tile--skeleton" aria-hidden="true">
-            <div class="skel skel-label" />
-            <div class="skel skel-value" />
-            <div class="skel skel-sub" />
-          </div>
-        </div>
-        <div v-else class="dash-row" :class="{ 'is-refreshing': loading && !!loadedAt }">
-          <div
-            v-for="b in board.backlogs"
-            :key="b.key"
-            class="dash-tile"
-            :class="{ link: !!backlogTarget(b) }"
-            @click="go(backlogTarget(b))"
-          >
-            <div class="dash-label">{{ BACKLOG_TITLES[b.key] || b.label }}</div>
-            <div class="dash-value" :class="{ warn: b.count > 0 }">{{ b.count }}</div>
-            <div class="dash-sub">{{ b.label }}</div>
-          </div>
-          <div class="dash-tile" :class="{ link: canGo(ALERTS_ROUTE) }" @click="go({ name: ALERTS_ROUTE })">
-            <div class="dash-label">告警</div>
+      <template v-else>
+        <template v-if="access.ops">
+          <h4 class="dash-section-title">待处理</h4>
+          <div class="dash-row">
             <div
-              class="dash-value"
-              :class="{ danger: alertCount.critical > 0, warn: !alertCount.critical && alertCount.warn > 0 }"
+              v-for="b in board.backlogs"
+              :key="b.key"
+              class="dash-tile"
+              :class="{ link: !!backlogTarget(b) }"
+              @click="go(backlogTarget(b))"
             >
-              {{ board.alerts.length }}
+              <div class="dash-value" :class="{ warn: b.count > 0 }">{{ booting ? "—" : b.count }}</div>
+              <div class="dash-label">{{ BACKLOG_TITLES[b.key] || b.label }}</div>
+              <div class="dash-sub">{{ b.label }}</div>
             </div>
-            <div class="dash-sub">严重 {{ alertCount.critical }} · 注意 {{ alertCount.warn }}</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 今日经营 -->
-      <section v-if="access.money" class="dash-section dash-section--mist">
-        <h3 class="dash-section-title">今日经营</h3>
-        <div v-if="booting" class="metric-grid">
-          <div v-for="n in 3" :key="'boot-money-' + n" class="dash-tile dash-tile--metric dash-tile--skeleton" aria-hidden="true">
-            <div class="skel skel-label" />
-            <div class="skel skel-value" />
-            <div class="skel skel-sub" />
-          </div>
-        </div>
-        <div v-else class="metric-grid" :class="{ 'is-refreshing': loading && !!loadedAt }">
-          <div
-            v-for="f in MONEY_FIGURES"
-            :key="f.key"
-            class="dash-tile dash-tile--metric"
-            :class="{ link: canGo(REPORTS_ROUTE) }"
-            @click="go({ name: REPORTS_ROUTE })"
-          >
-            <div class="dash-label">{{ f.label }}</div>
-            <div class="dash-value dash-value--metric">{{ today ? f.value(today) : "-" }}</div>
-            <div class="dash-sub">{{ today ? f.sub(today) : "" }}</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 当前告警 -->
-      <section v-if="access.ops" class="dash-section">
-        <h3 class="dash-section-title">当前告警</h3>
-        <div v-if="booting" class="dash-alert-skel" aria-hidden="true">
-          <div v-for="n in 3" :key="'boot-alert-' + n" class="skel skel-row" />
-        </div>
-        <el-empty v-else-if="!loading && !board.alerts.length" description="当前没有告警" :image-size="60" />
-        <template v-else-if="board.alerts.length || loading">
-          <el-table v-loading="loading" border :data="board.alerts.slice(0, ALERT_ROWS)" style="width: 100%">
-            <el-table-column label="级别" width="90" align="center">
-              <template #default="{ row }">
-                <el-tag :type="alertLevelTag(row.level)" size="small">{{ row.level === "CRITICAL" ? "严重" : "注意" }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="title" label="告警" min-width="180" />
-            <el-table-column prop="count" label="数量" width="80" align="center" />
-            <el-table-column prop="detail" label="说明" min-width="320" show-overflow-tooltip />
-          </el-table>
-          <div v-if="board.alerts.length > ALERT_ROWS" class="dash-hint dash-more">
-            另有 {{ board.alerts.length - ALERT_ROWS }} 条，到运营告警查看全部
+            <div class="dash-tile" :class="{ link: canGo(ALERTS_ROUTE) }" @click="go({ name: ALERTS_ROUTE })">
+              <div
+                class="dash-value"
+                :class="{ danger: alertCount.critical > 0, warn: !alertCount.critical && alertCount.warn > 0 }"
+              >
+                {{ booting ? "—" : board.alerts.length }}
+              </div>
+              <div class="dash-label">告警</div>
+              <div class="dash-sub">严重 {{ alertCount.critical }} · 注意 {{ alertCount.warn }}</div>
+            </div>
           </div>
         </template>
-      </section>
-    </template>
+
+        <template v-if="access.money">
+          <h4 class="dash-section-title">今日经营</h4>
+          <div class="metric-grid">
+            <div
+              v-for="f in MONEY_FIGURES"
+              :key="f.key"
+              class="dash-tile"
+              :class="{ link: canGo(REPORTS_ROUTE) }"
+              @click="go({ name: REPORTS_ROUTE })"
+            >
+              <div class="dash-label">{{ f.label }}</div>
+              <div class="dash-value dash-value--metric">{{ today && !booting ? f.value(today) : "—" }}</div>
+              <div class="dash-sub">{{ today && !booting ? f.sub(today) : "" }}</div>
+            </div>
+          </div>
+        </template>
+
+        <template v-if="access.ops">
+          <h4 class="dash-section-title">当前告警</h4>
+          <el-empty v-if="!booting && !loading && !board.alerts.length" description="当前没有告警" :image-size="60" />
+          <template v-else-if="booting || loading || board.alerts.length">
+            <el-table v-loading="loading && !booting" border :data="board.alerts.slice(0, ALERT_ROWS)" style="width: 100%">
+              <el-table-column label="级别" width="90" align="center">
+                <template #default="{ row }">
+                  <el-tag :type="alertLevelTag(row.level)" size="small">{{ row.level === "CRITICAL" ? "严重" : "注意" }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="title" label="告警" min-width="180" />
+              <el-table-column prop="count" label="数量" width="80" align="center" />
+              <el-table-column prop="detail" label="说明" min-width="320" show-overflow-tooltip />
+            </el-table>
+            <div v-if="board.alerts.length > ALERT_ROWS" class="dash-hint dash-more">
+              另有 {{ board.alerts.length - ALERT_ROWS }} 条，到运营告警查看全部
+            </div>
+          </template>
+        </template>
+      </template>
+    </div>
   </div>
 </template>
 
@@ -190,56 +171,40 @@ onMounted(load);
 </script>
 
 <style scoped>
-.ops-dashboard {
-  padding-bottom: 24px;
+/* 一层白面板（对标上游 home.scss .card），tile 只做一层浅底 — 禁止节再套雾青 */
+.dash-panel {
+  margin: 0 0 20px;
+  padding: 4px 20px 20px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 4px;
+  box-shadow: 1px 3px 12px color-mix(in srgb, var(--el-border-color) 30%, transparent);
 }
 
 .dash-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.dash-head-text {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
+  margin: 16px 0 12px;
 }
 
 .dash-title {
-  margin: 0;
   font-size: 18px;
   font-weight: 600;
-  line-height: 1.3;
-  color: var(--lr-ink, var(--el-text-color-primary));
+  color: var(--el-text-color-primary);
 }
 
 .dash-hint {
+  margin-left: 10px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
 
 .dash-refresh {
-  flex-shrink: 0;
-}
-
-.dash-section {
-  margin-bottom: 28px;
-}
-
-.dash-section--mist {
-  margin-left: -12px;
-  margin-right: -12px;
-  padding: 16px 12px 20px;
-  background: var(--lr-mist, var(--el-fill-color-light));
-  border-radius: 2px;
+  margin-left: auto;
 }
 
 .dash-section-title {
-  margin: 0 0 14px;
+  margin: 20px 0 12px;
   font-size: 15px;
   font-weight: 600;
   color: var(--el-text-color-primary);
@@ -257,41 +222,36 @@ onMounted(load);
   gap: 12px;
 }
 
+/* 对标 home.scss .todo-item / .today-item：白面板上的单层浅底块 */
 .dash-tile {
   flex: 1 1 160px;
-  max-width: 260px;
-  padding: 16px 18px;
+  max-width: 280px;
+  min-height: 84px;
+  padding: 14px 16px;
   border: 1px solid transparent;
-  border-radius: 2px;
-  background: var(--lr-mist, var(--el-fill-color-light));
-  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  border-radius: 4px;
+  /* 对标上游 todo-item 浅灰块，比雾青更易在白面板上读出层次 */
+  background: var(--el-fill-color-light);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
-.dash-tile--metric {
+.metric-grid .dash-tile {
   max-width: none;
-  background: var(--el-bg-color);
-  border-color: var(--el-border-color-extra-light);
-}
-
-.dash-section--mist .dash-tile--metric {
-  background: var(--el-bg-color);
 }
 
 .dash-tile.link {
   cursor: pointer;
 }
 
+/* 可点反馈：只改底/边，不抬起、不加阴影 */
 .dash-tile.link:hover {
   background: var(--el-color-primary-light-9, var(--lr-mist));
-  border-color: var(--el-color-primary-light-7, var(--lr-primary-light-7));
-  border-top-color: var(--el-color-primary);
-  border-top-width: 2px;
-  transform: translateY(-4px);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--lr-ink, #102a43) 6%, transparent);
+  border-color: var(--el-color-primary);
 }
 
 .dash-tile.link:active {
-  transform: translateY(-1px);
   background: var(--el-color-primary-light-8, var(--lr-primary-light-8));
 }
 
@@ -300,27 +260,27 @@ onMounted(load);
   outline-offset: 2px;
 }
 
-.dash-tile--skeleton {
-  pointer-events: none;
-  min-height: 96px;
-}
-
 .dash-label {
   font-size: 13px;
   color: var(--el-text-color-secondary);
 }
 
 .dash-value {
-  margin-top: 8px;
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.2;
   color: var(--el-text-color-primary);
 }
 
+.dash-row .dash-value {
+  margin-bottom: 4px;
+}
+
+.metric-grid .dash-value {
+  margin-top: 6px;
+}
+
 .dash-value--metric {
-  font-size: 24px;
   color: var(--lr-primary, var(--el-color-primary));
 }
 
@@ -333,69 +293,13 @@ onMounted(load);
 }
 
 .dash-sub {
-  margin-top: 6px;
+  margin-top: 4px;
   font-size: 12px;
-  line-height: 1.4;
   color: var(--el-text-color-secondary);
 }
 
 .dash-more {
   margin-top: 10px;
-}
-
-.is-refreshing {
-  opacity: 0.72;
-  transition: opacity 0.2s ease;
-  pointer-events: none;
-}
-
-.skel {
-  border-radius: 2px;
-  background: linear-gradient(
-    90deg,
-    var(--el-fill-color) 25%,
-    var(--el-fill-color-lighter) 37%,
-    var(--el-fill-color) 63%
-  );
-  background-size: 400% 100%;
-  animation: dash-skel 1.2s ease infinite;
-}
-
-.skel-label {
-  width: 42%;
-  height: 12px;
-}
-
-.skel-value {
-  width: 56%;
-  height: 28px;
-  margin-top: 12px;
-}
-
-.skel-sub {
-  width: 70%;
-  height: 10px;
-  margin-top: 10px;
-}
-
-.dash-alert-skel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.skel-row {
-  height: 40px;
-  width: 100%;
-}
-
-@keyframes dash-skel {
-  0% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0 50%;
-  }
 }
 
 @media (max-width: 1100px) {
