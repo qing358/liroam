@@ -60,6 +60,8 @@ INSERT INTO lr_tmp_menu_seed (id, level, name, title, parent_id, path, front_rou
     (9100000000000000140, 1, 'liroam-catalog', '旅行卡配置', '1367039950368800768', '/', 'Main', 'md-pricetag', 0.5, NULL, 'liroam 旅行卡配置'),
     (9100000000000000220, 2, 'liroamSuppliers', '供应商', '9100000000000000140', 'liroam-suppliers', 'liroam/catalog/Suppliers', 'md-briefcase', 0.5,
         '/manager/liroam/suppliers*', '供应商启停、可否上架、适配器、限流、联系人与结算备注'),
+    (9100000000000000221, 2, 'liroamDestinations', '目的地', '9100000000000000140', 'liroam-destinations', 'liroam/catalog/Destinations', 'md-globe', 0.6,
+        '/manager/liroam/destinations*', '区域组成员、展示字段与热门目的地排序（买家站 K3 只读接口）'),
     (9100000000000000230, 2, 'liroamTravelCardListing', '旅行卡上架', '9100000000000000140', 'liroam-travel-card-listing', 'liroam/catalog/TravelCardListing', 'md-pricetag', 1,
         '/manager/liroam/catalog*,/manager/liroam/sku-bindings*,/manager/goods/category/allChildren*', '上架向导（以自营店身份一次建好壳商品、SKU、绑定与售价）与 SKU 绑定、售价、上下架'),
     (9100000000000000231, 2, 'liroamPlanOfferings', '套餐模板与映射', '9100000000000000140', 'liroam-plan-offerings', 'liroam/catalog/PlanOfferings', 'md-pricetag', 2,

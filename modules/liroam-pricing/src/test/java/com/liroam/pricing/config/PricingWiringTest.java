@@ -24,6 +24,7 @@ import com.liroam.pricing.catalog.ListingWizard;
 import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
 import com.liroam.pricing.catalog.ShellSkuShelf;
+import com.liroam.pricing.destination.DestinationAdmin;
 import com.liroam.pricing.fx.FxSync;
 import com.liroam.pricing.fx.FxSyncJob;
 import com.liroam.pricing.mock.MockFxAutoConfiguration;
@@ -36,6 +37,7 @@ import com.liroam.pricing.snapshot.OrderLineSnapshots;
 import com.liroam.pricing.tariff.TariffImports;
 import com.liroam.pricing.web.CatalogManagerController;
 import com.liroam.pricing.web.DestinationBuyerController;
+import com.liroam.pricing.web.DestinationManagerController;
 import com.liroam.pricing.web.PricingBuyerController;
 import com.liroam.pricing.web.PricingManagerController;
 import com.liroam.schema.LiroamSchemaAutoConfiguration;
@@ -90,6 +92,7 @@ class PricingWiringTest {
     void managerSurfaceRegistersManagerControllerOnly() {
         runner().withPropertyValues("liroam.web.surface=manager").run(ctx -> assertThat(ctx).hasNotFailed()
                 .hasSingleBean(PricingManagerController.class).hasSingleBean(CatalogManagerController.class).hasSingleBean(ListingWizard.class)
+                .hasSingleBean(DestinationManagerController.class).hasSingleBean(DestinationAdmin.class)
                 .doesNotHaveBean(PricingBuyerController.class).doesNotHaveBean(DestinationBuyerController.class));
     }
 
@@ -97,7 +100,7 @@ class PricingWiringTest {
     void buyerSurfaceRegistersBuyerControllerOnly() {
         runner().withPropertyValues("liroam.web.surface=buyer").run(ctx -> assertThat(ctx).hasNotFailed()
                 .hasSingleBean(PricingBuyerController.class).hasSingleBean(DestinationBuyerController.class)
-                .doesNotHaveBean(PricingManagerController.class));
+                .doesNotHaveBean(PricingManagerController.class).doesNotHaveBean(DestinationManagerController.class));
     }
 
     @Test

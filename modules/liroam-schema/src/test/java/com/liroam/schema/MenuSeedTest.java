@@ -46,7 +46,7 @@ class MenuSeedTest {
                 "订单/卡与履约/卡台账", "订单/卡与履约/人工待办",
                 "订单/售后/退款单", "订单/售后/退款规则",
                 "订单/外部渠道/渠道与 SKU 映射", "订单/外部渠道/渠道订单",
-                "商品/旅行卡配置/供应商", "商品/旅行卡配置/旅行卡上架", "商品/旅行卡配置/套餐模板与映射", "商品/旅行卡配置/卡产品与资费",
+                "商品/旅行卡配置/供应商", "商品/旅行卡配置/目的地", "商品/旅行卡配置/旅行卡上架", "商品/旅行卡配置/套餐模板与映射", "商品/旅行卡配置/卡产品与资费",
                 "商品/定价/调价", "商品/定价/定价与汇率",
                 "运营/分销管理/佣金策略", "运营/分销管理/佣金与提现",
                 "统计/统计/运营看板", "统计/统计/经营毛利",
@@ -67,7 +67,7 @@ class MenuSeedTest {
                 .as("财务排在统计之后").containsExactly("订单", "商品", "运营", "统计", "财务", "设置", "运维");
 
         List<Map<String, Object>> leaves = jdbc.queryForList("SELECT name, path, front_route, permission FROM li_menu WHERE " + OURS + " AND level = 2");
-        assertThat(leaves).hasSize(20).allSatisfy(leaf -> {
+        assertThat(leaves).hasSize(21).allSatisfy(leaf -> {
             assertThat((String) leaf.get("front_route")).startsWith("liroam/");
             assertThat((String) leaf.get("path")).startsWith("liroam-");
             assertThat((String) leaf.get("permission")).startsWith("/manager/liroam/");
@@ -89,6 +89,8 @@ class MenuSeedTest {
                 "/manager/liroam/reports/overview")).as("资金数字随经营毛利授权").isTrue();
         assertThat(jdbc.queryForObject("SELECT CONCAT(id, ' ', front_route, ' ', permission) FROM li_menu WHERE name = 'liroamSuppliers'", String.class))
                 .as("供应商页在 WS3 号段 220–229").isEqualTo("9100000000000000220 liroam/catalog/Suppliers /manager/liroam/suppliers*");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(id, ' ', front_route, ' ', permission) FROM li_menu WHERE name = 'liroamDestinations'", String.class))
+                .as("目的地页在 WS3 号段 220–229").isEqualTo("9100000000000000221 liroam/catalog/Destinations /manager/liroam/destinations*");
 
         int total = jdbc.queryForObject("SELECT COUNT(*) FROM li_menu", Integer.class);
         jdbc.update("UPDATE li_menu SET title = '被改', delete_flag = b'1' WHERE id = 9100000000000000111");

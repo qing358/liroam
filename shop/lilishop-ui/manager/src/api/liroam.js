@@ -47,6 +47,15 @@ export const updateSupplierStatus = (id, body) => putRequest(`/liroam/suppliers/
 export const switchSupplierAdapter = (id, adapterKey, confirmCode) =>
   putRequest(`/liroam/suppliers/${encodeURIComponent(id)}/adapter`, { adapterKey, confirmCode }, JSON_HEADERS);
 
+// 目的地（区域组与热门排序，买家只读见 /buyer/liroam/destinations）
+export const listDestinationRegions = () => getRequest("/liroam/destinations/regions");
+export const listDestinationGroups = () => getRequest("/liroam/destinations/groups");
+/** { code, nameZh, kind, nameEn?, aliases?, continent?, regionCodes[] } */
+export const createDestinationGroup = (body) => postRequest("/liroam/destinations/groups", body, JSON_HEADERS);
+export const updateDestinationGroup = (id, body) => putRequest(`/liroam/destinations/groups/${encodeURIComponent(id)}`, body, JSON_HEADERS);
+export const listHotDestinations = () => getRequest("/liroam/destinations/hot");
+export const saveHotDestinations = (codes) => putRequest("/liroam/destinations/hot", { codes }, JSON_HEADERS);
+
 // 旅行卡商品
 export const listCatalogCardProducts = () => getRequest("/liroam/catalog/card-products");
 export const setCardProductHasNumber = (id, hasNumber) => putRequest(`/liroam/catalog/card-products/${encodeURIComponent(id)}/has-number`, { hasNumber }, JSON_HEADERS);

@@ -24,6 +24,7 @@ import com.liroam.pricing.catalog.ListingWizard;
 import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
 import com.liroam.pricing.catalog.ShellSkuShelf;
+import com.liroam.pricing.destination.DestinationAdmin;
 import com.liroam.pricing.destination.Destinations;
 import com.liroam.pricing.fx.FxRateSource;
 import com.liroam.pricing.fx.FxRates;
@@ -44,6 +45,7 @@ import com.liroam.pricing.snapshot.OrderLineSnapshots;
 import com.liroam.pricing.tariff.TariffImports;
 import com.liroam.pricing.web.CatalogManagerController;
 import com.liroam.pricing.web.DestinationBuyerController;
+import com.liroam.pricing.web.DestinationManagerController;
 import com.liroam.pricing.web.PricingBuyerController;
 import com.liroam.pricing.web.PricingManagerController;
 
@@ -179,6 +181,18 @@ public class LiroamPricingAutoConfiguration {
     Destinations liroamDestinations(JdbcClient liroamJdbcClient, Settings liroamSettings, RegionDictionary liroamRegionDictionary,
             UsageRegionDescriber liroamUsageRegionDescriber, ShellSkuShelf shellSkuShelf) {
         return new Destinations(liroamJdbcClient, liroamSettings, liroamRegionDictionary, liroamUsageRegionDescriber, shellSkuShelf);
+    }
+
+    @Bean
+    DestinationAdmin liroamDestinationAdmin(JdbcClient liroamJdbcClient, TransactionTemplate liroamPricingTx, Settings liroamSettings, AuditLog liroamAuditLog,
+            RegionDictionary liroamRegionDictionary, Destinations liroamDestinations) {
+        return new DestinationAdmin(liroamJdbcClient, liroamPricingTx, liroamSettings, liroamAuditLog, liroamRegionDictionary, liroamDestinations);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = WebSurface.PROPERTY, havingValue = WebSurface.MANAGER)
+    DestinationManagerController liroamDestinationManagerController(CurrentActor currentActor, DestinationAdmin liroamDestinationAdmin) {
+        return new DestinationManagerController(currentActor, liroamDestinationAdmin);
     }
 
     @Bean
