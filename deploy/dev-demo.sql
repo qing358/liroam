@@ -80,22 +80,24 @@ INSERT INTO demo_group_sku VALUES
 
 -- 演示自营店与店主（商家端登录 liroam_demo_seller / 111111；口令哈希即上游演示账号同口令的哈希）、三级演示分类。
 -- 基线 SQL 不带任何店铺、会员、分类、商品，这里自建，不依赖上游样例数据。
+-- 创建/更新时间固定为 2026-11-26（与基线种子日一致）；INSERT IGNORE 后对演示号段再 UPDATE，覆盖历史 NOW()。
+SET @lr_demo_ts := '2026-11-26 12:00:00.000000';
 INSERT IGNORE INTO li_member (id, create_by, create_time, delete_flag, disabled, have_store, mobile, nick_name, password, point, sex,
                               store_id, username, client_enum, total_point)
-VALUES (9100000000000002001, 'liroam-demo', NOW(6), b'0', b'1', b'1', '13900000009', '演示店主',
+VALUES (9100000000000002001, 'liroam-demo', @lr_demo_ts, b'0', b'1', b'1', '13900000009', '演示店主',
         '$2a$10$1EUGPWBsN4dPr3MDTs/M0OEWLjmENuCt5vyB8M7VYqrqNeBwxC78K', 0, 0, '9100000000000002002', 'liroam_demo_seller', 'PC', 0);
 INSERT IGNORE INTO li_store (id, create_by, create_time, delete_flag, member_id, member_name, self_operated, store_disable, store_name,
                              store_desc, delivery_score, description_score, service_score, goods_num, collection_num, page_show, self_pick_flag)
-VALUES (9100000000000002002, 'liroam-demo', NOW(6), b'0', '9100000000000002001', 'liroam_demo_seller', b'1', 'OPEN', '演示自营店',
+VALUES (9100000000000002002, 'liroam-demo', @lr_demo_ts, b'0', '9100000000000002001', 'liroam_demo_seller', b'1', 'OPEN', '演示自营店',
         '本机演示店铺', 5.00, 5.00, 5.00, 0, 0, b'0', b'0');
 INSERT IGNORE INTO li_store_detail (id, store_id, store_name, goods_management_category, stock_warning, settlement_cycle)
 VALUES (9100000000000002003, '9100000000000002002', '演示自营店', '9100000000000002011', 0, '');
 INSERT IGNORE INTO li_clerk (id, create_by, create_time, delete_flag, clerk_name, member_id, store_id, shopkeeper, is_super, status)
-VALUES (9100000000000002004, 'liroam-demo', NOW(6), b'0', 'liroam_demo_seller', '9100000000000002001', '9100000000000002002', b'1', b'1', b'1');
+VALUES (9100000000000002004, 'liroam-demo', @lr_demo_ts, b'0', 'liroam_demo_seller', '9100000000000002001', '9100000000000002002', b'1', b'1', b'1');
 INSERT IGNORE INTO li_category (id, create_by, create_time, delete_flag, commission_rate, level, name, parent_id, sort_order, support_channel) VALUES
-    (9100000000000002011, 'liroam-demo', NOW(6), b'0', 0.00, 0, '旅行通讯', 0, 1, b'0'),
-    (9100000000000002012, 'liroam-demo', NOW(6), b'0', 0.00, 1, '境外上网卡', 9100000000000002011, 1, b'0'),
-    (9100000000000002013, 'liroam-demo', NOW(6), b'0', 0.00, 2, '旅行卡', 9100000000000002012, 1, b'0');
+    (9100000000000002011, 'liroam-demo', @lr_demo_ts, b'0', 0.00, 0, '旅行通讯', 0, 1, b'0'),
+    (9100000000000002012, 'liroam-demo', @lr_demo_ts, b'0', 0.00, 1, '境外上网卡', 9100000000000002011, 1, b'0'),
+    (9100000000000002013, 'liroam-demo', @lr_demo_ts, b'0', 0.00, 2, '旅行卡', 9100000000000002012, 1, b'0');
 INSERT IGNORE INTO lr_setting (setting_key, scope_type, scope_id, value_json, updated_by)
 VALUES ('listing.self_store_id', 'GLOBAL', 0, JSON_QUOTE('9100000000000002002'), 'liroam-demo');
 SET @store_id := '9100000000000002002';
@@ -105,7 +107,7 @@ SET @category_path := '9100000000000002011,9100000000000002012,91000000000000020
 INSERT IGNORE INTO li_goods (id, create_by, create_time, delete_flag, update_time, brand_id, buy_count, category_path, comment_num, cost,
                              goods_name, goods_unit, grade, intro, auth_flag, market_enable, price, quantity, recommend, sales_model,
                              self_operated, store_id, store_name, selling_point, sn, template_id, weight, params, goods_type)
-SELECT d.goods_id, 'liroam-demo', NOW(6), b'0', NOW(6), '0', 0, @category_path, 0, 0,
+SELECT d.goods_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, @category_path, 0, 0,
        d.goods_name, '件', 100, '<p>演示商品：使用区域与限制以页面「使用区域说明」为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
        b'1', @store_id, @store_name,
        CASE d.form WHEN 'PHYSICAL' THEN '寄送实体卡，插卡即用' WHEN 'SOFT' THEN '写入软卡设备即用' ELSE '扫码即装，到达即用' END,
@@ -115,7 +117,7 @@ FROM demo_sku d;
 INSERT IGNORE INTO li_goods (id, create_by, create_time, delete_flag, update_time, brand_id, buy_count, category_path, comment_num, cost,
                              goods_name, goods_unit, grade, intro, auth_flag, market_enable, price, quantity, recommend, sales_model,
                              self_operated, store_id, store_name, selling_point, sn, template_id, weight, params, goods_type)
-SELECT d.goods_id, 'liroam-demo', NOW(6), b'0', NOW(6), '0', 0, @category_path, 0, 0,
+SELECT d.goods_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, @category_path, 0, 0,
        d.goods_name, '件', 100, '<p>演示商品：使用区域与限制以页面「使用区域说明」为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
        b'1', @store_id, @store_name, '扫码即装，到达即用',
        CONCAT('LRDEMO', d.goods_id % 10000), '0', 0, '[]', d.goods_type
@@ -125,7 +127,7 @@ INSERT IGNORE INTO li_goods_sku (id, create_by, create_time, delete_flag, update
                                  comment_num, cost, freight_payer, freight_template_id, goods_id, goods_name, goods_unit, auth_flag,
                                  promotion_flag, market_enable, price, quantity, recommend, sales_model, self_operated, store_id, store_name,
                                  selling_point, sn, specs, weight, simple_specs, goods_type, alert_quantity)
-SELECT d.sku_id, 'liroam-demo', NOW(6), b'0', NOW(6), '0', 0, 0, @category_path,
+SELECT d.sku_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, 0, @category_path,
        0, 0, 'STORE', '0', d.goods_id, d.goods_name, '件', 'PASS',
        b'0', 'UPPER', d.price, 999, b'0', 'RETAIL', b'1', @store_id, @store_name,
        CASE d.form WHEN 'PHYSICAL' THEN '寄送实体卡，插卡即用' WHEN 'SOFT' THEN '写入软卡设备即用' ELSE '扫码即装，到达即用' END,
@@ -136,11 +138,31 @@ INSERT IGNORE INTO li_goods_sku (id, create_by, create_time, delete_flag, update
                                  comment_num, cost, freight_payer, freight_template_id, goods_id, goods_name, goods_unit, auth_flag,
                                  promotion_flag, market_enable, price, quantity, recommend, sales_model, self_operated, store_id, store_name,
                                  selling_point, sn, specs, weight, simple_specs, goods_type, alert_quantity)
-SELECT d.sku_id, 'liroam-demo', NOW(6), b'0', NOW(6), '0', 0, 0, @category_path,
+SELECT d.sku_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, 0, @category_path,
        0, 0, 'STORE', '0', d.goods_id, d.goods_name, '件', 'PASS',
        b'0', 'UPPER', d.price, 999, b'0', 'RETAIL', b'1', @store_id, @store_name, '扫码即装，到达即用',
        CONCAT('LRDEMO', d.sku_id % 10000), '{"images":[]}', 0, '', d.goods_type, 0
 FROM demo_group_sku d;
+
+-- 幂等：历史用 NOW() 写入的演示行对齐到种子日（保留时分秒）。
+UPDATE li_member SET create_time = IF(create_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(create_time))))
+WHERE id = 9100000000000002001 AND (create_time IS NULL OR DATE(create_time) <> DATE(@lr_demo_ts));
+UPDATE li_store SET create_time = IF(create_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(create_time))))
+WHERE id = 9100000000000002002 AND (create_time IS NULL OR DATE(create_time) <> DATE(@lr_demo_ts));
+UPDATE li_clerk SET create_time = IF(create_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(create_time))))
+WHERE id = 9100000000000002004 AND (create_time IS NULL OR DATE(create_time) <> DATE(@lr_demo_ts));
+UPDATE li_category SET create_time = IF(create_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(create_time))))
+WHERE id BETWEEN 9100000000000002011 AND 9100000000000002013 AND (create_time IS NULL OR DATE(create_time) <> DATE(@lr_demo_ts));
+UPDATE li_goods SET
+  create_time = IF(create_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(update_time))))
+WHERE id BETWEEN 9100000000000000001 AND 9100000000000000011
+  AND ((create_time IS NULL OR DATE(create_time) <> DATE(@lr_demo_ts)) OR (update_time IS NULL OR DATE(update_time) <> DATE(@lr_demo_ts)));
+UPDATE li_goods_sku SET
+  create_time = IF(create_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(update_time))))
+WHERE id BETWEEN 9100000000000001001 AND 9100000000000001011
+  AND ((create_time IS NULL OR DATE(create_time) <> DATE(@lr_demo_ts)) OR (update_time IS NULL OR DATE(update_time) <> DATE(@lr_demo_ts)));
 
 -- 套餐映射与 SKU 绑定：卡产品取各供应商资费表里的资源（card_type）；资费表未导入时这里不插任何行。
 INSERT INTO lr_supplier_offering (supplier_id, card_product_id, region_id, plan_template_id, kind, upstream_package_code)

@@ -5,17 +5,18 @@
 
 SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
 
+SET @lr_demo_ts := '2026-11-26 12:00:00';
 SET @buyer := (SELECT id FROM li_member WHERE username = 'liroam_p0_buyer' LIMIT 1);
 SET @agent := (SELECT id FROM li_distribution WHERE member_id = @buyer LIMIT 1);
 SET @inviter := (SELECT id FROM li_distribution WHERE distribution_status = 'PASS' AND id <> COALESCE(@agent, '') ORDER BY create_time LIMIT 1);
 
-UPDATE li_distribution SET distribution_status = 'PASS', parent_distribution_id = @inviter, update_time = NOW()
+UPDATE li_distribution SET distribution_status = 'PASS', parent_distribution_id = @inviter, update_time = @lr_demo_ts
  WHERE id = @agent;
 
 INSERT INTO li_distribution_customer_relation (id, member_id, distribution_id, bind_source, relation_status, bind_time, permanent_at, create_by, create_time)
-SELECT CONCAT('91', @buyer), @buyer, @agent, 'ADMIN', 'PERMANENT', NOW(), NOW(), 'liroam-demo', NOW()
+SELECT CONCAT('91', @buyer), @buyer, @agent, 'ADMIN', 'PERMANENT', @lr_demo_ts, @lr_demo_ts, 'liroam-demo', @lr_demo_ts
   FROM DUAL WHERE @agent IS NOT NULL
 ON DUPLICATE KEY UPDATE distribution_id = VALUES(distribution_id), relation_status = 'PERMANENT', expire_at = NULL, delete_flag = 0,
-                        update_by = 'liroam-demo', update_time = NOW();
+                        update_by = 'liroam-demo', update_time = @lr_demo_ts;
 
 SELECT @buyer AS member_id, @agent AS agent, @inviter AS inviter;

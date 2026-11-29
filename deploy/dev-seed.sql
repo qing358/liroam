@@ -1,5 +1,115 @@
 -- 本机演示配置：只由 scripts/dev.mjs up 对本机 liroam 专用库执行，幂等；不得进入任何正式环境迁移。
 
+-- 基线 / 演示库「创建/更新」日期统一到 2026-11-26（保留原时分秒）；只改 create_time / update_time，不动 last_exec_time 等业务时间。
+-- 空库建库读改写后的 shop/docker/init/mysql/lilishop.sql；已有本机库靠下面 UPDATE 在每次 up 时对齐。
+SET @lr_seed_day := '2026-11-26';
+UPDATE li_admin_user SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_goods_unit SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_after_sale_reason SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_article SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE id < 9100000000000000000
+  AND ((create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+    OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day));
+UPDATE li_article_category SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE id < 9100000000000000000
+  AND ((create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+    OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day));
+UPDATE li_distribution_grade SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_logistics SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_member_benefit SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_member_grade SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_menu SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE id < 9100000000000000000
+  AND ((create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+    OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day));
+UPDATE li_notice_message SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_page_data SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_paid_member_setting SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_region SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_setting SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_stock_reason SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_store_menu SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+UPDATE li_timed_task SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE (create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+   OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day);
+-- 自研菜单 / 帮助分类（Flyway 写入时用 NOW/UTC_TIMESTAMP）在本机演示库同样对齐到种子日。
+UPDATE li_menu SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE id >= 9100000000000000000
+  AND ((create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+    OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day));
+UPDATE li_article_category SET
+  create_time = IF(create_time IS NULL, create_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(create_time)))),
+  update_time = IF(update_time IS NULL, update_time, TIMESTAMP(CONCAT(@lr_seed_day, ' ', TIME(update_time))))
+WHERE id >= 9100000000000003000 AND id < 9100000000000004000
+  AND ((create_time IS NOT NULL AND DATE(create_time) <> @lr_seed_day)
+    OR (update_time IS NOT NULL AND DATE(update_time) <> @lr_seed_day));
+
 -- 上游自带的本机验收开关：服务端跳过 LOGIN 场景滑块校验，供接口脚本直接登录（前端登录页仍会弹滑块）。
 UPDATE li_setting
 SET setting_value = JSON_SET(setting_value, '$.loginBypassEnabled', true)
