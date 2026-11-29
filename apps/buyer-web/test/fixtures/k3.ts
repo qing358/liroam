@@ -1,5 +1,5 @@
 // K3 目的地聚合接口的测试替身（计划 §4 K3 字段原样）；单测与 SSR 测试的假 buyer-api 共用
-import type { Destination, DestinationPlans, Plan } from '../../app/services/destinations'
+import type { Destination, DestinationPlans, Plan, RegionPlans } from '../../app/services/destinations'
 
 const GB = 1024 ** 3
 
@@ -37,6 +37,26 @@ export const japanPlans: DestinationPlans = {
     plan({ skuId: '1003', title: '日本 eSIM 7 天不限流量', days: 7, dataBytes: null, unlimited: true, priceFen: 6900 }),
     plan({ skuId: '1004', title: '日本实体卡 30 天 20GB', days: 30, dataBytes: 20 * GB, form: 'PHYSICAL', voice: true, sms: true, kycRequired: true, hasNumber: true, priceFen: 9950 }),
   ],
+  regionPlans: [
+    {
+      code: 'AS14', nameZh: '亚洲多国', nameEn: 'Asia', kind: 'REGION_GROUP', regionCount: 14,
+      plans: [
+        plan({ skuId: '2001', title: '亚洲多国 eSIM 7 天 3GB', days: 7, dataBytes: 3 * GB, priceFen: 2900, usageRegionNote: '适用于亚洲 14 个国家/地区' }),
+        plan({ skuId: '2002', title: '亚洲多国 eSIM 15 天 10GB', days: 15, dataBytes: 10 * GB, priceFen: 5900, usageRegionNote: '适用于亚洲 14 个国家/地区' }),
+      ],
+    },
+    {
+      code: 'GLOBAL', nameZh: '全球通用', nameEn: 'Global', kind: 'GLOBAL', regionCount: 120,
+      plans: [plan({ skuId: '3001', title: '全球通用 eSIM 30 天不限流量', days: 30, dataBytes: null, unlimited: true, priceFen: 12900, usageRegionNote: '适用于全球 120 个国家/地区' })],
+    },
+  ] satisfies RegionPlans[],
+}
+
+/** 国家页但没有覆盖它的多国套餐：regionPlans 为空数组 */
+export const koreaPlans: DestinationPlans = {
+  destination: destinations[1]!,
+  plans: [plan({ skuId: '1101', title: '韩国 eSIM 5 天 3GB', days: 5, dataBytes: 3 * GB, priceFen: 1700, usageRegionNote: '适用于韩国（共 1 个国家/地区）' })],
+  regionPlans: [],
 }
 
 export const usageRegion = {

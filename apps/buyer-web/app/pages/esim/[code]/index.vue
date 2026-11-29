@@ -7,6 +7,8 @@ import {
   destinationSubtitle,
   destinationTitle,
   filterPlans,
+  filterRegionPlans,
+  regionCoverText,
   type PlanChip,
 } from '~/services/destinations'
 import { absoluteUrl, destinationJsonLd, destinationPath } from '~/utils/seo'
@@ -25,12 +27,15 @@ if (!data.value) throw createError({ statusCode: 404, statusMessage: '这个目�
 
 const destination = computed(() => data.value!.destination)
 const plans = computed(() => data.value!.plans)
+const regionPlans = computed(() => data.value!.regionPlans ?? [])
 const networks = computed(() => destinationNetworks(plans.value))
-const segments = computed(() => daySegments(plans.value))
+const segments = computed(() => daySegments([...plans.value, ...regionPlans.value.flatMap((g) => g.plans)]))
 
 const segment = ref('all')
 const chips = ref<PlanChip[]>([])
-const shown = computed(() => filterPlans(plans.value, { segment: segment.value, chips: chips.value }))
+const filter = computed(() => ({ segment: segments.value.find((s) => s.key === segment.value), chips: chips.value }))
+const shown = computed(() => filterPlans(plans.value, filter.value))
+const regionShown = computed(() => filterRegionPlans(regionPlans.value, filter.value))
 function toggle(chip: PlanChip) {
   chips.value = chips.value.includes(chip) ? chips.value.filter((c) => c !== chip) : [...chips.value, chip]
 }
@@ -104,12 +109,38 @@ const faq = ['什么时候安装最合适？', '流量用完了怎么办？', '�
           <div v-if="shown.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <PlanCard v-for="p in shown" :key="p.skuId" :plan="p" :to="`/esim/${code.toLowerCase()}/${p.skuId}`" />
           </div>
-          <div v-else class="py-10 text-center">
+          <div v-else-if="!regionShown.length" class="py-10 text-center">
             <p class="text-muted">
               没有符合条件的套餐
             </p>
             <UButton class="mt-3" variant="outline" label="重置" @click="segment = 'all'; chips = []" />
           </div>
+          <section v-if="regionShown.length" class="space-y-4 pt-2" aria-labelledby="region-plans">
+            <div>
+              <h2 id="region-plans" class="text-lg font-semibold text-highlighted">
+                多国通用套餐
+              </h2>
+              <p class="text-sm text-muted">
+                也能在{{ destination.nameZh }}使用，适合一次去多个国家
+              </p>
+            </div>
+            <div v-for="g in regionShown" :key="g.code" class="space-y-3">
+              <div class="flex items-center gap-3">
+                <DestinationCode :code="g.code" :kind="g.kind" />
+                <div class="min-w-0">
+                  <h3 class="font-semibold text-highlighted">
+                    {{ g.nameZh }}
+                  </h3>
+                  <p class="text-sm text-toned">
+                    {{ regionCoverText(g.regionCount) }}
+                  </p>
+                </div>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <PlanCard v-for="p in g.plans" :key="p.skuId" :plan="p" :to="`/esim/${g.code.toLowerCase()}/${p.skuId}`" />
+              </div>
+            </div>
+          </section>
           <p class="text-sm text-muted">
             价格以下单页为准。实体卡需要寄送，请预留配送时间。
           </p>

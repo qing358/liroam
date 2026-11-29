@@ -38,9 +38,21 @@ export interface Plan {
   usageRegionNote: string
 }
 
+/** 覆盖该国家 / 地区的区域组或全球套餐（K3 regionPlans）：只在国家 / 地区页非空，先区域组后全球、同类按覆盖数升序 */
+export interface RegionPlans {
+  code: string
+  nameZh: string
+  nameEn: string | null
+  kind: Exclude<DestinationKind, 'COUNTRY'>
+  regionCount: number
+  plans: Plan[]
+}
+
 export interface DestinationPlans {
   destination: Destination
+  /** 只含绑在该目的地本身的套餐 */
   plans: Plan[]
+  regionPlans: RegionPlans[]
 }
 
 /** 使用区域说明（/buyer/goods/liroam/usage-region）；fullText 是下单快照存的原文 */
@@ -67,10 +79,12 @@ export const multiDestinations = (list: Destination[]) => list.filter((d) => d.k
 
 export const destinationFrom = (d: Destination) => `${formatPrice(d.fromPriceFen)} 起`
 
+export const regionCoverText = (regionCount: number) => `覆盖 ${regionCount} 个国家和地区`
+
 /** 目的地块副文：多国写覆盖数（有成员数时），其余写起价与款数 */
 export function destinationLine(d: Destination): string {
   const from = destinationFrom(d)
-  if (d.kind !== 'COUNTRY' && d.regionCount) return `覆盖 ${d.regionCount} 个国家和地区 · ${from}`
+  if (d.kind !== 'COUNTRY' && d.regionCount) return `${regionCoverText(d.regionCount)} · ${from}`
   return `${from} · ${d.planCount} 款`
 }
 
@@ -156,9 +170,15 @@ export const PLAN_CHIPS: { key: PlanChip, label: string }[] = [
   { key: 'UNLIMITED', label: '不限流量' },
 ]
 
+export interface PlanFilter {
+  /** 页面上的分段（本地与多国套餐合起来生成），不传为全部天数 */
+  segment?: DaySegment
+  chips: PlanChip[]
+}
+
 /** 形态两项之间是「或」，其余条件之间是「且」 */
-export function filterPlans(plans: Plan[], filter: { segment?: string, chips: PlanChip[] }): Plan[] {
-  const segment = filter.segment ? daySegments(plans).find((s) => s.key === filter.segment) : undefined
+export function filterPlans(plans: Plan[], filter: PlanFilter): Plan[] {
+  const { segment } = filter
   const forms = filter.chips.filter((c): c is 'ESIM' | 'PHYSICAL' => c === 'ESIM' || c === 'PHYSICAL')
   return plans.filter((p) =>
     (!segment || (p.days >= segment.min && p.days <= segment.max))
@@ -167,6 +187,10 @@ export function filterPlans(plans: Plan[], filter: { segment?: string, chips: Pl
     && (!filter.chips.includes('NO_KYC') || !p.kycRequired)
     && (!filter.chips.includes('UNLIMITED') || p.unlimited))
 }
+
+/** 多国通用套餐按组套用同一筛选，筛完为空的组不出现 */
+export const filterRegionPlans = (groups: RegionPlans[], filter: PlanFilter): RegionPlans[] =>
+  groups.map((g) => ({ ...g, plans: filterPlans(g.plans, filter) })).filter((g) => g.plans.length > 0)
 
 /** 目的地页标题与描述（title / description 口径见 brand-copy「新买家站」） */
 export function destinationTitle(d: Destination) {

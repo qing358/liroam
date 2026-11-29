@@ -5,6 +5,8 @@ import {
   daySegments,
   destinationLine,
   filterPlans,
+  filterRegionPlans,
+  regionCoverText,
   hotDestinations,
   multiDestinations,
   planData,
@@ -81,12 +83,33 @@ describe('目的地页套餐', () => {
   it('筛选：天数分段与各能力条件同时生效', () => {
     const seven = daySegments(plans).find((s) => s.label === '7 天')!
     const ids = (f: Parameters<typeof filterPlans>[1]) => filterPlans(plans, f).map((p) => p.skuId)
-    expect(ids({ segment: seven.key, chips: [] })).toEqual(['1002', '1003'])
+    expect(ids({ segment: seven, chips: [] })).toEqual(['1002', '1003'])
     expect(ids({ chips: ['ESIM'] })).toEqual(['1001', '1002', '1003'])
     expect(ids({ chips: ['PHYSICAL'] })).toEqual(['1004'])
     expect(ids({ chips: ['ESIM', 'PHYSICAL'] })).toEqual(['1001', '1002', '1003', '1004'])
     expect(ids({ chips: ['VOICE'] })).toEqual(['1004'])
     expect(ids({ chips: ['NO_KYC'] })).toEqual(['1001', '1002', '1003'])
-    expect(ids({ segment: seven.key, chips: ['UNLIMITED'] })).toEqual(['1003'])
+    expect(ids({ segment: seven, chips: ['UNLIMITED'] })).toEqual(['1003'])
+  })
+
+  it('分段由页面按本地与多国套餐合起来生成，筛选时按区间判断，不依赖被筛列表自己的分段', () => {
+    const all = [...plans, ...japanPlans.regionPlans.flatMap((g) => g.plans)]
+    const fifteen = daySegments(all).find((s) => s.label === '15 天')!
+    expect(filterPlans(plans, { segment: fifteen, chips: [] })).toEqual([])
+    expect(filterPlans(japanPlans.regionPlans[0]!.plans, { segment: fifteen, chips: [] }).map((p) => p.skuId)).toEqual(['2002'])
+  })
+})
+
+describe('目的地页多国通用套餐', () => {
+  it('组副文写覆盖国家和地区数', () => {
+    expect(regionCoverText(14)).toBe('覆盖 14 个国家和地区')
+  })
+
+  it('按组套用同一筛选，筛完为空的组不出现，组顺序不变', () => {
+    const groups = japanPlans.regionPlans
+    const view = (f: Parameters<typeof filterRegionPlans>[1]) => filterRegionPlans(groups, f).map((g) => [g.code, g.plans.map((p) => p.skuId)])
+    expect(view({ chips: [] })).toEqual([['AS14', ['2001', '2002']], ['GLOBAL', ['3001']]])
+    expect(view({ chips: ['UNLIMITED'] })).toEqual([['GLOBAL', ['3001']]])
+    expect(view({ chips: ['PHYSICAL'] })).toEqual([])
   })
 })

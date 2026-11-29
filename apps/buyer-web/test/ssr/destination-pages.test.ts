@@ -47,6 +47,22 @@ describe('选卡页服务端渲染', () => {
     expect(text).toContain('href="/esim/jp/1002"')
   })
 
+  it('目的地页：覆盖该国的多国通用套餐按组分块，组写覆盖数，套餐链到所在组的详情', async () => {
+    const { text } = await html('/esim/jp')
+    expect(text).toContain('多国通用套餐')
+    for (const s of ['亚洲多国', '覆盖 14 个国家和地区', '全球通用', '覆盖 120 个国家和地区', '¥29', '¥129']) expect(text).toContain(s)
+    expect(text).toContain('href="/esim/as14/2001"')
+    expect(text).toContain('href="/esim/global/3001"')
+    expect(text.indexOf('亚洲多国')).toBeLessThan(text.indexOf('覆盖 120 个国家和地区'))
+  })
+
+  it('目的地页：没有覆盖该国的多国套餐时不出多国区块', async () => {
+    const { status, text } = await html('/esim/kr')
+    expect(status).toBe(200)
+    expect(text).toContain('href="/esim/kr/1101"')
+    expect(text).not.toContain('多国通用套餐')
+  })
+
   it('套餐详情：指标、徽标、使用区域说明原文与立即购买入口', async () => {
     const { status, text } = await html('/esim/jp/1002')
     expect(status).toBe(200)
