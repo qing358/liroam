@@ -136,7 +136,7 @@ onMounted(load)
             <h2 class="mb-2 font-semibold text-highlighted">
               实名信息
             </h2>
-            <p class="flex gap-2.5 rounded-md bg-(--lr-accent-light-9) px-3.5 py-3 text-sm">
+            <p class="flex gap-2.5  bg-(--lr-accent-light-9) px-3.5 py-3 text-sm">
               <UIcon name="i-lucide-info" class="mt-0.5 size-4 flex-none text-(--lr-accent-text)" />
               <span>该套餐按当地要求需实名，付款后在「我的卡」填写证件信息，审核通过即可安装。</span>
             </p>

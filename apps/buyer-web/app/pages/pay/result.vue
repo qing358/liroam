@@ -131,7 +131,7 @@ onBeforeUnmount(() => clearTimeout(timer))
             </li>
           </ol>
 
-          <ul v-if="progress?.cards.length" class="divide-y divide-(--ui-border-muted) rounded-(--ui-radius) border border-muted">
+          <ul v-if="progress?.cards.length" class="divide-y divide-(--ui-border-muted) border border-muted">
             <li v-for="c in progress.cards" :key="c.index" class="flex items-center gap-3 px-3 py-2.5">
               <div class="min-w-0 flex-1">
                 <b class="block truncate font-semibold text-highlighted">{{ c.name }}</b>

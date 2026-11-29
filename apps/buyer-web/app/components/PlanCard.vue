@@ -8,7 +8,7 @@ defineProps<{ plan: Plan, to: string }>()
 <template>
   <NuxtLink
     :to="to"
-    class="lr-press flex flex-col gap-2.5 rounded-(--ui-radius) border border-muted bg-default p-4 hover:border-(--lr-primary-light-5)"
+    class="lr-press flex flex-col gap-2.5 border border-muted bg-default p-4 hover:border-(--lr-primary-light-5) hover:bg-elevated"
   >
     <div>
       <p class="text-[26px] font-bold leading-tight text-highlighted">
@@ -19,11 +19,11 @@ defineProps<{ plan: Plan, to: string }>()
       </p>
     </div>
     <div class="flex flex-wrap gap-1.5">
-      <span v-for="tag in planTags(plan)" :key="tag" class="rounded border border-default px-1.5 text-xs leading-5 text-toned">{{ tag }}</span>
+      <span v-for="tag in planTags(plan)" :key="tag" class="border border-default px-1.5 text-xs leading-5 text-toned">{{ tag }}</span>
     </div>
     <div class="mt-auto flex items-center justify-between border-t border-dashed border-default pt-2.5">
       <span class="text-[22px] font-semibold text-(--lr-accent-text)">{{ formatPrice(plan.priceFen) }}</span>
-      <UButton size="sm" variant="soft" label="选择" tabindex="-1" />
+      <UButton size="sm" variant="soft" label="选择" tabindex="-1" :ui="{ base: 'rounded-none' }" />
     </div>
   </NuxtLink>
 </template>

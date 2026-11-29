@@ -132,7 +132,7 @@ onMounted(() => {
       </p>
 
       <template v-else>
-        <p v-if="card.formGuide" class="rounded-md bg-accented p-3 text-sm">
+        <p v-if="card.formGuide" class=" bg-accented p-3 text-sm">
           {{ card.formGuide }}
         </p>
         <UTabs v-else v-model="platform" :items="[{ value: 'ios', label: 'iPhone' }, { value: 'android', label: '安卓手机' }]" :content="false" />
@@ -140,7 +140,7 @@ onMounted(() => {
         <div class="flex flex-wrap items-start gap-6">
           <div v-if="qrcode" class="flex flex-col items-center gap-2">
             <!-- eslint-disable-next-line vue/no-v-html -- uqr 本地生成的二维码 SVG -->
-            <div class="size-48 rounded-md bg-default p-2 ring ring-default" v-html="qrcode" />
+            <div class="size-48  bg-default p-2 ring ring-default" v-html="qrcode" />
             <p class="text-xs text-muted">
               用要安装的这台手机以外的屏幕展示二维码
             </p>

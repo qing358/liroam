@@ -61,7 +61,7 @@ defineExpose({ reload })
       <UButton variant="link" size="sm" label="重试" @click="reload" />
     </p>
     <div v-else-if="challenge" :style="{ width: `${challenge.originalWidth}px` }" class="max-w-full">
-      <div class="relative overflow-hidden rounded-md" :style="{ height: `${challenge.originalHeight}px` }">
+      <div class="relative overflow-hidden" :style="{ height: `${challenge.originalHeight}px` }">
         <img :src="challenge.backImage" alt="" class="size-full" draggable="false">
         <img
           :src="challenge.slidingImage"
@@ -73,15 +73,15 @@ defineExpose({ reload })
           :style="{ left: `${offset}px`, top: `${challenge.randomY}px` }"
         >
       </div>
-      <div class="relative mt-2 h-10 rounded-md bg-elevated border border-default">
-        <div class="absolute inset-y-0 left-0 rounded-md bg-primary/15" :style="{ width: `${offset + HANDLE}px` }" />
+      <div class="relative mt-2 h-10  bg-elevated border border-default">
+        <div class="absolute inset-y-0 left-0  bg-primary/15" :style="{ width: `${offset + HANDLE}px` }" />
         <span class="absolute inset-0 flex items-center justify-center text-sm text-muted pointer-events-none">
           {{ state === 'passed' ? '验证通过' : state === 'failed' ? '没对准，再试一次' : '向右拖动滑块完成拼图' }}
         </span>
         <button
           type="button"
           aria-label="拖动滑块"
-          class="absolute top-0 h-10 w-10 rounded-md bg-primary text-inverted flex items-center justify-center touch-none"
+          class="absolute top-0 h-10 w-10  bg-primary text-inverted flex items-center justify-center touch-none"
           :style="{ left: `${offset}px` }"
           @pointerdown="onDown"
           @pointermove="onMove"

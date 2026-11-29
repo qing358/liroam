@@ -78,14 +78,14 @@ const faq = ['什么时候安装最合适？', '流量用完了怎么办？', '�
 
       <div class="mt-5 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div class="min-w-0 space-y-4">
-          <div v-if="segments.length > 2" class="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-(--ui-radius) bg-muted p-1" role="tablist" aria-label="天数">
+          <div v-if="segments.length > 2" class="inline-flex max-w-full gap-0.5 overflow-x-auto bg-muted p-1" role="tablist" aria-label="天数">
             <button
               v-for="s in segments"
               :key="s.key"
               type="button"
               role="tab"
               :aria-selected="segment === s.key"
-              class="lr-press whitespace-nowrap rounded-(--ui-radius) px-3.5 py-1.5 text-sm"
+              class="lr-press whitespace-nowrap px-3.5 py-1.5 text-sm"
               :class="segment === s.key ? 'bg-default font-semibold text-highlighted' : 'text-toned'"
               @click="segment = s.key"
             >

@@ -65,7 +65,7 @@ const BADGE: Record<DeviceSupport, 'primary' | 'warning' | 'neutral'> = { FULL: 
         <UInput v-model="keyword" icon="i-lucide-search" size="lg" placeholder="搜索机型，如 iPhone 15、Mate 60" class="w-full" aria-label="搜索机型" />
 
         <template v-if="keyword.trim()">
-          <ul v-if="found.length" class="divide-y divide-(--ui-border-muted) rounded-(--ui-radius) border border-muted bg-default">
+          <ul v-if="found.length" class="divide-y divide-(--ui-border-muted) border border-muted bg-default">
             <li v-for="m in found" :key="`${m.brand}-${m.name}`" class="flex items-center gap-3 px-4 py-3 text-sm">
               <span class="flex-1">{{ m.brand }} {{ m.name }}<span v-if="m.note" class="block text-muted">{{ m.note }}</span></span>
               <UBadge :label="SUPPORT_LABEL[m.support]" :color="BADGE[m.support]" variant="soft" />
@@ -93,7 +93,7 @@ const BADGE: Record<DeviceSupport, 'primary' | 'warning' | 'neutral'> = { FULL: 
             v-for="b in brands"
             v-show="brand === b.brand"
             :key="b.brand"
-            class="divide-y divide-(--ui-border-muted) rounded-(--ui-radius) border border-muted bg-default"
+            class="divide-y divide-(--ui-border-muted) border border-muted bg-default"
           >
             <li v-for="m in b.models" :key="m.name" class="flex items-center gap-3 px-4 py-3 text-sm">
               <span class="flex-1">{{ m.name }}<span v-if="m.note" class="block text-muted">{{ m.note }}</span></span>
@@ -103,7 +103,7 @@ const BADGE: Record<DeviceSupport, 'primary' | 'warning' | 'neutral'> = { FULL: 
         </template>
       </template>
 
-      <p class="flex gap-2.5 rounded-md bg-(--lr-mist) px-3.5 py-3 text-sm text-(--lr-primary-active)">
+      <p class="flex gap-2.5  bg-(--lr-mist) px-3.5 py-3 text-sm text-(--lr-primary-active)">
         <UIcon name="i-lucide-info" class="mt-0.5 size-4 flex-none" />
         <span>手机不支持 eSIM？可以选择实体卡套餐，下单后寄送到家。</span>
       </p>

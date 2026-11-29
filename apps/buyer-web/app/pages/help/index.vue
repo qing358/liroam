@@ -62,14 +62,15 @@ function search() {
         <p class="mb-5 mt-2 opacity-80">
           安装、用量、加包、退款
         </p>
-        <form action="/help" method="get" role="search" @submit.prevent="search">
+        <form class="lr-search" action="/help" method="get" role="search" @submit.prevent="search">
           <UInput
             v-model="keyword"
             name="q"
             size="xl"
             icon="i-lucide-search"
             placeholder="搜索问题"
-            class="w-full"
+            class="lr-search-input w-full"
+            :ui="{ root: 'rounded-none', base: 'rounded-none ring-0' }"
             aria-label="搜索问题"
           />
         </form>
@@ -83,9 +84,9 @@ function search() {
             v-for="t in topics"
             :key="t.id"
             :to="t.to"
-            class="lr-press flex items-center gap-3.5 rounded-(--ui-radius) border border-muted bg-default p-4 hover:border-(--ui-border-accented)"
+            class="lr-press flex items-center gap-3.5 border border-muted bg-default p-4 hover:border-(--ui-border-accented)"
           >
-            <span class="flex size-10 flex-none items-center justify-center rounded-full bg-(--lr-mist)"><UIcon :name="t.icon" class="size-5 text-primary" /></span>
+            <span class="flex size-10 flex-none items-center justify-center bg-(--lr-mist)"><UIcon :name="t.icon" class="size-5 text-primary" /></span>
             <span class="min-w-0">
               <b class="block font-medium text-highlighted">{{ t.name }}</b>
               <span v-if="t.hint" class="text-sm text-muted">{{ t.hint }}</span>

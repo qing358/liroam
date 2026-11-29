@@ -42,7 +42,7 @@ const feedback = ref<'yes' | 'no' | null>(null)
     <UContainer class="py-4 md:py-8">
       <div class="grid gap-6 lg:grid-cols-[220px_1fr]">
         <aside class="max-lg:hidden">
-          <ul class="divide-y divide-(--ui-border-muted) rounded-(--ui-radius) border border-muted bg-default text-sm">
+          <ul class="divide-y divide-(--ui-border-muted) border border-muted bg-default text-sm">
             <li v-for="t in topics" :key="t.id">
               <NuxtLink :to="t.to" class="block px-4 py-3" :class="t.id === article.categoryId ? 'font-semibold text-primary' : ''">
                 {{ t.name }}

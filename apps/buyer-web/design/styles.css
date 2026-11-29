@@ -12,9 +12,9 @@
   --line-soft: color-mix(in srgb, var(--lr-ink) 7%, white);
   --bg: white;
   --bg-soft: color-mix(in srgb, var(--lr-ink) 3%, white);
-  /* 与 app/assets/css/main.css --ui-radius 对齐：块/列表约 4px；tip/输入 --radius-sm 约 6px；勿用胶囊装饰 */
-  --radius: 4px;
-  --radius-sm: 6px;
+  /* 与 app/assets/css/main.css --ui-radius 对齐：块/面板/输入/按钮直角（0）；勿用胶囊；仅圆点可圆 */
+  --radius: 0;
+  --radius-sm: 0;
   --shadow: 0 1px 2px color-mix(in srgb, var(--lr-ink) 8%, transparent), 0 4px 16px color-mix(in srgb, var(--lr-ink) 6%, transparent);
   --font: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', Inter, system-ui, sans-serif;
 }
@@ -112,7 +112,7 @@ main { padding: 16px 0 96px; }
 @media (min-width: 1024px) { .section { margin-top: 48px; } .section-title { margin-bottom: 20px; } }
 
 /* 徽标与标签 */
-.badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--line-soft); color: var(--text-2); white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 0; font-size: 12px; font-weight: 500; background: var(--line-soft); color: var(--text-2); white-space: nowrap; }
 .badge-primary { background: var(--lr-mist); color: var(--lr-primary-active); }
 .badge-solid { background: var(--lr-primary); color: white; }
 .badge-accent { background: var(--lr-accent-light-9); color: var(--lr-accent-text); }

@@ -76,7 +76,7 @@ onMounted(async () => {
             v-for="o in options"
             :key="o.skuId"
             type="button"
-            class="rounded-lg p-4 text-left ring transition"
+            class="p-4 text-left ring transition"
             :class="o.skuId === selected ? 'ring-2 ring-primary bg-accented' : 'ring-default hover:ring-accented'"
             @click="selected = o.skuId"
           >
@@ -92,7 +92,7 @@ onMounted(async () => {
           只列出这张卡可用的加包。
         </p>
 
-        <div v-if="chosen" class="flex items-center justify-between gap-3 border-default bg-default max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:border-t max-md:p-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:rounded-lg md:p-4 md:ring md:ring-default">
+        <div v-if="chosen" class="flex items-center justify-between gap-3 border-default bg-default max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:border-t max-md:p-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:p-4 md:ring md:ring-default">
           <span>应付 <b class="text-xl tabular-nums text-highlighted">{{ formatFen(chosen.priceFen) }}</b></span>
           <UButton size="lg" :loading="submitting" label="支付并加包" @click="submit" />
         </div>

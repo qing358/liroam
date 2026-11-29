@@ -38,7 +38,7 @@ onMounted(async () => {
         <div class="space-y-4">
           <UCard>
             <div class="flex items-center gap-3">
-              <span class="grid size-11 shrink-0 place-items-center rounded-full bg-accented text-primary">
+              <span class="grid size-11 shrink-0 place-items-center bg-accented text-primary">
                 <UIcon name="i-lucide-card-sim" class="size-5" />
               </span>
               <div class="min-w-0 flex-1">

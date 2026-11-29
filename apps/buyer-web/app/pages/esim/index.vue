@@ -50,25 +50,26 @@ const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...q
         选择目的地
       </h1>
 
-      <form role="search" action="/esim" @submit.prevent="onInput">
+      <form class="lr-search" role="search" action="/esim" @submit.prevent="onInput">
         <UInput
           v-model="keyword"
           name="q"
           size="xl"
           icon="i-lucide-search"
           placeholder="搜索国家或地区"
-          class="w-full"
+          class="lr-search-input w-full"
+          :ui="{ root: 'rounded-none', base: 'rounded-none ring-0' }"
           :loading="status === 'pending'"
           aria-label="搜索目的地"
           @update:model-value="onInput"
         />
-        <p class="mt-2 text-sm text-muted">
-          支持中文、拼音与英文搜索
-        </p>
       </form>
+      <p class="text-sm text-muted">
+        支持中文、拼音与英文搜索
+      </p>
 
       <template v-if="q">
-        <div v-if="list.length" class="divide-y divide-(--ui-border-muted) rounded-(--ui-radius) border border-muted bg-default">
+        <div v-if="list.length" class="divide-y divide-(--ui-border-muted) border border-muted bg-default">
           <NuxtLink
             v-for="d in list"
             :key="d.code"
@@ -92,13 +93,13 @@ const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...q
       </template>
 
       <template v-else>
-        <nav class="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-(--ui-radius) bg-muted p-1" aria-label="目的地类型">
+        <nav class="inline-flex max-w-full gap-0.5 overflow-x-auto bg-muted p-1" aria-label="目的地类型">
           <NuxtLink
             v-for="t in tabs"
             :key="t.kind"
             :to="{ query: t.kind === 'COUNTRY' ? {} : { tab: t.kind } }"
             replace
-            class="lr-press whitespace-nowrap rounded-(--ui-radius) px-3.5 py-1.5 text-sm"
+            class="lr-press whitespace-nowrap px-3.5 py-1.5 text-sm"
             :class="tab === t.kind ? 'bg-default font-semibold text-highlighted' : 'text-toned'"
           >
             {{ t.label }}

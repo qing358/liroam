@@ -5,7 +5,7 @@ defineProps<{ icon: string, title: string, text?: string }>()
 
 <template>
   <div class="mx-auto flex max-w-md flex-col items-center gap-2 px-4 py-10 text-center">
-    <span class="mb-1 flex size-14 items-center justify-center rounded-full bg-(--lr-mist)">
+    <span class="mb-1 flex size-14 items-center justify-center bg-(--lr-mist)">
       <UIcon :name="icon" class="size-6 text-primary" />
     </span>
     <h1 class="text-lg font-semibold text-highlighted">

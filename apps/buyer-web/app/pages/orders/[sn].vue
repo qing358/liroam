@@ -84,7 +84,7 @@ onMounted(load)
             </h3>
             <ul class="mt-2 divide-y divide-default">
               <li v-for="c in cards" :key="c.id" class="flex items-center gap-3 py-3">
-                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-accented text-primary"><UIcon name="i-lucide-card-sim" class="size-5" /></span>
+                <span class="grid size-10 shrink-0 place-items-center bg-accented text-primary"><UIcon name="i-lucide-card-sim" class="size-5" /></span>
                 <span class="min-w-0 flex-1">
                   <b class="text-highlighted">{{ c.productName }}</b>
                   <span class="block text-sm text-muted">

@@ -58,7 +58,7 @@ onMounted(async () => {
             </div>
           </div>
           <div class="mt-4 grid grid-cols-3 text-center">
-            <NuxtLink v-for="c in counts" :key="c.label" :to="c.to" class="rounded-md py-1 hover:bg-elevated">
+            <NuxtLink v-for="c in counts" :key="c.label" :to="c.to" class=" py-1 hover:bg-elevated">
               <b class="block text-lg tabular-nums text-highlighted">{{ c.value ?? '—' }}</b>
               <span class="text-xs text-muted">{{ c.label }}</span>
             </NuxtLink>

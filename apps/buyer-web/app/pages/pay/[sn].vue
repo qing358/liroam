@@ -181,7 +181,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div v-else-if="active" class="space-y-3 text-left">
-            <p class="flex gap-2.5 rounded-md bg-(--lr-mist) px-3.5 py-3 text-sm text-(--lr-primary-active)">
+            <p class="flex gap-2.5  bg-(--lr-mist) px-3.5 py-3 text-sm text-(--lr-primary-active)">
               <UIcon name="i-lucide-clock" class="mt-0.5 size-4 flex-none" />
               <span>正在等待支付结果，已在支付应用完成付款的请稍候</span>
             </p>

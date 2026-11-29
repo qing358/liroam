@@ -122,11 +122,11 @@ const install = [
               购买前确认
             </h2>
             <div class="space-y-2 text-sm">
-              <p v-if="plan.form !== 'PHYSICAL'" class="flex gap-2.5 rounded-md bg-(--lr-mist) px-3.5 py-3 text-(--lr-primary-active)">
+              <p v-if="plan.form !== 'PHYSICAL'" class="flex gap-2.5  bg-(--lr-mist) px-3.5 py-3 text-(--lr-primary-active)">
                 <UIcon name="i-lucide-smartphone" class="mt-0.5 size-4 flex-none" />
                 <span>手机需支持 eSIM 且未锁网。<NuxtLink to="/help/devices" class="underline">查看支持的机型</NuxtLink></span>
               </p>
-              <p class="flex gap-2.5 rounded-md bg-(--lr-accent-light-9) px-3.5 py-3">
+              <p class="flex gap-2.5  bg-(--lr-accent-light-9) px-3.5 py-3">
                 <UIcon name="i-lucide-info" class="mt-0.5 size-4 flex-none text-(--lr-accent-text)" />
                 <span>出发前连上 Wi-Fi 安装，到达后开启这张卡的数据漫游即可上网。</span>
               </p>

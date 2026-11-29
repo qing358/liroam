@@ -3,26 +3,61 @@
 
 @theme static {
   --font-sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* 块级直角：把 Tailwind 半径阶梯焊死为 0（Nuxt UI 也按 --ui-radius 派生） */
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
 }
 
 /* 颜色唯一来源是 brand/theme.css 的 --lr-* 令牌；选择器与 theme.css 同权重并在其后加载，压过 Nuxt UI 默认值。
- * 半径阶梯：块/列表/瓦片用 --ui-radius（约 4px）；tip / notice / 输入可用 rounded-md（4～6px）；
- * 圆点、步骤序号、DestinationCode 可保持圆形。勿改下方 --ui-primary 等映射目标。 */
+ * 块/面板/输入/按钮：直角（--ui-radius: 0）。状态圆点、步骤序号、DestinationCode 可显式用 rounded-full。
+ * 勿改下方 --ui-primary 等映射目标。 */
 html:root {
   --ui-primary: var(--lr-primary);
   --ui-text: var(--lr-ink);
   --ui-text-highlighted: var(--lr-ink);
   --ui-bg-accented: var(--lr-mist);
   --ui-bg-inverted: var(--lr-ink);
-  --ui-radius: 0.25rem;
+  --ui-radius: 0;
 }
 
-/* 可点瓦片：hover 边色已在组件上；active 微压，禁用态勿加本类 */
+/* 可点瓦片：hover 边色；active 微压；禁用勿加 */
 .lr-press {
   transition: border-color 120ms ease, transform 80ms ease, background-color 120ms ease;
 }
 .lr-press:active {
   transform: translateY(1px);
+}
+
+/* 搜索条：直角容器，焦点边色跟手 */
+.lr-search {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid color-mix(in srgb, var(--lr-ink) 18%, white);
+  background: white;
+}
+.lr-search:focus-within {
+  border-color: var(--lr-primary);
+}
+.lr-search .lr-search-input {
+  flex: 1;
+  min-width: 0;
+}
+.lr-search .lr-search-input :where(input) {
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.lr-search .lr-search-btn {
+  border-radius: 0 !important;
+  border: 0 !important;
+  border-left: 1px solid color-mix(in srgb, var(--lr-ink) 12%, white);
 }
 
 /* 帮助文章正文（运营富文本，app/services/help.ts 清洗后渲染）：只排版，颜色取令牌 */
@@ -33,7 +68,7 @@ html:root {
 .help-article ul { list-style: disc; padding-left: 1.25em; }
 .help-article ol { list-style: decimal; padding-left: 1.25em; }
 .help-article a { color: var(--ui-primary); text-decoration: underline; }
-.help-article img { max-width: 100%; height: auto; border-radius: var(--ui-radius); }
+.help-article img { max-width: 100%; height: auto; border-radius: 0; }
 .help-article table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .help-article th, .help-article td { border: 1px solid var(--ui-border); padding: 0.5em 0.75em; text-align: left; }
 .help-article blockquote { border-left: 3px solid var(--ui-border-accented); padding-left: 1em; color: var(--ui-text-muted); }

@@ -18,7 +18,7 @@ async function copy(text: string) {
     <p class="text-sm text-muted">
       {{ label }}
     </p>
-    <div class="mt-1 flex items-center gap-2 rounded-md bg-accented px-3 py-2">
+    <div class="mt-1 flex items-center gap-2 border border-muted bg-accented px-3 py-2">
       <span class="flex-1 break-all font-mono text-sm text-highlighted">{{ value }}</span>
       <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-copy" :aria-label="`复制${label}`" @click="copy(value)" />
     </div>
