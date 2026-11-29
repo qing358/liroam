@@ -59,6 +59,8 @@ docker 摘取文件：在上游 docker 仓选不晚于后端 tag 的提交，覆
 | 退款单原路退回（K6，不改上游文件，登记合并注意） | `modules/liroam-shell-bridge` 的 `refund/ShellOriginalRefunds` | 退款单批准且卡动作落定后，按退款单建壳售后单 `li_after_sale`（单号 `LRF<退款单 id>`，会员取订单买家，`RETURN_MONEY` / `ORIGINAL`，件数 1，金额 = 退款单金额），经 `AfterSaleOrderItemSyncSupport` 记订单行售后数量，调 `RefundSupport.refund`（礼品卡 → 订单支付方式插件 `refund(RefundLog)` → `StoreFlowService.refundOrder`），置 `COMPLETE` 并发 `AFTER_SALE_STATUS_CHANGE` MQ；一个事务，插件抛错整体回滚。不用 `AfterSaleService.saveAfterSale` / `review`（按登录用户取会员；未发货订单行判 `AFTER_SALES_BAN`）。进度读 `li_refund_log`（`is_refund` / `error_message`） | 上游改 `RefundSupport.refund`、支付插件 `refund` 的流水写法（`afterSaleNo`、`is_refund`、`error_message`）、`AfterSale` 字段或售后 MQ 消费口径时，跑 `ShellOriginalRefundsTest`、`WalletPlugin` 退款用例 |
 | 买家站目的地匿名可读 | `shop/lilishop/buyer-api/src/main/resources/application.yml`（`ignored.urls`） | 加 `/buyer/liroam/destinations` 与 `/buyer/liroam/destinations/**` 两行：新买家站首页与目的地页（含 SEO 渲染）未登录也要能读目的地与套餐（full-dev-plan K3，实现在 `liroam-pricing` 的 `Destinations`）。`/buyer/liroam/**` 其余接口仍须登录，`scripts/lib/config.test.mjs` 拦整段放行 | 上游改白名单时保留这两行；不要改成 `/buyer/liroam/**` |
 
+| 运营看板质感（呈现） | `shop/lilishop-ui/manager/src/views/liroam/ops/OpsDashboard.vue` | 管理端首页运营看板去整页 `el-card`，改为页头 + 待处理 / 今日经营 / 当前告警三节；浅底 tile、约 4px hover 抬起与 press、首次骨架、刷新保旧数；色只用已有 `--lr-*` / Element 变量，不改 brand token。对标上游 `views/home/home.scss` 分区节奏与 `views/statistics/overview.vue` metric 网格，不借四色渐变 | 本文件为自有视图；上游改 home 路由挂接时仍指向本组件（见「管理端首页 = 运营看板」行） |
+
 ## 已知上游问题（本仓绕开方式）
 
 | 问题 | 绕开 |
