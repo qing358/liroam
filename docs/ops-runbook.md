@@ -128,6 +128,22 @@ worker 没跟上或供应商查询接口慢。看 manager-api 是否存活、wor
 4. 复核：「运维概览」无「无法解密」行；买家「我的卡」能看到激活码。出现 `DATA_KEY_UNREADABLE` 按该条处置。
 - 密钥泄露：同上流程立即执行，重加密完成前不下线；同时排查泄露途径。生产密钥管理系统与审批流程【待用户提供】。
 
+### 新买家站切换（本机演练 / 生产，上线清单 #27a、#32a）
+
+买家入口从 Lilishop PC 端（`shop/lilishop-ui/buyer`）切到 Nuxt 新站（`apps/buyer-web`）。老端代码保留，生产停部署新买家站制品即可。
+
+**本机**
+1. 起栈：`node scripts/dev.mjs up --ui=buyer-web`（默认 `up` 不起老买家 PC，也不起新站）。
+2. 演示目录：`node scripts/dev.mjs demo`；`node scripts/dev.mjs health` 须 buyer-web 200 且 API 指向 buyer-api。
+3. 地址：切换演练时把管理端 `BASE_SETTING.staticPageAddress` 与 `CONNECT_SETTING.pc` 从老 PC 端口改为 `deploy/ports.env` 里的新站 URL（本机 `http://localhost:39010`），使支付宝 PC 回跳 `/payDone` 落在新站；`dev-seed.sql` 仅在空值时写入老 PC 地址，运营改过后不会自动覆盖。
+4. 验收：手机与 PC 浏览器走「目的地 → 套餐 → 支付 → 我的卡」；API 层可先用演示 SKU 深链 `checkout?skuId=…` 验 BUY_NOW + 余额（新会员须先充值）。步骤表见 Project store `docs/ws14-local-switch-drill.md`。
+5. 回退：`staticPageAddress` / `CONNECT_SETTING.pc` 改回老 PC 地址 → `up --ui=buyer`；不动库。
+
+**生产**
+1. DNS / 反代：新站域名 + `buyer-api` 公网；`NUXT_SITE_URL`、`NUXT_PUBLIC_BUYER_API_URL` 与壳 `BASE_SETTING` / 支付回调一致（`launch-checklist.md` #27、#27a、#32、#32a）。
+2. 去掉余额支付（#34）、老买家端停部署；功能开关与首页装修按 WS2 保持关闭入口。
+3. 切换后走一单真/沙箱支付并看交码与 `我的卡`；异常时按「应用版本回滚」回上一版前端部署，地址指回老 PC（若仍保留）。
+
 ### 新渠道接入
 渠道只经 `ChannelAdapter`（拉单 / 回传 / 日对账单）接入，业务代码不改：
 1. 新模块 `modules/liroam-channel-<名字>`：实现适配器，bean 名 = `lr_channel.adapter_key`；渠道名只许出现在本模块（`VendorNameScanTest` 登记名字）；面向用户的文案迁移（如关于我们正文）点名渠道时，逐文件登记在该测试的 `USER_COPY_FILES` 并写理由。
@@ -145,3 +161,4 @@ worker 没跟上或供应商查询接口慢。看 manager-api 是否存活、wor
 | 2026-11-23 | 本机 dev 栈 | 数据回滚：在旧版上写入一张渠道单与卡后 `stop-backends` → `restore <回滚前备份> --yes` → `up --ui=none`（main） | 自动先备份当前库；重建后逐表行数与触发器 4 / 4 一致；渠道单、卡、供应商指令等 10 张表的新写入全部回到备份时点；health 全 PASS；与演练开始时的备份比只差 `li_system_log` 3 行（复核时的后台登录日志） | 重建 23.8 秒 + 核对 26 秒，整条命令 61 秒 |
 | 2026-11-23 | 本机 dev 栈 | 回滚演练发现并已修正 | ① 原预案无法只停后端（`down` 连前端和容器一起停），也没法起上一版 jar → 加 `stop-backends`、`up --backend-from`；② 停后端只等端口释放，端口 1 秒就放，manager-api 进程还活约 35 秒、worker 仍可写库 → 改为等进程退出；③「恢复到新库并改连接」在本机做不到（连接库名固定）→ 加 `restore` 原库重建并自动先备份；④ 临时恢复库默认 `utf8mb4_0900_ai_ci`，与源库 `utf8mb4_unicode_ci` 不一致 → 对齐；⑤ 数据回滚后备份时点之后的模拟渠道单不会被重新拉回（订单在模拟渠道的 JVM 内存里）→ 手册补「补齐丢失的外部事实」一步 | 第一轮手工演练、第二轮用修正后的命令复跑，结果一致 |
 | 2026-11-23 | 本机 dev 栈（假密钥） | 数据密钥轮换：`rotate-data-key` → 重启 → 「运维概览」重加密 → `retire-data-key 1` → 重启 | 轮换后 5 张表 49 行待重加密并出 `DATA_KEY_STALE`；一批重加密完 0 行；下线 V2 被拒（当前版本）、下线 V1 通过；只剩 V2 时无法解密 0 行，买家「我的卡」激活码正常 | 约 3 分钟（含两次后端重启） |
+| 2026-11-29 | 本机 dev 栈 main `1192d4cee` | 新买家站切换演练 WS14：`up --ui=buyer-web` + `demo` + `health`；核对 `BASE_SETTING.staticPageAddress`；API 深链 BUY_NOW + 余额；浏览器截图 | health 全 PASS；K3 `destinations` 未合入，首页搜目的地未走通；`staticPageAddress` 仍 `39000`；充值后余额支付与「我的卡」PASS；详见 store `docs/ws14-local-switch-drill.md`、`media/p9/ws14/` | buyer-web 启动约 18s；API 全链约 8s |
