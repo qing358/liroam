@@ -168,7 +168,7 @@ const install = [
             </div>
             <UButton class="mt-4" block size="xl" :to="buy" label="立即购买" />
             <p class="mt-2 text-center text-sm text-muted">
-              付款后在线发码，可在「我的卡」安装
+              付款后在线发码
             </p>
           </UCard>
         </aside>

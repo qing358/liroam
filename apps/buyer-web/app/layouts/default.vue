@@ -49,7 +49,7 @@ onMounted(() => {
     <footer class="bg-inverted text-inverted max-md:hidden">
       <UContainer class="py-8 flex items-center justify-between gap-4 text-sm">
         <img src="/brand/liroam-horizontal-reverse.svg" alt="轻游 Liroam" class="h-6 w-auto">
-        <p>© {{ new Date().getFullYear() }} {{ SITE.company }} · 轻游 Liroam</p>
+        <p>© {{ new Date().getFullYear() }} {{ SITE.company }} | 轻游 Liroam</p>
       </UContainer>
     </footer>
 

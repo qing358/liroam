@@ -21,7 +21,10 @@ const badgeClass = computed(() => (group.value === 'install' ? 'text-(--lr-accen
         </p>
         <p class="text-sm text-muted">
           <template v-if="card.fromChannel">
-            来自渠道订单 ·
+            来自渠道订单
+          </template>
+          <template v-if="card.fromChannel && card.iccidLast4">
+            ·
           </template>
           <template v-if="card.iccidLast4">
             卡号尾号 {{ card.iccidLast4 }}

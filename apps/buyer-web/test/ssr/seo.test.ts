@@ -23,7 +23,7 @@ describe('页面 meta', () => {
   it('目的地页：canonical 统一小写代码，分享标题同页面标题', async () => {
     const { text } = await html('/esim/JP')
     expect(headValue(text, 'link', 'canonical')).toBe(`${SITE_URL}/esim/jp`)
-    expect(headValue(text, 'meta', 'og:title')).toBe('日本 eSIM 与流量卡 · 轻游')
+    expect(headValue(text, 'meta', 'og:title')).toBe('日本 eSIM 与流量卡 | 轻游')
     expect(headValue(text, 'meta', 'og:description')).toBe(DESCRIPTION)
   })
 

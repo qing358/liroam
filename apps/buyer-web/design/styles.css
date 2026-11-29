@@ -12,8 +12,9 @@
   --line-soft: color-mix(in srgb, var(--lr-ink) 7%, white);
   --bg: white;
   --bg-soft: color-mix(in srgb, var(--lr-ink) 3%, white);
-  --radius: 12px;
-  --radius-sm: 8px;
+  /* 与 app/assets/css/main.css --ui-radius 对齐：块/列表约 4px；tip/输入 --radius-sm 约 6px；勿用胶囊装饰 */
+  --radius: 4px;
+  --radius-sm: 6px;
   --shadow: 0 1px 2px color-mix(in srgb, var(--lr-ink) 8%, transparent), 0 4px 16px color-mix(in srgb, var(--lr-ink) 6%, transparent);
   --font: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', Inter, system-ui, sans-serif;
 }
@@ -90,7 +91,8 @@ main { padding: 16px 0 96px; }
 @media (min-width: 1024px) { .footer { display: block; } }
 
 /* 按钮 */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 18px; border-radius: var(--radius-sm); border: 1px solid transparent; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; white-space: nowrap; color: var(--text); background: white; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 18px; border-radius: var(--radius-sm); border: 1px solid transparent; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; white-space: nowrap; color: var(--text); background: white; transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease; }
+.btn:active:not([disabled]) { transform: translateY(1px); }
 .btn-primary { background: var(--lr-primary); color: white; }
 .btn-primary:hover { background: var(--lr-primary-hover); }
 .btn-outline { border-color: var(--line); }
@@ -121,8 +123,8 @@ main { padding: 16px 0 96px; }
 .code-lg { width: 56px; height: 56px; font-size: 16px; }
 .code-region { background: var(--lr-ink); color: var(--lr-sun); }
 
-/* 搜索 */
-.search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; background: white; border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); color: var(--text-3); }
+/* 搜索（直角/小圆角，不做胶囊） */
+.search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; background: white; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text-3); }
 .search input { border: 0; outline: 0; font: inherit; font-size: 16px; flex: 1; background: transparent; color: var(--text); }
 .search .btn { margin-right: -10px; }
 @media (min-width: 1024px) { .search { height: 60px; } }
@@ -136,7 +138,7 @@ main { padding: 16px 0 96px; }
 .hero h1 { font-size: 26px; }
 .hero .sub { color: color-mix(in srgb, white 78%, var(--lr-ink)); margin: 8px 0 20px; }
 .hero .hot { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; color: color-mix(in srgb, white 70%, var(--lr-ink)); }
-.hero .hot a { color: white; background: color-mix(in srgb, white 12%, var(--lr-ink)); border-radius: 999px; padding: 2px 12px; }
+.hero .hot a { color: white; background: color-mix(in srgb, white 12%, var(--lr-ink)); border-radius: var(--radius); padding: 2px 10px; }
 /* 线路图母题：竖线 → 45° 折角 → 横线 → 站点，与标识同一笔几何 */
 .hero .route { display: none; position: absolute; }
 @media (min-width: 1024px) {
@@ -153,25 +155,27 @@ main { padding: 16px 0 96px; }
 @media (min-width: 1024px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) { .grid-1m { grid-template-columns: minmax(0, 1fr); } }
 
-.dest { display: flex; align-items: center; gap: 12px; background: white; border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 12px; color: var(--text); }
+.dest { display: flex; align-items: center; gap: 12px; background: white; border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 12px; color: var(--text); transition: border-color 120ms ease, transform 80ms ease; }
 .dest:hover { border-color: var(--lr-primary-light-5); }
+.dest:active { transform: translateY(1px); }
 .dest b { display: block; font-weight: 600; }
 .dest .muted { display: block; }
 
-/* 分段与筛选 */
-.seg { display: inline-flex; background: var(--line-soft); border-radius: 999px; padding: 3px; gap: 2px; overflow-x: auto; max-width: 100%; }
-.seg a { padding: 6px 14px; border-radius: 999px; color: var(--text-2); font-size: 14px; white-space: nowrap; }
-.seg a.on { background: white; color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--lr-ink) 10%, transparent); }
+/* 分段与筛选（选中靠底色，不做双边胶囊） */
+.seg { display: inline-flex; background: var(--line-soft); border-radius: var(--radius-sm); padding: 3px; gap: 2px; overflow-x: auto; max-width: 100%; }
+.seg a { padding: 6px 14px; border-radius: var(--radius); color: var(--text-2); font-size: 14px; white-space: nowrap; }
+.seg a.on { background: white; color: var(--text); font-weight: 600; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
-.chip { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: white; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.chip { height: 32px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: white; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .chip.on { border-color: var(--lr-primary); color: var(--lr-primary); background: var(--lr-mist); }
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .tabs a { padding: 10px 0; color: var(--text-2); white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs a.on { color: var(--text); font-weight: 600; border-color: var(--lr-primary); }
 
 /* 套餐卡片：流量 · 天数 · 价格 */
-.plan { color: var(--text); background: white; border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; position: relative; }
-.plan:hover { border-color: var(--lr-primary-light-5); box-shadow: var(--shadow); }
+.plan { color: var(--text); background: white; border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; position: relative; transition: border-color 120ms ease, transform 80ms ease; }
+.plan:hover { border-color: var(--lr-primary-light-5); }
+.plan:active { transform: translateY(1px); }
 .plan.on { border: 2px solid var(--lr-primary); padding: 15px; }
 .plan .data { font-size: 26px; font-weight: 700; line-height: 1.1; }
 .plan .data small { font-size: 14px; font-weight: 600; margin-left: 2px; }

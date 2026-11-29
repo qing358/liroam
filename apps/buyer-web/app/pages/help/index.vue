@@ -60,7 +60,7 @@ function search() {
           需要什么帮助？
         </h1>
         <p class="mb-5 mt-2 opacity-80">
-          安装、用量、加包、退款，都可以在这里找到答案
+          安装、用量、加包、退款
         </p>
         <form action="/help" method="get" role="search" @submit.prevent="search">
           <UInput
@@ -68,9 +68,8 @@ function search() {
             name="q"
             size="xl"
             icon="i-lucide-search"
-            placeholder="搜索问题，如 安装、没有信号、加包"
+            placeholder="搜索问题"
             class="w-full"
-            :ui="{ base: 'rounded-full' }"
             aria-label="搜索问题"
           />
         </form>
@@ -84,7 +83,7 @@ function search() {
             v-for="t in topics"
             :key="t.id"
             :to="t.to"
-            class="flex items-center gap-3.5 rounded-(--ui-radius) border border-muted bg-default p-4 hover:border-(--ui-border-accented)"
+            class="lr-press flex items-center gap-3.5 rounded-(--ui-radius) border border-muted bg-default p-4 hover:border-(--ui-border-accented)"
           >
             <span class="flex size-10 flex-none items-center justify-center rounded-full bg-(--lr-mist)"><UIcon :name="t.icon" class="size-5 text-primary" /></span>
             <span class="min-w-0">
@@ -120,9 +119,6 @@ function search() {
         <div v-else class="py-10 text-center">
           <p class="font-medium text-highlighted">
             没有找到「{{ q }}」
-          </p>
-          <p class="mt-1 text-sm text-muted">
-            换个关键词试试
           </p>
         </div>
       </section>

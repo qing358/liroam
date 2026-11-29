@@ -82,7 +82,6 @@ const BADGE: Record<DeviceSupport, 'primary' | 'warning' | 'neutral'> = { FULL: 
               v-for="b in brands"
               :key="b.brand"
               size="sm"
-              class="rounded-full"
               :variant="brand === b.brand ? 'soft' : 'outline'"
               :color="brand === b.brand ? 'primary' : 'neutral'"
               :aria-pressed="brand === b.brand"

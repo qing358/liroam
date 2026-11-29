@@ -8,7 +8,7 @@ defineProps<{ plan: Plan, to: string }>()
 <template>
   <NuxtLink
     :to="to"
-    class="flex flex-col gap-2.5 rounded-(--ui-radius) border border-muted bg-default p-4 transition hover:border-(--lr-primary-light-5) hover:shadow-sm"
+    class="lr-press flex flex-col gap-2.5 rounded-(--ui-radius) border border-muted bg-default p-4 hover:border-(--lr-primary-light-5)"
   >
     <div>
       <p class="text-[26px] font-bold leading-tight text-highlighted">

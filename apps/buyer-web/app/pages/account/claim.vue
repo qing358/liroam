@@ -37,7 +37,7 @@ async function submit() {
         认领渠道订单
       </h1>
       <p class="text-sm text-muted">
-        在其他平台购买的轻游旅行卡，认领后可在「我的卡」安装、查用量和加包。
+        认领后可在「我的卡」查看用量与加包。
       </p>
 
       <UCard v-if="claimed">
@@ -64,7 +64,7 @@ async function submit() {
           <UAlert v-if="error" icon="i-lucide-info" color="neutral" variant="subtle" :title="error" />
           <UButton type="submit" block size="lg" :loading="submitting" label="认领" />
           <p class="text-sm text-muted">
-            每个订单只能认领到一个账号。认领的卡不能在本站整卡退款，请回原渠道办理；在本站加购的加包可在本站退款。
+            每单认领到一个账号；整卡退款请回原渠道。
           </p>
         </form>
       </UCard>

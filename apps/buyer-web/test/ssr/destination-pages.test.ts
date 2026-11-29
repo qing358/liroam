@@ -39,7 +39,7 @@ describe('选卡页服务端渲染', () => {
   it('目的地页：套餐卡片与价格在源码里，链接到套餐详情', async () => {
     const { status, text } = await html('/esim/jp')
     expect(status).toBe(200)
-    expect(text).toContain('<title>日本 eSIM 与流量卡 · 轻游</title>')
+    expect(text).toContain('<title>日本 eSIM 与流量卡 | 轻游</title>')
     expect(text).toContain('日本全境可用 · 4G / 5G · 4 款套餐 ¥19 起')
     for (const price of ['¥19', '¥39', '¥69', '¥99.50']) expect(text).toContain(price)
     expect(text).toContain('不限')

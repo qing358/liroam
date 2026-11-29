@@ -78,15 +78,15 @@ const faq = ['什么时候安装最合适？', '流量用完了怎么办？', '�
 
       <div class="mt-5 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div class="min-w-0 space-y-4">
-          <div v-if="segments.length > 2" class="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-1" role="tablist" aria-label="天数">
+          <div v-if="segments.length > 2" class="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-(--ui-radius) bg-muted p-1" role="tablist" aria-label="天数">
             <button
               v-for="s in segments"
               :key="s.key"
               type="button"
               role="tab"
               :aria-selected="segment === s.key"
-              class="whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm"
-              :class="segment === s.key ? 'bg-default font-semibold text-highlighted shadow-xs' : 'text-toned'"
+              class="lr-press whitespace-nowrap rounded-(--ui-radius) px-3.5 py-1.5 text-sm"
+              :class="segment === s.key ? 'bg-default font-semibold text-highlighted' : 'text-toned'"
               @click="segment = s.key"
             >
               {{ s.label }}
@@ -97,7 +97,6 @@ const faq = ['什么时候安装最合适？', '流量用完了怎么办？', '�
               v-for="c in PLAN_CHIPS"
               :key="c.key"
               size="sm"
-              class="rounded-full"
               :variant="chips.includes(c.key) ? 'soft' : 'outline'"
               :color="chips.includes(c.key) ? 'primary' : 'neutral'"
               :aria-pressed="chips.includes(c.key)"
@@ -121,7 +120,7 @@ const faq = ['什么时候安装最合适？', '流量用完了怎么办？', '�
                 多国通用套餐
               </h2>
               <p class="text-sm text-muted">
-                也能在{{ destination.nameZh }}使用，适合一次去多个国家
+                也能在{{ destination.nameZh }}使用
               </p>
             </div>
             <div v-for="g in regionShown" :key="g.code" class="space-y-3">
@@ -146,8 +145,8 @@ const faq = ['什么时候安装最合适？', '流量用完了怎么办？', '�
           </p>
         </div>
 
-        <aside class="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <UCard>
+        <aside class="space-y-6 lg:sticky lg:top-20 lg:self-start">
+          <section>
             <h2 class="mb-3 font-semibold text-highlighted">
               在{{ destination.nameZh }}使用
             </h2>
@@ -161,7 +160,7 @@ const faq = ['什么时候安装最合适？', '流量用完了怎么办？', '�
               <dt class="text-muted">
                 使用范围
               </dt>
-              <dd>{{ destination.nameZh }}{{ destination.kind === 'COUNTRY' ? '全境' : '' }}，具体以套餐使用区域说明为准</dd>
+              <dd>{{ destination.nameZh }}{{ destination.kind === 'COUNTRY' ? '全境' : '' }}</dd>
               <dt class="text-muted">
                 天数计算
               </dt>
@@ -174,15 +173,15 @@ const faq = ['什么时候安装最合适？', '流量用完了怎么办？', '�
             <NuxtLink to="/help/devices" class="mt-3 flex items-center gap-1.5 text-sm text-primary">
               <UIcon name="i-lucide-smartphone" class="size-4" />查看我的手机是否支持 eSIM
             </NuxtLink>
-          </UCard>
-          <UCard>
+          </section>
+          <section>
             <h2 class="mb-1 font-semibold text-highlighted">
               常见问题
             </h2>
-            <NuxtLink v-for="f in faq" :key="f" to="/help" class="flex items-center justify-between py-2.5 text-sm">
+            <NuxtLink v-for="f in faq" :key="f" to="/help" class="lr-press flex items-center justify-between py-2.5 text-sm">
               {{ f }}<UIcon name="i-lucide-chevron-right" class="size-4 text-dimmed" />
             </NuxtLink>
-          </UCard>
+          </section>
         </aside>
       </div>
     </UContainer>

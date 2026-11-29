@@ -8,7 +8,7 @@ async function copy(text: string) {
     toast.add({ title: '已复制', color: 'primary' })
   }
   catch {
-    toast.add({ title: '复制失败，请长按手动复制', color: 'neutral' })
+    toast.add({ title: '复制失败', color: 'neutral' })
   }
 }
 </script>

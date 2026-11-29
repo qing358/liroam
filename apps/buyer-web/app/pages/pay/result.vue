@@ -107,7 +107,7 @@ onBeforeUnmount(() => clearTimeout(timer))
               支付成功
             </h1>
             <p v-if="!progress?.physical" class="text-toned">
-              正在为你开卡，通常几分钟内完成，完成后即可安装。
+              正在开卡，完成后即可安装。
             </p>
           </div>
 

@@ -56,15 +56,14 @@ const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...q
           name="q"
           size="xl"
           icon="i-lucide-search"
-          placeholder="你要去哪里？输入国家或地区，如 日本、riben、Japan"
+          placeholder="搜索国家或地区"
           class="w-full"
-          :ui="{ base: 'rounded-full' }"
           :loading="status === 'pending'"
           aria-label="搜索目的地"
           @update:model-value="onInput"
         />
         <p class="mt-2 text-sm text-muted">
-          支持中文、拼音与英文搜索；搜国家时一并列出覆盖它的多国套餐。
+          支持中文、拼音与英文搜索
         </p>
       </form>
 
@@ -74,7 +73,7 @@ const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...q
             v-for="d in list"
             :key="d.code"
             :to="`/esim/${d.code.toLowerCase()}`"
-            class="flex items-center gap-3 px-3 py-2.5 hover:bg-elevated"
+            class="lr-press flex items-center gap-3 px-3 py-2.5 hover:bg-elevated"
           >
             <DestinationCode :code="d.code" :kind="d.kind" />
             <span class="min-w-0 flex-1">
@@ -88,22 +87,19 @@ const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...q
           <p class="font-medium text-highlighted">
             没有找到「{{ q }}」
           </p>
-          <p class="mt-1 text-sm text-muted">
-            换个名称试试，或看看覆盖更广的全球通用套餐
-          </p>
           <UButton class="mt-4" variant="outline" :to="{ path: '/esim', query: { tab: 'GLOBAL' } }" label="查看全球通用" />
         </div>
       </template>
 
       <template v-else>
-        <nav class="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-1" aria-label="目的地类型">
+        <nav class="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-(--ui-radius) bg-muted p-1" aria-label="目的地类型">
           <NuxtLink
             v-for="t in tabs"
             :key="t.kind"
             :to="{ query: t.kind === 'COUNTRY' ? {} : { tab: t.kind } }"
             replace
-            class="whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm"
-            :class="tab === t.kind ? 'bg-default font-semibold text-highlighted shadow-xs' : 'text-toned'"
+            class="lr-press whitespace-nowrap rounded-(--ui-radius) px-3.5 py-1.5 text-sm"
+            :class="tab === t.kind ? 'bg-default font-semibold text-highlighted' : 'text-toned'"
           >
             {{ t.label }}
           </NuxtLink>
@@ -112,7 +108,6 @@ const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...q
         <div v-if="groups.length > 1" class="flex gap-2 overflow-x-auto pb-0.5">
           <UButton
             size="sm"
-            class="rounded-full"
             :variant="continent ? 'outline' : 'soft'"
             :color="continent ? 'neutral' : 'primary'"
             :to="pick({ continent: '' })"
@@ -123,7 +118,6 @@ const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...q
             v-for="g in groups"
             :key="g.label"
             size="sm"
-            class="rounded-full"
             :variant="continent === g.label ? 'soft' : 'outline'"
             :color="continent === g.label ? 'primary' : 'neutral'"
             :to="pick({ continent: g.label })"

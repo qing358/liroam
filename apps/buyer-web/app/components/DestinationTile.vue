@@ -7,7 +7,7 @@ defineProps<{ destination: Destination, line: string, chevron?: boolean }>()
 <template>
   <NuxtLink
     :to="`/esim/${destination.code.toLowerCase()}`"
-    class="flex items-center gap-3 rounded-(--ui-radius) border border-muted bg-default p-3 transition-colors hover:border-(--lr-primary-light-5)"
+    class="lr-press flex items-center gap-3 rounded-(--ui-radius) border border-muted bg-default p-3 hover:border-(--lr-primary-light-5)"
   >
     <DestinationCode :code="destination.code" :kind="destination.kind" />
     <span class="min-w-0 flex-1">

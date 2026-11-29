@@ -58,7 +58,7 @@
 | 提示条 | `UAlert` |
 | 骨架 | `USkeleton` |
 
-主题：`app.config.ts` 的 `ui.colors.primary` 指向由令牌生成的色阶；`main.css` 把 `--ui-primary` 设为 `var(--lr-primary)`、`--ui-text` 设为 `var(--lr-ink)`，只开浅色模式。
+主题：`app.config.ts` 的 `ui.colors.primary` 指向由令牌生成的色阶；`main.css` 把 `--ui-primary` 设为 `var(--lr-primary)`、`--ui-text` 设为 `var(--lr-ink)`，只开浅色模式。半径：块/列表约 4px（`--ui-radius` / 设计稿 `--radius`），tip/输入约 6px（`--radius-sm`）；搜索/分段/筛选不做胶囊装饰；圆点与 DestinationCode 可保持圆形。
 
 ## 对标（只借结构，不搬素材）
 

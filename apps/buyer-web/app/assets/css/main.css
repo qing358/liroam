@@ -5,14 +5,24 @@
   --font-sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* 颜色唯一来源是 brand/theme.css 的 --lr-* 令牌；选择器与 theme.css 同权重并在其后加载，压过 Nuxt UI 默认值 */
+/* 颜色唯一来源是 brand/theme.css 的 --lr-* 令牌；选择器与 theme.css 同权重并在其后加载，压过 Nuxt UI 默认值。
+ * 半径阶梯：块/列表/瓦片用 --ui-radius（约 4px）；tip / notice / 输入可用 rounded-md（4～6px）；
+ * 圆点、步骤序号、DestinationCode 可保持圆形。勿改下方 --ui-primary 等映射目标。 */
 html:root {
   --ui-primary: var(--lr-primary);
   --ui-text: var(--lr-ink);
   --ui-text-highlighted: var(--lr-ink);
   --ui-bg-accented: var(--lr-mist);
   --ui-bg-inverted: var(--lr-ink);
-  --ui-radius: 0.5rem;
+  --ui-radius: 0.25rem;
+}
+
+/* 可点瓦片：hover 边色已在组件上；active 微压，禁用态勿加本类 */
+.lr-press {
+  transition: border-color 120ms ease, transform 80ms ease, background-color 120ms ease;
+}
+.lr-press:active {
+  transform: translateY(1px);
 }
 
 /* 帮助文章正文（运营富文本，app/services/help.ts 清洗后渲染）：只排版，颜色取令牌 */
