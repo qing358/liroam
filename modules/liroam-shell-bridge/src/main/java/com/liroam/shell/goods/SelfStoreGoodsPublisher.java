@@ -95,6 +95,9 @@ public class SelfStoreGoodsPublisher implements ShellGoodsPublisher {
         dto.setGoodsGalleryList(listing.images() == null ? List.of() : List.copyOf(listing.images()));
         dto.setPrice(Fen.toYuan(listing.skus().stream().mapToLong(ListingSku::priceFen).min().orElse(0)));
         dto.setSkuList(listing.skus().stream().map(s -> sku(s, listing.physical())).toList());
+        int stock = listing.skus().isEmpty() ? SHELL_STOCK
+                : listing.skus().stream().mapToInt(s -> (Integer) sku(s, listing.physical()).get("quantity")).sum();
+        dto.setQuantity(stock);
         return dto;
     }
 

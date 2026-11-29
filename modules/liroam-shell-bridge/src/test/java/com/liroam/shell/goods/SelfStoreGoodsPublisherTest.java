@@ -113,8 +113,8 @@ class SelfStoreGoodsPublisherTest {
         verify(goods).addGoods(dto.capture());
         GoodsOperationDTO d = dto.getValue();
         assertThat(d).extracting(GoodsOperationDTO::getGoodsType, GoodsOperationDTO::getTemplateId, GoodsOperationDTO::getRelease,
-                GoodsOperationDTO::getCategoryPath, GoodsOperationDTO::getPrice, GoodsOperationDTO::getGoodsGalleryList)
-                .containsExactly("VIRTUAL_GOODS", "0", true, "C1,C2,C3", 19.9, List.of("https://img/1.png"));
+                GoodsOperationDTO::getCategoryPath, GoodsOperationDTO::getPrice, GoodsOperationDTO::getGoodsGalleryList, GoodsOperationDTO::getQuantity)
+                .containsExactly("VIRTUAL_GOODS", "0", true, "C1,C2,C3", 19.9, List.of("https://img/1.png"), 2 * 999_999);
         assertThat(d.getSkuList()).hasSize(2);
         Map<String, Object> first = d.getSkuList().get(0);
         assertThat(first).containsEntry("sn", "LR-1").containsEntry("套餐", "7 天 5GB").containsEntry("price", 29.9).containsEntry("cost", 29.9)
