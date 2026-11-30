@@ -43,10 +43,11 @@ describe('选卡页服务端渲染', () => {
     expect(labels).toEqual(['热门', '亚洲', '欧洲', '中东与非洲', '多国与全球'])
   })
 
-  it('首页：搜索框与热门词在 hero 里，热门词来自热门目的地', async () => {
+  it('首页：搜索框与热门词在 hero 里，热门词来自热门目的地且使用块状标签类', async () => {
     const { text } = await html('/')
     expect(text).toContain('placeholder="搜索国家或地区"')
-    expect(text).toContain('热门')
+    expect(text).toContain('热门：')
+    expect(text).toContain('lr-hot-tag')
     expect(text).toContain('href="/esim/kr"')
   })
 
@@ -55,10 +56,30 @@ describe('选卡页服务端渲染', () => {
     for (const s of ['付款后在线发码', '审核通过后原路退回', '随时联系客服']) expect(text).toContain(s)
   })
 
-  it('全部目的地：按洲分组，中东与非洲合一组', async () => {
+  it('全部目的地：双层筛选（单个国家和地区 / 多国 / 全球 + 五大洲）与按洲分组卡片款数展示', async () => {
     const { text } = await html('/esim')
-    for (const s of ['亚洲', '欧洲', '中东与非洲', '日本', '¥19 起', '4 款套餐', '埃及', '阿联酋']) expect(text).toContain(s)
+    for (const s of ['单个国家和地区', '多国', '全球', '全部', '亚洲', '欧洲', '美洲', '大洋洲', '中东与非洲', '日本', '¥19 起', '4 款套餐', '埃及', '阿联酋']) {
+      expect(text).toContain(s)
+    }
+    expect(text).not.toContain('覆盖 1 个国家和地区')
     expect(text).not.toContain('欧洲多国')
+  })
+
+  it('全部目的地：切换到多国与全球页签时不渲染大洲筛选条与洲小标题，平铺展示卡片', async () => {
+    const multi = await html('/esim?tab=REGION_GROUP')
+    expect(multi.text).toContain('欧洲多国')
+    expect(multi.text).toContain('亚洲多国')
+    expect(multi.text).toContain('覆盖 14 个国家和地区')
+    expect(multi.text).not.toContain('lr-chips')
+    const global = await html('/esim?tab=GLOBAL')
+    expect(global.text).toContain('全球通用')
+    expect(global.text).not.toContain('lr-chips')
+  })
+
+  it('全部目的地：选到暂无在售国家的洲时仍保留双层筛选并提示空态', async () => {
+    const { text } = await html('/esim?continent=%E7%BE%8E%E6%B4%B2')
+    expect(text).toContain('lr-chips')
+    expect(text).toContain('暂时没有在售的目的地')
   })
 
   it('全部目的地：搜索框带联想，没有操作说明句；格子是封面加名称，没有圆标；主体里没有分隔点与破折号', async () => {

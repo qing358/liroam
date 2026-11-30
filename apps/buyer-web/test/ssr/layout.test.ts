@@ -23,4 +23,17 @@ describe('默认布局', () => {
     expect(text).toContain('选购指南')
     expect(text).toContain('nuxt-loading-indicator')
   })
+
+  it('顶栏：主导航紧跟品牌 Logo 在左侧槽位渲染，未登录首屏直接输出「登录 / 注册」入口', async () => {
+    const { text } = await ssr.html('/')
+    const header = text.match(/<header[\s\S]*?<\/header>/)?.[0] ?? ''
+    expect(header).toContain('data-slot="left"')
+    const left = header.slice(header.indexOf('data-slot="left"'), header.indexOf('data-slot="center"'))
+    expect(left).toContain('/brand/liroam-horizontal-ink.svg')
+    for (const navLabel of ['选目的地', '我的卡', '订单', '帮助中心']) {
+      expect(left).toContain(navLabel)
+    }
+    expect(header).toContain('登录 / 注册')
+    expect(header).toContain('href="/login"')
+  })
 })

@@ -9,12 +9,12 @@ import { SITE } from '~/utils/site'
 const { member, load, signedIn } = useMember()
 const route = useRoute()
 
-const desktopNav: NavigationMenuItem[] = [
-  { label: '选目的地', to: '/' },
-  { label: '我的卡', to: '/cards' },
-  { label: '订单', to: '/orders' },
-  { label: '帮助中心', to: '/help' },
-]
+const desktopNav = computed<NavigationMenuItem[]>(() => [
+  { label: '选目的地', to: '/', active: route.path === '/' || route.path.startsWith('/esim') },
+  { label: '我的卡', to: '/cards', active: route.path.startsWith('/cards') },
+  { label: '订单', to: '/orders', active: route.path.startsWith('/orders') },
+  { label: '帮助中心', to: '/help', active: route.path.startsWith('/help') },
+])
 
 const tabs = [
   { label: '选卡', to: '/', icon: 'i-lucide-globe', match: (p: string) => p === '/' || p.startsWith('/esim') },
@@ -35,17 +35,34 @@ watch(() => route.path, (path) => {
 
 <template>
   <div class="min-h-dvh flex flex-col bg-default">
-    <UHeader to="/" title="轻游" :toggle="false" class="max-md:hidden">
-      <template #title>
-        <img src="/brand/liroam-horizontal-ink.svg" alt="轻游 Liroam" class="h-7 w-auto">
+    <UHeader
+      :toggle="false"
+      class="max-md:hidden"
+      :ui="{
+        left: 'flex min-w-0 items-center gap-6 lg:gap-8',
+        center: 'hidden',
+        right: 'flex shrink-0 items-center justify-end gap-2',
+      }"
+    >
+      <template #left>
+        <NuxtLink to="/" class="inline-flex shrink-0 items-center" aria-label="轻游 Liroam 首页">
+          <img src="/brand/liroam-horizontal-ink.svg" alt="轻游 Liroam" class="h-7 w-auto lg:h-8">
+        </NuxtLink>
+        <UNavigationMenu
+          :items="desktopNav"
+          variant="link"
+          highlight
+          :ui="{ list: 'gap-4 lg:gap-6' }"
+        />
       </template>
-
-      <UNavigationMenu :items="desktopNav" variant="link" />
 
       <template #right>
         <ClientOnly>
           <UButton v-if="member" to="/account" variant="ghost" color="neutral" icon="i-lucide-user-round" :label="member.nickName || '我的'" />
-          <UButton v-else to="/login" label="登录" />
+          <UButton v-else to="/login" label="登录 / 注册" />
+          <template #fallback>
+            <UButton to="/login" label="登录 / 注册" />
+          </template>
         </ClientOnly>
       </template>
     </UHeader>

@@ -70,10 +70,15 @@ describe('首页楼层内容', () => {
   })
 })
 
-describe('多国与全球副文', () => {
-  it('有成员数写覆盖数，没有写款数，不带价格与分隔符', () => {
+describe('目的地副文', () => {
+  it('多国与全球：有成员数写覆盖数，没有写款数，不带价格与分隔符', () => {
     expect(multiScope(byCode('AS14'))).toBe('覆盖 14 个国家和地区')
     expect(multiScope(byCode('EU33'))).toBe('3 款套餐')
+  })
+
+  it('单个国家和地区：即使接口返回 regionCount=1 也始终写套餐款数，不写覆盖 1 个国家和地区', () => {
+    expect(multiScope(byCode('JP'))).toBe('4 款套餐')
+    expect(multiScope({ ...byCode('KR'), regionCount: 1 })).toBe('2 款套餐')
   })
 })
 

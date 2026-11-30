@@ -49,19 +49,19 @@ const trust = [
             出境上网，出发前备好
           </h1>
           <DestinationSearch class="mt-6" :destinations="destinations" :loading="searching" @search="search" />
-          <p class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-inverted/80">
+          <p class="lr-hot">
             <template v-if="hot.length">
-              <span class="opacity-70">热门</span>
+              <span>热门：</span>
               <NuxtLink
                 v-for="d in hot.slice(0, 5)"
                 :key="d.code"
                 :to="`/esim/${d.code.toLowerCase()}`"
-                class="lr-press border border-inverted/20 px-2.5 py-1 text-inverted hover:border-inverted/50 hover:bg-inverted/10"
+                class="lr-hot-tag lr-press"
               >
                 {{ d.nameZh }}
               </NuxtLink>
             </template>
-            <NuxtLink to="/help/devices" class="text-inverted/80 underline-offset-2 hover:text-inverted hover:underline md:ml-3">我的手机支持 eSIM 吗</NuxtLink>
+            <NuxtLink to="/help/devices" class="lr-hot-link md:ml-2">我的手机支持 eSIM 吗</NuxtLink>
           </p>
         </div>
       </UContainer>
@@ -75,14 +75,14 @@ const trust = [
           </h2>
           <NuxtLink :to="current.to" class="text-sm text-primary hover:underline">全部目的地</NuxtLink>
         </div>
-        <div class="mb-4 overflow-x-auto">
+        <div class="mb-4 overflow-x-auto overflow-y-hidden pb-px md:overflow-visible">
           <UTabs v-model="tab" :items="tabItems" :content="false" variant="link" size="sm" class="w-max min-w-full" />
         </div>
-        <div class="grid gap-3" :class="isMulti ? '' : 'lg:grid-cols-[16rem_minmax(0,1fr)]'">
+        <div class="grid gap-3 lg:gap-4" :class="isMulti ? '' : 'lg:grid-cols-[16rem_minmax(0,1fr)]'">
           <div v-if="!isMulti" class="relative hidden min-h-64 self-stretch overflow-hidden bg-(--lr-ink) lg:block">
             <img :src="FLOOR_BANNER" alt="" class="absolute inset-0 size-full object-cover" loading="lazy" decoding="async">
           </div>
-          <div v-if="isMulti" class="grid gap-3 md:grid-cols-3">
+          <div v-if="isMulti" class="grid gap-3 md:grid-cols-3 lg:gap-4">
             <DestinationTile
               v-for="d in floor"
               :key="d.code"
@@ -92,7 +92,7 @@ const trust = [
               chevron
             />
           </div>
-          <div v-else class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+          <div v-else class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
             <DestinationTile
               v-for="d in floor"
               :key="d.code"

@@ -4,7 +4,7 @@ import type { Destination, DestinationPlans, Plan, RegionPlans } from '../../app
 const GB = 1024 ** 3
 
 export const destinations: Destination[] = [
-  { code: 'JP', nameZh: '日本', nameEn: 'Japan', aliases: ['riben'], kind: 'COUNTRY', continent: '亚洲', fromPriceFen: 1900, planCount: 4, hot: true },
+  { code: 'JP', nameZh: '日本', nameEn: 'Japan', aliases: ['riben'], kind: 'COUNTRY', continent: '亚洲', fromPriceFen: 1900, planCount: 4, regionCount: 1, hot: true },
   { code: 'KR', nameZh: '韩国', nameEn: 'Korea', aliases: [], kind: 'COUNTRY', continent: '亚洲', fromPriceFen: 1700, planCount: 2, hot: true },
   { code: 'GB', nameZh: '英国', nameEn: 'United Kingdom', aliases: [], kind: 'COUNTRY', continent: '欧洲', fromPriceFen: 2500, planCount: 1, hot: false },
   { code: 'EG', nameZh: '埃及', nameEn: 'Egypt', aliases: [], kind: 'COUNTRY', continent: '非洲', fromPriceFen: 3000, planCount: 1, hot: false },

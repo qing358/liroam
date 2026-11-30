@@ -84,7 +84,8 @@ export const regionCoverText = (regionCount: number) => `覆盖 ${regionCount} �
 /** 目的地圆标文字：国家用两字母代码，多国与全球取代码前两位 */
 export const destinationBadge = (d: Pick<Destination, 'code'>) => d.code.slice(0, 2).toUpperCase()
 
-const CONTINENT_ORDER = ['亚洲', '欧洲', '美洲', '大洋洲', '中东与非洲', '其它'] as const
+export const CONTINENT_FILTERS = ['亚洲', '欧洲', '美洲', '大洋洲', '中东与非洲'] as const
+const CONTINENT_ORDER = [...CONTINENT_FILTERS, '其它'] as const
 const CONTINENT_LABEL: Record<string, string> = { 中东: '中东与非洲', 非洲: '中东与非洲' }
 
 export const continentLabel = (continent: string | null) =>
@@ -95,6 +96,11 @@ export function continentGroups(list: Destination[]): { label: string, items: De
   return CONTINENT_ORDER
     .map((label) => ({ label, items: list.filter((d) => continentLabel(d.continent) === label) }))
     .filter((g) => g.items.length > 0)
+}
+
+/** 全部目的地第二层大洲筛选选项：固定给出五大洲，数据中存在「其它」分组时追加「其它」 */
+export function continentFilterOptions(groups: { label: string, items: Destination[] }[]): string[] {
+  return groups.some((g) => g.label === '其它') ? [...CONTINENT_FILTERS, '其它'] : [...CONTINENT_FILTERS]
 }
 
 /** 搜索结果里多国与全球的副文：命中国家时写「含{第一个命中的国家}」 */

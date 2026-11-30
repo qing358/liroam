@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CONTINENT_FILTERS,
+  continentFilterOptions,
   continentGroups,
   coverHint,
   destinationSubtitle,
@@ -40,6 +42,15 @@ describe('全部目的地', () => {
     const results = [byCode('JP'), byCode('AS14'), byCode('GLOBAL')]
     expect(coverHint(results)).toBe('含日本')
     expect(coverHint([byCode('AS14')])).toBeNull()
+  })
+
+  it('大洲筛选固定给出五大洲选项（即使在售国家只分布在一个洲），有其它组时追加其它', () => {
+    expect(CONTINENT_FILTERS).toEqual(['亚洲', '欧洲', '美洲', '大洋洲', '中东与非洲'])
+    const asiaOnly = continentGroups([byCode('JP'), byCode('KR')])
+    expect(asiaOnly).toHaveLength(1)
+    expect(continentFilterOptions(asiaOnly)).toEqual(['亚洲', '欧洲', '美洲', '大洋洲', '中东与非洲'])
+    const withOther = continentGroups([byCode('JP'), { ...byCode('JP'), code: 'XX', continent: null }])
+    expect(continentFilterOptions(withOther)).toEqual(['亚洲', '欧洲', '美洲', '大洋洲', '中东与非洲', '其它'])
   })
 })
 

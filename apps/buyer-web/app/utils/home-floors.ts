@@ -42,5 +42,5 @@ export function floorDestinations(list: Destination[], key: string): Destination
   return [...inContinent.filter((d) => d.hot), ...inContinent.filter((d) => !d.hot)].slice(0, FLOOR_LIMIT)
 }
 
-/** 多国与全球块副文：有成员数写覆盖数，否则写款数；价格由块自己另行展示 */
-export const multiScope = (d: Destination) => (d.regionCount ? regionCoverText(d.regionCount) : `${d.planCount} 款套餐`)
+/** 多国与全球块副文：多国/全球有成员数写覆盖数，单个国家和地区或未给成员数写款数；价格由块自己另行展示 */
+export const multiScope = (d: Destination) => (d.kind !== 'COUNTRY' && d.regionCount ? regionCoverText(d.regionCount) : `${d.planCount} 款套餐`)

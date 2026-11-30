@@ -88,6 +88,59 @@ describe('搜索只有一份实现', () => {
   })
 })
 
+describe('设计稿对齐守卫：顶栏、首页搜索热门 tag 与无纵向滚动、/esim 双层筛选', () => {
+  it('顶栏：主导航菜单紧贴品牌 Logo 在 #left 插槽靠左排列，右侧未登录按钮文案为「登录 / 注册」', () => {
+    const layout = read('app/layouts/default.vue')
+    const headerBlock = layout.slice(layout.indexOf('<UHeader'), layout.indexOf('</UHeader>'))
+    const leftStart = headerBlock.indexOf('<template #left>')
+    const leftEnd = headerBlock.indexOf('</template>', leftStart)
+    expect(leftStart).toBeGreaterThan(-1)
+    const leftSlot = headerBlock.slice(leftStart, leftEnd)
+    expect(leftSlot).toContain('liroam-horizontal-ink.svg')
+    expect(leftSlot).toContain('<UNavigationMenu')
+    expect(leftSlot.indexOf('liroam-horizontal-ink.svg')).toBeLessThan(leftSlot.indexOf('<UNavigationMenu'))
+    expect(headerBlock).toContain('label="登录 / 注册"')
+    expect(headerBlock).not.toMatch(/label="登录"\s*\/>/)
+  })
+
+  it('首页 hero：搜索框高度与热门标签块底色、间距按设计稿定义，不用暗底同色 inverted 边框', () => {
+    const home = read('app/pages/index.vue')
+    const css = read('app/assets/css/main.css')
+    expect(home).toContain('热门：')
+    expect(home).toContain('lr-hot')
+    expect(home).toContain('lr-hot-tag')
+    expect(home).not.toContain('border-inverted')
+    expect(home).not.toContain('hover:bg-inverted')
+    expect(css).toMatch(/\.lr-search\s*\{[^}]*min-height:\s*3\.25rem/)
+    expect(css).toMatch(/\.lr-hot\s*\{[^}]*margin-top:\s*0\.875rem/)
+    expect(css).toMatch(/\.lr-hot-tag\s*\{[^}]*background:\s*color-mix\(in srgb,\s*white\s+12%,\s*var\(--lr-ink\)\)/)
+    expect(css).toMatch(/\.lr-hot-tag:hover\s*\{[^}]*background:\s*color-mix\(in srgb,\s*white\s+\d+%,\s*var\(--lr-ink\)\)/)
+  })
+
+  it('首页热门目的地：大洲页签与封面网格不产生内层纵向滚动条', () => {
+    const home = read('app/pages/index.vue')
+    const floorSection = home.slice(home.indexOf('<UContainer class="space-y-10'), home.indexOf('暂时没有在售的目的地'))
+    expect(floorSection).not.toMatch(/\boverflow-y-(auto|scroll)\b/)
+    expect(floorSection).not.toMatch(/\bmax-h-/)
+    // 横向滚动容器须显式关闭纵向溢出并留出底线像素，防止 CSS 将 overflow-y 计算为 auto 产生 1px 纵向滚动条
+    for (const m of floorSection.matchAll(/class="([^"]*\boverflow-x-auto\b[^"]*)"/g)) {
+      expect(m[1]).toContain('overflow-y-hidden')
+    }
+  })
+
+  it('/esim：双层筛选（第一层块状切换 lr-seg + 第二层边框选中态 lr-chip）与单国分洲/多国平铺结构', () => {
+    const esim = read('app/pages/esim/index.vue')
+    const css = read('app/assets/css/main.css')
+    expect(esim).toContain('lr-seg')
+    expect(esim).toContain('lr-chips')
+    expect(esim).toContain('lr-chip')
+    expect(esim).not.toContain('groups.length > 1')
+    expect(css).toMatch(/\.lr-seg\s*\{[^}]*background:\s*color-mix\(in srgb,\s*var\(--lr-ink\)\s+7%,\s*white\)/)
+    expect(css).toMatch(/\.lr-chip\.is-active\s*\{[^}]*border-color:\s*var\(--lr-primary\)/)
+    expect(css).toMatch(/\.lr-chip\.is-active\s*\{[^}]*background:\s*var\(--lr-mist\)/)
+  })
+})
+
 describe('自动导入：utils 与 composables 的导出不重名', () => {
   it('同名导出会让其中一个悄悄劫持另一个（1-B 的 PlanOption 就出过）', () => {
     const owners = new Map<string, string[]>()
