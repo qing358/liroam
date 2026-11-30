@@ -4,6 +4,8 @@ import static com.liroam.pricing.testing.TestRateSheet.row;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,7 @@ class UsageRegionDescriberTest {
     static void seed() {
         f = PricingFixture.create("pricing_describer");
         long supplier = f.supplier("SUP_A");
+        f.jdbc.update("UPDATE lr_supplier SET name = 'Quadcell' WHERE id = ?", supplier);
         long sheet = f.tariffs.importXlsx(supplier, "sample.xlsx", new ByteArrayInputStream(PricingFixture.sampleSheet()), "manager:ops");
         f.tariffs.activate(sheet, "manager:ops");
         long product = f.cardProduct(supplier, "45412_C");
@@ -53,6 +56,32 @@ class UsageRegionDescriberTest {
         // 产品级注意事项（禁用于物联网）两边都有
         assertThat(china.fullText()).contains("物联网");
         assertThat(japan.fullText()).contains("物联网");
+    }
+
+    @Test
+    void buyerVisibleTextsCarryNeitherSupplierResourceCodesNorSupplierName() {
+        for (long sku : new long[] {cn, jp, hk, group}) {
+            UsageRegionView view = f.describer.describe(sku);
+            List<String> shown = new ArrayList<>(List.of(view.headline(), view.fullText()));
+            view.regions().forEach(r -> shown.add(String.valueOf(r.note())));
+            assertThat(shown).allSatisfy(text -> assertThat(text).doesNotContain("45412").doesNotContain("45400").doesNotContain("Quadcell"));
+        }
+        UsageRegionView china = f.describer.describe(cn);
+        assertThat(china.fullText()).contains("72小时").contains("本卡").contains("物联网");
+        assertThat(f.describer.describe(hk).fullText()).contains("身份ID注册");
+    }
+
+    @Test
+    void scrubCollapsesCodeListsAndRewritesSupplierName() {
+        List<String> codes = List.of("45412_C", "45412_H", "45407");
+        List<String> suppliers = List.of("Quadcell");
+
+        assertThat(UsageRegionDescriber.scrub("(iv) 45412_C / 45412_H 禁止用于物联网场景", codes, suppliers)).isEqualTo("(iv) 本卡 禁止用于物联网场景");
+        assertThat(UsageRegionDescriber.scrub("45412_C或45412_H资源不得用于物联网", codes, suppliers)).isEqualTo("本卡资源不得用于物联网");
+        assertThat(UsageRegionDescriber.scrub("从Quadcell订购的45412_C实体SIM卡", codes, suppliers)).isEqualTo("从本站订购的本卡实体SIM卡");
+        assertThat(UsageRegionDescriber.scrub("须满72小时；号码 1454077 不动", codes, suppliers)).as("只换完整的码").isEqualTo("须满72小时；号码 1454077 不动");
+        assertThat(UsageRegionDescriber.scrub(null, codes, suppliers)).isNull();
+        assertThat(UsageRegionDescriber.scrub("无码文本", List.of(), List.of())).isEqualTo("无码文本");
     }
 
     @Test

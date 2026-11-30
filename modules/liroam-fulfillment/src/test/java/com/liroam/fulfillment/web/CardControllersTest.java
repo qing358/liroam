@@ -134,6 +134,7 @@ class CardControllersTest {
                 .andExpect(jsonPath("$.result[0].id").value(card))
                 .andExpect(jsonPath("$.result[0].cardNo").value(startsWith("LR")))
                 .andExpect(jsonPath("$.result[0].productName").value("亚洲漫游卡"))
+                .andExpect(jsonPath("$.result[0].displayName").value("日本 eSIM 5 天 3GB"))
                 .andExpect(jsonPath("$.result[0].usageRegionName").value("日本"))
                 .andExpect(jsonPath("$.result[0].form").value("ESIM"))
                 .andExpect(jsonPath("$.result[0].status").value("DELIVERED"))

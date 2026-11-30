@@ -57,7 +57,7 @@ public final class CardViewProjector {
         Long total = totalBytes(live);
         Integer percent = total == null || total == 0 ? null : (int) Math.min(100, Math.round(remainingBytes(live) * 100d / total));
         boolean lowData = percent != null && percent < LOW_DATA_PERCENT && card.status() == CardAssetStatus.IN_USE;
-        return new CardView(card.id(), card.cardNo(), card.productName(), card.usageRegionName(), card.form(), formText(card.form()), formGuide(card.form()),
+        return new CardView(card.id(), card.cardNo(), card.productName(), displayName(card, plans), card.usageRegionName(), card.form(), formText(card.form()), formGuide(card.form()),
                 card.status().name(), statusText, card.orderSn(), SourceType.CHANNEL.name().equals(card.sourceType()),
                 remainingText(live), total == null ? null : bytes(total), percent, lowData, time(card.expiresAt()), daysLeftText(card.expiresAt(), now),
                 time(card.lastPolledAt() != null ? card.lastPolledAt() : card.updatedAt()), canTopUp,
@@ -65,6 +65,23 @@ public final class CardViewProjector {
                 capabilityText(card), card.capVoice() ? voiceText(live) : null, card.capSms() ? smsText(live) : null,
                 kyc.name(), kyc.text(), kycBlocking, kyc.declarable() && !REFUND_CLOSED.contains(card.status()) && !card.refundHold(),
                 plans.stream().map(p -> plan(card, p)).toList());
+    }
+
+    /**
+     * 买家可见卡名：使用区域 + 形态 + 首购套餐「N 天 XGB」。区域、套餐还没有时只写已知的部分；不取卡产品名（那是上游资源码）。
+     */
+    static String displayName(CardRow card, List<PlanRow> plans) {
+        List<String> parts = new ArrayList<>();
+        if (card.usageRegionName() != null && !card.usageRegionName().isBlank()) {
+            parts.add(card.usageRegionName().strip());
+        }
+        parts.add(formText(card.form()));
+        plans.stream().filter(p -> !CardPlans.Kind.TOP_UP.name().equals(p.kind())).findFirst().ifPresent(p -> parts.add(specText(p)));
+        return String.join(" ", parts);
+    }
+
+    private static String specText(PlanRow base) {
+        return base.templateQuotaBytes() == null ? base.validityDays() + " 天不限流量" : base.validityDays() + " 天 " + bytes(base.templateQuotaBytes()).replace(" ", "");
     }
 
     /** 渠道单的钱由渠道收，整卡售后走渠道，本站不受理；在本站买的加包不受此限。 */

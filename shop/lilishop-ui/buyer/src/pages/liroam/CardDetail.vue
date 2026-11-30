@@ -9,7 +9,7 @@
       <template v-else>
         <div class="detail-summary">
           <div class="detail-title">
-            <span class="detail-name">{{ card.productName || "旅行卡" }}</span>
+            <span class="detail-name">{{ card.displayName || "旅行卡" }}</span>
             <span class="detail-status">{{ card.statusText || card.status }}</span>
             <span v-if="card.refundHold" class="detail-hold">售后处理中</span>
           </div>

@@ -5,6 +5,8 @@ import java.util.List;
 /**
  * 买家与后台共用的卡投影（中文文案已就绪，前端不再翻译状态码）。
  *
+ * @param productName 卡产品名（后台用）；上游资源码原样，买家侧不要展示，买家看 {@code displayName}
+ * @param displayName 买家可见的卡名「日本 eSIM 7 天 5GB」：使用区域 + 形态 + 首购套餐规格，不含供应商资源码；买家端各表面唯一卡名出口
  * @param formText 卡形态文案：eSIM / 实体卡 / 纯软卡
  * @param formGuide 买家拿到激活信息后怎么用；只有纯软卡给（eSIM、实体卡沿用各自弹窗里的说明）
  * @param refundHold 退款处理中：不能加包、不出激活码
@@ -24,6 +26,7 @@ public record CardView(
         long id,
         String cardNo,
         String productName,
+        String displayName,
         String usageRegionName,
         String form,
         String formText,

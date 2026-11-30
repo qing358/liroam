@@ -1,7 +1,7 @@
 <template>
   <el-dialog :model-value="modelValue" title="申请退款" width="480px" @update:model-value="emit('update:modelValue', $event)" @open="reason = ''">
     <div v-if="card" class="refund-card">
-      {{ card.productName }}<span v-if="card.iccidLast4">（尾号 {{ card.iccidLast4 }}）</span> · {{ card.statusText }}
+      {{ card.displayName }}<span v-if="card.iccidLast4">（尾号 {{ card.iccidLast4 }}）</span> · {{ card.statusText }}
     </div>
     <el-input v-model="reason" type="textarea" :rows="4" maxlength="200" show-word-limit placeholder="请填写退款原因" />
     <p class="refund-tip">提交后这张卡进入售后处理，期间暂停查看激活码与加包；是否可退及退款方式以审核结果为准。</p>

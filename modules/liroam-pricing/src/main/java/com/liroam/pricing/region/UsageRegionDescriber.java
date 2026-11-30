@@ -1,8 +1,12 @@
 package com.liroam.pricing.region;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -13,8 +17,13 @@ import com.liroam.common.web.UserFacingException;
 /**
  * SKU 详情页「使用区域说明」的唯一生成器（§7.6）：区域与实名、限制说明全部来自资费表导出的可用区域
  * （{@code lr_card_product_region}）与卡产品级限制；单区域与区域组同一套文案。下单时 {@code fullText} 原文进快照。
+ * 资费表原文里的供应商资源码、供应商名在这里统一清洗，买家各表面（详情、快照、老 PC）不再各自过滤。
  */
 public class UsageRegionDescriber {
+
+    private static final String THIS_CARD = "本卡";
+    private static final String THIS_SITE = "本站";
+    private static final String CODE_LIST_SEPARATOR = "\\s*(?:[/、,，]|或|和|及)\\s*";
 
     private final JdbcClient jdbc;
     private final SkuBindings bindings;
@@ -41,6 +50,9 @@ public class UsageRegionDescriber {
     }
 
     private UsageRegionView describe(SkuBinding sku) {
+        List<String> resourceCodes = jdbc.sql("SELECT card_type_code FROM lr_card_product WHERE supplier_id = ?").param(sku.supplierId()).query(String.class).list();
+        List<String> supplierTerms = jdbc.sql("SELECT code, name FROM lr_supplier WHERE id = ?").param(sku.supplierId())
+                .query((rs, i) -> List.of(rs.getString("code"), rs.getString("name"))).optional().orElse(List.of());
         String scope = sku.regionId() != null ? "r.id = ?" : "r.id IN (SELECT region_id FROM lr_region_group_member WHERE group_id = ?)";
         List<UsageRegionView.Region> regions = jdbc.sql("""
                 SELECT r.code, r.name_zh AS name, r.continent, cpr.kyc_required, cpr.restriction_note AS note
@@ -48,13 +60,39 @@ public class UsageRegionDescriber {
                   LEFT JOIN lr_card_product_region cpr ON cpr.region_id = r.id AND cpr.card_product_id = ? AND cpr.active = 1
                  WHERE """ + " " + scope + " ORDER BY r.code")
                 .params(sku.cardProductId(), sku.regionId() != null ? sku.regionId() : sku.regionGroupId())
-                .query(RegionRow.class).list().stream().map(RegionRow::view).toList();
+                .query(RegionRow.class).list().stream().map(RegionRow::view)
+                .map(r -> new UsageRegionView.Region(r.code(), r.name(), r.continent(), r.kycRequired(), scrub(r.note(), resourceCodes, supplierTerms))).toList();
         List<String> productNotes = jdbc.sql("""
                 SELECT t.note FROM lr_card_product p,
                        JSON_TABLE(p.constraints_json, '$.notes[*]' COLUMNS (note TEXT PATH '$')) t
                  WHERE p.id = ?
                 """).param(sku.cardProductId()).query(String.class).list();
-        return compose(regions, productNotes);
+        return compose(regions, productNotes.stream().map(n -> scrub(n, resourceCodes, supplierTerms)).toList());
+    }
+
+    /** 连写的资源码（「A / B」「A或B」）合成一个「本卡」，供应商名与代码换成「本站」；只换整串码，夹在更长数字字母里的不动。 */
+    static String scrub(String text, Collection<String> resourceCodes, Collection<String> supplierTerms) {
+        if (text == null) {
+            return null;
+        }
+        String out = text;
+        String codes = alternation(resourceCodes);
+        if (codes != null) {
+            String code = "(?<![A-Za-z0-9_])(?:" + codes + ")(?![A-Za-z0-9_])";
+            out = Pattern.compile(code + "(?:" + CODE_LIST_SEPARATOR + code + ")*").matcher(out).replaceAll(Matcher.quoteReplacement(THIS_CARD));
+        }
+        String suppliers = alternation(supplierTerms.stream().filter(t -> t != null && t.strip().length() >= 2).toList());
+        if (suppliers != null) {
+            out = Pattern.compile("(?<![A-Za-z0-9_])(?:" + suppliers + ")(?![A-Za-z0-9_])", Pattern.CASE_INSENSITIVE).matcher(out)
+                    .replaceAll(Matcher.quoteReplacement(THIS_SITE));
+        }
+        return out;
+    }
+
+    private static String alternation(Collection<String> terms) {
+        List<String> quoted = terms.stream().filter(t -> t != null && !t.isBlank()).map(String::strip).distinct()
+                .sorted(Comparator.comparingInt(String::length).reversed()).map(Pattern::quote).toList();
+        return quoted.isEmpty() ? null : String.join("|", quoted);
     }
 
     static UsageRegionView compose(List<UsageRegionView.Region> regions, List<String> productNotes) {

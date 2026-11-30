@@ -32,6 +32,7 @@
 ## Demo 竖切（P2 已落地，mock 上游）
 
 - 模块：`liroam-supplier-mock`（两种形状模拟供应商，只 dev/test）、`liroam-pricing`（资费导入、使用区域、汇率、成本/售价版本、调价建议、订单行快照）、`liroam-fulfillment` worker（拆卡、指令、限流、池卡、交码、轮询、卡投影）、`liroam-refund`（退款最小闭环）。
+- 买家可见串不透出供应商：卡名只取卡投影 `CardView.displayName`（「日本 eSIM 7 天 5GB」= 使用区域 + 形态 + 首购套餐规格；`productName` 是上游资源码，只给后台）；使用区域说明里资费原文的资源码、供应商名由 `UsageRegionDescriber` 统一清洗（资源码 →「本卡」，供应商 →「本站」），详情、下单快照、老 PC 同一份。
 - 壳挂接：H2 下单校验与快照、H5 交码后无物流发货、H7 售价写回，登记在 `upstream.md`。旅行卡只走普通订单（`NORMAL`）：前端加购用 `BUY_NOW`/购物车，后端拒绝核销型虚拟订单。
 - 演示：`node scripts/dev.mjs demo` 建两家供应商目录与 SKU（README「演示数据」）；上线前必做项见 `launch-checklist.md`。
 

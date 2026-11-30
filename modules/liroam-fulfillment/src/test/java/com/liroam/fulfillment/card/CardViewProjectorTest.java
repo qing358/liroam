@@ -110,6 +110,46 @@ class CardViewProjectorTest {
         assertThat(channel.canRefund()).isFalse();
     }
 
+    private static CardRow named(String productName, String regionName, String form) {
+        LocalDateTime t = UtcColumns.toColumn(NOW);
+        return new CardRow(1, "C-1", productName, regionName, form, CardAssetStatus.IN_USE, false, "3821", "S1", "m1", "O-1", null, t, t, t,
+                true, false, false, "NOT_REQUIRED", "NONE", "SHOP");
+    }
+
+    private static PlanRow spec(long id, String kind, String templateName, Long quotaBytes, int days) {
+        return new PlanRow(id, 1, kind, templateName, CardPlanStatus.IN_USE, null, null, quotaBytes, days, null, null, null, null, null, null, null, null);
+    }
+
+    @Test
+    void displayNameIsRegionFormAndFirstPlanSpecWithoutSupplierResourceCode() {
+        CardView v = view(named("45412_C", "日本", "ESIM"), List.of(spec(1, "BASE", "日本旅游套餐", 5 * GB, 7)));
+
+        assertThat(v.displayName()).isEqualTo("日本 eSIM 7 天 5GB");
+        assertThat(v.productName()).as("旧字段保留给后台").isEqualTo("45412_C");
+    }
+
+    @Test
+    void displayNameFollowsCardFormAndSkipsTopUpPlans() {
+        List<PlanRow> plans = List.of(spec(1, "TOP_UP", "1 天 1GB 加油包", GB, 1), spec(2, "BASE", "x", 3 * GB, 15), spec(3, "TOP_UP", "y", GB, 1));
+
+        assertThat(view(named("45412_C", "韩国", "PHYSICAL"), plans).displayName()).isEqualTo("韩国 实体卡 15 天 3GB");
+        assertThat(view(named("45412_C", "韩国", "SOFT"), plans).displayName()).isEqualTo("韩国 纯软卡 15 天 3GB");
+    }
+
+    @Test
+    void displayNameSpecCoversUnlimitedAndSubGigabyteQuota() {
+        assertThat(view(named("A_T1", "全球", "ESIM"), List.of(spec(1, "BASE", "n", null, 30))).displayName()).isEqualTo("全球 eSIM 30 天不限流量");
+        assertThat(view(named("A_T1", "日本", "ESIM"), List.of(spec(1, "BASE", "n", GB * 3 / 2, 3))).displayName()).isEqualTo("日本 eSIM 3 天 1.5GB");
+        assertThat(view(named("A_T1", "日本", "ESIM"), List.of(spec(1, "BASE", "n", 500L * 1024 * 1024, 1))).displayName()).isEqualTo("日本 eSIM 1 天 500MB");
+    }
+
+    @Test
+    void displayNameDegradesToWhatIsKnownWithoutLeakingTheCode() {
+        assertThat(view(named("45412_C", "日本", "ESIM"), List.of()).displayName()).as("套餐还没建出来").isEqualTo("日本 eSIM");
+        assertThat(view(named("45412_C", "日本", "ESIM"), List.of(spec(1, "TOP_UP", "n", GB, 1))).displayName()).as("只有加包").isEqualTo("日本 eSIM");
+        assertThat(view(named("45412_C", null, "ESIM"), List.of(spec(1, "BASE", "n", 5 * GB, 7))).displayName()).as("没有使用区域").isEqualTo("eSIM 7 天 5GB");
+    }
+
     @Test
     void planViewTellsTopUpsApartFromTheFirstPlan() {
         CardView v = view(card(CardAssetStatus.IN_USE, null, "SHOP", "O-1"), List.of(

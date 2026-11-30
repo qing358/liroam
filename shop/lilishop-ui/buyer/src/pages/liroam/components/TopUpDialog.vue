@@ -1,6 +1,6 @@
 <template>
   <el-dialog :model-value="modelValue" title="给这张卡加流量包" width="520px" @update:model-value="emit('update:modelValue', $event)" @open="load">
-    <div v-if="card" class="topup-card">为 <strong>{{ card.productName }}</strong><span v-if="card.iccidLast4">（尾号 {{ card.iccidLast4 }}）</span> 加包</div>
+    <div v-if="card" class="topup-card">为 <strong>{{ card.displayName }}</strong><span v-if="card.iccidLast4">（尾号 {{ card.iccidLast4 }}）</span> 加包</div>
     <el-skeleton v-if="loading" :rows="3" animated />
     <div v-else-if="errorText" class="topup-empty">{{ errorText }}</div>
     <div v-else-if="options.length === 0" class="topup-empty">这张卡暂时没有可加的流量包</div>

@@ -24,7 +24,7 @@
         <div v-for="card in cards" :key="card.id" class="travel-card" :class="{ 'is-hold': card.refundHold }">
           <div class="travel-card__head">
             <div class="travel-card__title">
-              <span class="travel-card__name">{{ card.productName || "旅行卡" }}</span>
+              <span class="travel-card__name">{{ card.displayName || "旅行卡" }}</span>
               <span class="travel-card__status">{{ card.statusText || card.status }}</span>
               <span v-if="card.refundHold" class="travel-card__hold">售后处理中</span>
             </div>

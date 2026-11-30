@@ -79,6 +79,7 @@ class CardQueriesTest {
                 CardView::remainingText, CardView::expiresText, CardView::updatedText, CardView::canTopUp, CardView::canRefund)
                 .containsExactly("美国畅游卡", "美国", "SUP_B", "IN_USE", "使用中", "1536 B", "2026-12-31 23:59",
                         "2026-11-22 18:00", true, true);
+        assertThat(b.displayName()).isEqualTo("美国 eSIM 7 天 5GB");
         assertThat(b.plans()).extracting(CardView.PlanView::name, CardView.PlanView::statusText, CardView.PlanView::remainingText,
                 CardView.PlanView::expiresText).containsExactly(tuple("美国 7 天 5GB", "使用中", "1536 B", "2026-12-31 23:59"));
         assertThat(b).extracting(CardView::orderSn, CardView::fromChannel, CardView::totalText, CardView::remainingPercent, CardView::lowData)
@@ -89,6 +90,7 @@ class CardQueriesTest {
             assertThat(a).extracting(CardView::productName, CardView::usageRegionName, CardView::status, CardView::statusText,
                     CardView::remainingText, CardView::expiresText, CardView::canTopUp, CardView::canRefund, CardView::refundHold)
                     .containsExactly("亚洲漫游卡", "日本", "DELIVERED", "待激活", "3 GB", "—", true, true, false);
+            assertThat(a.displayName()).isEqualTo("日本 eSIM 5 天 3GB");
             assertThat(a.plans()).extracting(CardView.PlanView::statusText, CardView.PlanView::expiresText)
                     .containsExactly(tuple("未激活", "激活后 5 天有效"));
             assertThat(a.iccidLast4()).hasSize(4);

@@ -4,7 +4,7 @@
     <div v-for="card in cards" :key="card.id" class="order-card">
       <div class="order-card__main">
         <div class="order-card__title">
-          <span class="order-card__name">{{ card.productName || "旅行卡" }}</span>
+          <span class="order-card__name">{{ card.displayName || "旅行卡" }}</span>
           <span class="order-card__status">{{ card.statusText || card.status }}</span>
           <span v-if="card.refundHold" class="order-card__hold">售后处理中</span>
         </div>
