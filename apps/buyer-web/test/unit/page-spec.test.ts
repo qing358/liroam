@@ -40,7 +40,7 @@ describe('文案：分隔点只许出现在注释里', () => {
 
 describe('容器宽度阶：同类页同一个版心', () => {
   const widths: Array<[string, string, string[]]> = [
-    ['窄流程 max-w-xl', 'max-w-xl', ['app/pages/login.vue', 'app/pages/pay/[sn].vue', 'app/pages/pay/result.vue']],
+    ['窄流程 max-w-xl', 'max-w-xl', ['app/pages/pay/[sn].vue', 'app/pages/pay/result.vue']],
     ['阅读 max-w-3xl', 'max-w-3xl', ['app/pages/help/index.vue', 'app/pages/help/devices.vue']],
     ['结算 max-w-5xl', 'max-w-5xl', ['app/pages/checkout.vue']],
   ]
@@ -55,8 +55,21 @@ describe('容器宽度阶：同类页同一个版心', () => {
     expect([...src.matchAll(/<UContainer[^>]*class="([^"]*)"/g)].map((m) => m[1]).every((c) => /\bmax-w-3xl\b/.test(c!))).toBe(true)
   })
 
-  it('登录卡不再自带宽度，宽度只由容器定', () => {
-    expect(read('app/pages/login.vue')).not.toMatch(/<UCard[^>]*max-w-/)
+  it('登录：PC 左品牌右表单，手机只见表单；卡不自带宽度', () => {
+    const src = read('app/pages/login.vue')
+    expect(src).toMatch(/<UContainer[^>]*class="[^"]*\bpy-6\b/)
+    expect(src).not.toMatch(/<UContainer[^>]*class="[^"]*\bmax-w-xl\b/)
+    expect(src).toMatch(/lg:grid-cols-\[minmax\(0,1fr\)_420px\]/)
+    expect(src).toMatch(/hidden lg:flex[\s\S]*bg-\(--lr-ink\)/)
+    expect(src).toContain('/brand/liroam-horizontal-reverse.svg')
+    expect(src).toContain('出境上网，出发前备好')
+    expect(src).toContain('登录轻游')
+    expect(src).toContain('验证码登录')
+    expect(src).toContain('密码登录')
+    expect(src).toContain('smsLogin')
+    expect(src).toContain('passwordLogin')
+    expect(src).toContain('SliderVerify')
+    expect(src).not.toMatch(/<UCard[^>]*max-w-/)
   })
 })
 

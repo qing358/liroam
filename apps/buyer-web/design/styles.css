@@ -276,6 +276,15 @@ main { padding: 16px 0 96px; }
 .dest-foot { display: grid; gap: 24px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line-soft); }
 @media (min-width: 768px) { .dest-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* 登录：PC 左品牌右表单；手机只见表单 */
+.login { display: grid; gap: 24px; }
+.login .brand { display: none; }
+@media (min-width: 1024px) {
+  .login { grid-template-columns: 1fr 420px; gap: 64px; align-items: center; min-height: 560px; }
+  .login .brand { display: flex; flex-direction: column; gap: 24px; background: var(--lr-ink); color: white; border-radius: var(--lr-radius-block); padding: 48px; height: 100%; }
+  .login .brand p { color: color-mix(in srgb, white 75%, var(--lr-ink)); }
+}
+
 /* 套餐详情：左封面右购买框，下方说明分区（PC 页签，手机手风琴） */
 .cover43 { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--line-soft); }
 .detail { display: grid; gap: 24px 32px; }

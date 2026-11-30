@@ -27,6 +27,12 @@ const password = reactive({ username: '', password: '' })
 const countdown = ref(0)
 const submitting = ref(false)
 
+const brandPoints = [
+  '按目的地和天数选套餐，eSIM 与实体卡可选',
+  '一人多卡，每张卡单独查看用量与到期时间',
+  '流量不够可续费加包，京东、小红书订单也能认领',
+]
+
 // 滑块通过后再做的那一步：发短信或密码登录
 const sliderOpen = ref(false)
 let afterSlider: (() => Promise<void>) | null = null
@@ -87,46 +93,64 @@ const submitPassword = () => withSlider(() => finish(() => passwordLogin($buyerA
 </script>
 
 <template>
-  <UContainer class="max-w-xl py-6 md:py-10">
-    <UCard>
-      <template #header>
-        <h1 class="text-xl font-semibold text-highlighted">
-          登录轻游
+  <UContainer class="py-6 md:py-10">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-center lg:gap-16 lg:min-h-140">
+      <aside class="hidden lg:flex min-h-full flex-col gap-6 bg-(--lr-ink) p-12 text-(--lr-mist)">
+        <img src="/brand/liroam-horizontal-reverse.svg" alt="轻游 Liroam" class="h-10 w-auto self-start">
+        <h1 class="text-3xl font-semibold text-inverted">
+          出境上网，出发前备好
         </h1>
-        <p class="mt-1 text-sm text-muted">
-          未注册的手机号验证后自动创建账户
+        <p class="text-inverted/75">
+          按目的地选购旅行通信卡，开卡、用量、续费都在这里办理
         </p>
-      </template>
+        <ul class="space-y-3 text-sm text-inverted/85">
+          <li v-for="line in brandPoints" :key="line" class="flex items-start gap-2">
+            <UIcon name="i-lucide-check" class="mt-0.5 size-4 flex-none text-primary" />
+            <span>{{ line }}</span>
+          </li>
+        </ul>
+      </aside>
 
-      <UTabs v-model="mode" :items="tabs" class="w-full">
-        <template #sms>
-          <UForm :schema="smsSchema" :state="sms" class="space-y-4 pt-4" @submit="submitSms">
-            <UFormField label="手机号" name="mobile">
-              <UInput v-model="sms.mobile" inputmode="numeric" autocomplete="tel" placeholder="11 位手机号" class="w-full" />
-            </UFormField>
-            <UFormField label="验证码" name="code">
-              <div class="flex flex-wrap items-center gap-3">
-                <UPinInput v-model="sms.code" :length="6" otp />
-                <UButton color="neutral" variant="subtle" :disabled="countdown > 0" :label="countdown > 0 ? `${countdown} 秒后重发` : '获取验证码'" @click="requestCode" />
-              </div>
-            </UFormField>
-            <UButton type="submit" block :loading="submitting" label="登录" />
-          </UForm>
+      <UCard>
+        <template #header>
+          <h1 class="text-xl font-semibold text-highlighted md:text-2xl">
+            登录轻游
+          </h1>
+          <p class="mt-1 text-sm text-muted">
+            未注册的手机号验证后自动创建账号
+          </p>
         </template>
 
-        <template #password>
-          <UForm :schema="passwordSchema" :state="password" class="space-y-4 pt-4" @submit="submitPassword">
-            <UFormField label="手机号或用户名" name="username">
-              <UInput v-model="password.username" autocomplete="username" class="w-full" />
-            </UFormField>
-            <UFormField label="密码" name="password">
-              <UInput v-model="password.password" type="password" autocomplete="current-password" class="w-full" />
-            </UFormField>
-            <UButton type="submit" block :loading="submitting" label="登录" />
-          </UForm>
-        </template>
-      </UTabs>
-    </UCard>
+        <UTabs v-model="mode" :items="tabs" class="w-full">
+          <template #sms>
+            <UForm :schema="smsSchema" :state="sms" class="space-y-4 pt-4" @submit="submitSms">
+              <UFormField label="手机号" name="mobile">
+                <UInput v-model="sms.mobile" inputmode="numeric" autocomplete="tel" placeholder="11 位手机号" class="w-full" />
+              </UFormField>
+              <UFormField label="验证码" name="code">
+                <div class="flex flex-wrap items-center gap-3">
+                  <UPinInput v-model="sms.code" :length="6" otp />
+                  <UButton color="neutral" variant="subtle" :disabled="countdown > 0" :label="countdown > 0 ? `${countdown} 秒后重发` : '获取验证码'" @click="requestCode" />
+                </div>
+              </UFormField>
+              <UButton type="submit" block :loading="submitting" label="登录" />
+            </UForm>
+          </template>
+
+          <template #password>
+            <UForm :schema="passwordSchema" :state="password" class="space-y-4 pt-4" @submit="submitPassword">
+              <UFormField label="手机号或用户名" name="username">
+                <UInput v-model="password.username" autocomplete="username" class="w-full" />
+              </UFormField>
+              <UFormField label="密码" name="password">
+                <UInput v-model="password.password" type="password" autocomplete="current-password" class="w-full" />
+              </UFormField>
+              <UButton type="submit" block :loading="submitting" label="登录" />
+            </UForm>
+          </template>
+        </UTabs>
+      </UCard>
+    </div>
 
     <UModal v-model:open="sliderOpen" title="安全验证" description="拖动滑块完成拼图">
       <template #body>
