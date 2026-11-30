@@ -69,10 +69,13 @@ public class MpAuthService {
             String refreshToken,
             String memberId,
             String mobileMasked,
+            String nickName,
+            String face,
             String sessionTicket,
             String bindTicket) {
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public record LoginResult(
             boolean authenticated,
             boolean needBindPhone,
@@ -80,6 +83,8 @@ public class MpAuthService {
             String refreshToken,
             String memberId,
             String mobileMasked,
+            String nickName,
+            String face,
             boolean newMember) {
     }
 
@@ -121,6 +126,8 @@ public class MpAuthService {
                     token.getRefreshToken(),
                     matched.getId(),
                     maskMobile(matched.getMobile()),
+                    trimToNull(matched.getNickName()),
+                    trimToNull(matched.getFace()),
                     null,
                     null);
         }
@@ -128,7 +135,7 @@ public class MpAuthService {
         String ticket = UUID.randomUUID().toString().replace("-", "");
         String serialized = writeTicketPayload(new TicketPayload(session.openId(), session.unionId()));
         cache.put(ticketCacheKey(ticket), serialized, Math.max(1L, ticketTtl.toSeconds()));
-        return new SessionResult(false, true, null, null, null, null, ticket, ticket);
+        return new SessionResult(false, true, null, null, null, null, null, null, ticket, ticket);
     }
 
     public LoginResult phoneLogin(String rawTicket, String rawPhoneCode, String rawDistributionId) {
@@ -203,6 +210,8 @@ public class MpAuthService {
                 token.getRefreshToken(),
                 outcome.member().getId(),
                 maskMobile(mobile),
+                trimToNull(outcome.member().getNickName()),
+                trimToNull(outcome.member().getFace()),
                 outcome.newMember());
     }
 

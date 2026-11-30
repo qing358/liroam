@@ -2,12 +2,14 @@ package com.liroam.shell.mp;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -68,8 +70,25 @@ public class LiroamMpAutoConfiguration {
     }
 
     @Bean
+    MpProfileService liroamMpProfileService(MemberService memberService, ObjectProvider<ObjectMapper> objectMapper,
+            Environment env) {
+        return new MpProfileService(memberService, objectMapper.getIfAvailable(ObjectMapper::new), env);
+    }
+
+    @Bean
+    FilterRegistrationBean<MpProfileRawBodyFilter> liroamMpProfileRawBodyFilterRegistration() {
+        FilterRegistrationBean<MpProfileRawBodyFilter> registration = new FilterRegistrationBean<>(
+                new MpProfileRawBodyFilter());
+        registration.setUrlPatterns(List.of(MpProfileRawBodyFilter.PROFILE_PATH));
+        // 排在 Spring Security (-100) 之后、XssFilter (LOWEST_PRECEDENCE) 之前
+        registration.setOrder(0);
+        return registration;
+    }
+
+    @Bean
     MpBuyerController liroamMpBuyerController(MpAuthService liroamMpAuthService,
-            MpPublicConfigService liroamMpPublicConfigService) {
-        return new MpBuyerController(liroamMpAuthService, liroamMpPublicConfigService);
+            MpPublicConfigService liroamMpPublicConfigService,
+            MpProfileService liroamMpProfileService) {
+        return new MpBuyerController(liroamMpAuthService, liroamMpPublicConfigService, liroamMpProfileService);
     }
 }

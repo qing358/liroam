@@ -108,6 +108,7 @@ class LiroamMpWiringTest {
                         .hasSingleBean(WechatMpGateway.class)
                         .hasSingleBean(MpAuthService.class)
                         .hasSingleBean(MpPublicConfigService.class)
+                        .hasSingleBean(MpProfileService.class)
                         .hasSingleBean(MpBuyerController.class));
 
         // manager 进程即使没有注入 MemberTokenGenerate / SmsUtil 也不会报错，且不暴露任何小程序控制器
@@ -116,6 +117,7 @@ class LiroamMpWiringTest {
                 .run(ctx -> assertThat(ctx)
                         .hasNotFailed()
                         .doesNotHaveBean(MpAuthService.class)
+                        .doesNotHaveBean(MpProfileService.class)
                         .doesNotHaveBean(MpBuyerController.class));
     }
 
@@ -132,6 +134,9 @@ class LiroamMpWiringTest {
         assertThat(yml)
                 .contains("- /buyer/liroam/mp/auth/**")
                 .contains("- /buyer/liroam/mp/public-config")
+                .contains("- /buyer/liroam/mp/avatars/**")
+                .doesNotContain("- /buyer/liroam/mp/profile")
+                .doesNotContain("- /buyer/liroam/mp/**")
                 .doesNotContain("- /buyer/liroam/**");
     }
 
