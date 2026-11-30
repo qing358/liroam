@@ -54,23 +54,23 @@ function search() {
 
 <template>
   <div>
-    <section class="bg-(--lr-ink) py-8 text-(--lr-mist) md:py-14">
+    <section class="bg-(--lr-ink) py-7 text-(--lr-mist) md:py-11">
       <UContainer class="max-w-3xl">
         <h1 class="text-3xl font-semibold text-inverted md:text-4xl">
           需要什么帮助？
         </h1>
-        <p class="mb-5 mt-2 opacity-80">
+        <p class="mb-4 mt-2 opacity-80">
           安装、用量、加包、退款
         </p>
         <form class="lr-search" action="/help" method="get" role="search" @submit.prevent="search">
           <UInput
             v-model="keyword"
             name="q"
-            size="xl"
+            size="md"
+            variant="none"
             icon="i-lucide-search"
             placeholder="搜索问题"
             class="lr-search-input w-full"
-            :ui="{ root: 'rounded-none', base: 'rounded-none ring-0' }"
             aria-label="搜索问题"
           />
         </form>

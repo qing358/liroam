@@ -50,19 +50,19 @@ html:root {
   transform: translateY(1px);
 }
 
-/* 搜索条：直角容器，焦点边色跟手（移动 52px / 桌面 60px，对齐设计稿 .search） */
+/* 搜索条：直角紧凑容器，焦点边色跟手（移动 38px / 桌面 40px，全站统一） */
 .lr-search {
   display: flex;
   align-items: stretch;
-  min-height: 3.25rem;
-  padding: 0.25rem;
+  height: 2.375rem;
+  padding: 0;
   gap: 0;
   border: 1px solid color-mix(in srgb, var(--lr-ink) 18%, white);
   background: white;
 }
 @media (min-width: 1024px) {
   .lr-search {
-    min-height: 3.75rem;
+    height: 2.5rem;
   }
 }
 .lr-search:focus-within {
@@ -76,19 +76,21 @@ html:root {
 }
 .lr-search .lr-search-input :where(input) {
   height: 100%;
+  font-size: 0.875rem;
   border: 0 !important;
   box-shadow: none !important;
   border-radius: 0 !important;
 }
 .lr-search .lr-search-btn {
-  padding-inline: 1.5rem;
+  padding-inline: 1.125rem;
+  font-size: 0.875rem;
   border-radius: 0 !important;
   border: 0 !important;
 }
 
-/* 首页 hero 搜索下方热门行：距搜索框 14px，与搜索框左边缘齐平；标签用深墨半透块底色 + 直角 */
+/* 首页 hero 搜索下方热门行：距搜索框 12px，与搜索框左边缘齐平；标签用深墨半透块底色 + 直角 */
 .lr-hot {
-  margin-top: 0.875rem;
+  margin-top: 0.75rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

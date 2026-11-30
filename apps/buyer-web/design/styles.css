@@ -146,11 +146,11 @@ main { padding: 16px 0 96px; }
 .code-lg { width: 56px; height: 56px; font-size: 16px; }
 .code-region { background: var(--lr-ink); color: var(--lr-sun); }
 
-/* 搜索（直角/小圆角，不做胶囊） */
-.search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; background: white; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text-3); }
-.search input { border: 0; outline: 0; font: inherit; font-size: 16px; flex: 1; background: transparent; color: var(--text); }
-.search .btn { margin-right: -10px; }
-@media (min-width: 1024px) { .search { height: 60px; } }
+/* 搜索（直角紧凑条：移动 38px / 桌面 40px，不做胶囊） */
+.search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; background: white; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text-3); }
+.search input { border: 0; outline: 0; font: inherit; font-size: 14px; flex: 1; background: transparent; color: var(--text); }
+.search .btn { height: 100%; margin-right: -12px; font-size: 14px; padding: 0 18px; }
+@media (min-width: 1024px) { .search { height: 40px; } }
 .suggest { margin-top: 8px; background: white; border-radius: var(--radius); box-shadow: var(--shadow); padding: 8px 0; }
 .suggest a { display: flex; align-items: center; gap: 12px; padding: 10px 16px; color: var(--text); }
 .suggest a:hover { background: var(--bg-soft); }

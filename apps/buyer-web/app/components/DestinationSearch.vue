@@ -40,7 +40,7 @@ function onEnter(event: KeyboardEvent) {
       :items="suggestions"
       ignore-filter
       variant="none"
-      size="xl"
+      size="md"
       icon="i-lucide-search"
       placeholder="搜索国家或地区"
       class="lr-search-input"
@@ -54,6 +54,6 @@ function onEnter(event: KeyboardEvent) {
         没有直接匹配，回车搜索更多
       </template>
     </UInputMenu>
-    <UButton type="submit" size="xl" label="搜索" class="lr-search-btn max-md:hidden" :loading="loading" />
+    <UButton type="submit" size="md" label="搜索" class="lr-search-btn max-md:hidden" :loading="loading" />
   </form>
 </template>

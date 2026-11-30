@@ -43,12 +43,12 @@ const trust = [
         class="pointer-events-none absolute inset-0 size-full object-cover object-right opacity-50 md:opacity-100"
         decoding="async"
       >
-      <UContainer class="relative z-10 flex min-h-64 flex-col justify-center py-10 md:min-h-80">
+      <UContainer class="relative z-10 flex min-h-56 flex-col justify-center py-8 md:min-h-72">
         <div class="max-w-xl">
           <h1 class="text-3xl font-semibold tracking-tight text-inverted md:text-4xl">
             出境上网，出发前备好
           </h1>
-          <DestinationSearch class="mt-6" :destinations="destinations" :loading="searching" @search="search" />
+          <DestinationSearch class="mt-5" :destinations="destinations" :loading="searching" @search="search" />
           <p class="lr-hot">
             <template v-if="hot.length">
               <span>热门：</span>

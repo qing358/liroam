@@ -62,7 +62,9 @@ const BADGE: Record<DeviceSupport, 'primary' | 'warning' | 'neutral'> = { FULL: 
       </UCard>
 
       <template v-if="brands.length">
-        <UInput v-model="keyword" icon="i-lucide-search" size="lg" placeholder="搜索机型，如 iPhone 15、Mate 60" class="w-full" aria-label="搜索机型" />
+        <div class="lr-search">
+          <UInput v-model="keyword" icon="i-lucide-search" size="md" variant="none" placeholder="搜索机型，如 iPhone 15、Mate 60" class="lr-search-input w-full" aria-label="搜索机型" />
+        </div>
 
         <template v-if="keyword.trim()">
           <ul v-if="found.length" class="divide-y divide-(--ui-border-muted) border border-muted bg-default">
