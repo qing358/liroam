@@ -1,4 +1,5 @@
 import { deleteRequest, getRequest, postRequest, putRequest, uploadFileRequest } from "@/libs/axios";
+import { buildPaymentReconPayload } from "@/utils/liroam";
 
 // 旅行卡后台接口；请求基址已含 /manager 前缀
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -129,9 +130,22 @@ export const markWithdrawalPaid = (id, voucher, note) => postRequest(`/liroam/co
 export const getOpsOverview = (params) => getRequest("/liroam/reports/overview", params);
 export const listReconRuns = (params) => getRequest("/liroam/recon/runs", params);
 export const listReconDiffs = (id) => getRequest(`/liroam/recon/runs/${encodeURIComponent(id)}/diffs`);
-export const runPaymentRecon = (day, csv) => postRequest("/liroam/recon/payment", { day, csv }, JSON_HEADERS);
+export const runPaymentRecon = (day, csv, channelCode) =>
+  postRequest("/liroam/recon/payment", buildPaymentReconPayload(day, csv, channelCode), JSON_HEADERS);
 export const runSupplierRecon = (supplierId, day, csv) => postRequest("/liroam/recon/supplier", { supplierId, day, csv }, JSON_HEADERS);
 export const resolveReconDiff = (id, status, resolution) => postRequest(`/liroam/recon/diffs/${encodeURIComponent(id)}/resolve`, { status, resolution }, JSON_HEADERS);
+
+// 支付通道与路由管控
+export const listPaymentChannels = () => getRequest("/liroam/payment-routing/channels");
+export const getPaymentChannel = (code) => getRequest(`/liroam/payment-routing/channels/${encodeURIComponent(code)}`);
+export const updatePaymentChannel = (code, body) =>
+  putRequest(`/liroam/payment-routing/channels/${encodeURIComponent(code)}`, body, JSON_HEADERS);
+export const probePaymentChannel = (code) =>
+  postRequest(`/liroam/payment-routing/channels/${encodeURIComponent(code)}/probe`, {}, JSON_HEADERS, 20000);
+export const listPaymentRoutes = () => getRequest("/liroam/payment-routing/routes");
+export const savePaymentRoutes = (routes) => putRequest("/liroam/payment-routing/routes", { routes }, JSON_HEADERS);
+export const listPaymentAttempts = (params) => getRequest("/liroam/payment-routing/attempts", params);
+export const listPaymentRefundAttempts = (params) => getRequest("/liroam/payment-routing/refund-attempts", params);
 
 // 渠道
 export const listChannels = () => getRequest("/liroam/channels");

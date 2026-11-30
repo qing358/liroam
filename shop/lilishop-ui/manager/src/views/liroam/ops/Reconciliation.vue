@@ -22,7 +22,7 @@
           <template #default="{ row }">{{ labelOf(RECON_KINDS, row.kind) }}</template>
         </el-table-column>
         <el-table-column prop="period" label="账期" width="120" />
-        <el-table-column label="范围" width="130">
+        <el-table-column label="范围" width="140">
           <template #default="{ row }">{{ reconScopeText(row) }}</template>
         </el-table-column>
         <el-table-column prop="matched" label="平账" width="80" align="right" />
@@ -35,11 +35,13 @@
         <el-table-column prop="createdAt" label="对账时间" min-width="150" />
       </el-table>
       <el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="total, prev, pager, next" class="mt_10" @current-change="load" />
-      <div class="liroam-hint mt_10">每天对一次昨天：支付对账单列 order_sn,trade_no,amount（元）；供应商账单列 iccid,item,amount_hkd（真实格式待供应商确认）；渠道日对账由系统每天自动拉渠道结算单。点一行看差异。</div>
+      <div class="liroam-hint mt_10">
+        每天对一次昨天：拉卡拉对账单支持 商户订单号/out_trade_no（或 14 位 log_no）与 交易金额/amount（元）；微信与支付宝直连账单列 order_sn,trade_no,amount（元）；供应商账单列 iccid,item,amount_hkd；渠道日对账由系统自动拉渠道结算单。点一行看差异。
+      </div>
     </el-card>
 
     <el-card v-if="current">
-      <div class="mb_10"><b>#{{ current.id }} {{ labelOf(RECON_KINDS, current.kind) }} {{ current.period }} 差异</b></div>
+      <div class="mb_10"><b>编号 {{ current.id }} {{ labelOf(RECON_KINDS, current.kind) }} {{ current.period }} 差异</b></div>
       <el-table border :data="diffs" style="width: 100%">
         <el-table-column label="类型" width="100">
           <template #default="{ row }">{{ labelOf(RECON_DIFF_KINDS, row.diffKind) }}</template>
@@ -64,8 +66,14 @@
       </el-table>
     </el-card>
 
-    <el-dialog v-model="uploadDialog" :title="upload.kind === 'PAYMENT_DAILY' ? '支付日对账' : '供应商日对账'" width="520px">
-      <el-form label-width="90px">
+    <el-dialog v-model="uploadDialog" :title="upload.kind === 'PAYMENT_DAILY' ? '支付日对账' : '供应商日对账'" width="560px">
+      <el-form label-width="96px">
+        <el-form-item v-if="upload.kind === 'PAYMENT_DAILY'" label="收单通道">
+          <el-select v-model="upload.channelCode" clearable placeholder="全部通道（默认拉卡拉综合对账单）" style="width: 100%">
+            <el-option v-for="c in PAYMENT_RECON_CHANNELS" :key="c.value" :label="c.label" :value="c.value" />
+          </el-select>
+          <div class="liroam-hint mt_6">{{ activeChannelHint }}</div>
+        </el-form-item>
         <el-form-item label="账期" required>
           <el-date-picker v-model="upload.day" type="date" value-format="YYYY-MM-DD" placeholder="哪一天的账" />
         </el-form-item>
@@ -74,7 +82,14 @@
         </el-form-item>
         <el-form-item label="对账单" required>
           <input type="file" accept=".csv,text/csv" @change="pickFile" />
-          <div class="liroam-hint">{{ upload.fileName || "CSV，首行为表头" }}</div>
+          <div class="liroam-hint mt_6">{{ upload.fileName || "CSV 文件，首行为表头，也可在下方直接粘贴文本" }}</div>
+          <el-input
+            v-model="upload.csv"
+            type="textarea"
+            :rows="5"
+            class="mt_6"
+            placeholder="可直接粘贴 CSV 原文，或通过上方文件选择框导入"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -86,10 +101,18 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { listReconDiffs, listReconRuns, resolveReconDiff, runPaymentRecon, runSupplierRecon } from "@/api/liroam";
-import { RECON_DIFF_KINDS, RECON_KINDS, labelOf, pageOf, reconDiffText, reconScopeText } from "@/utils/liroam";
+import {
+  PAYMENT_RECON_CHANNELS,
+  RECON_DIFF_KINDS,
+  RECON_KINDS,
+  labelOf,
+  pageOf,
+  reconDiffText,
+  reconScopeText,
+} from "@/utils/liroam";
 
 defineOptions({ name: "liroam-reconciliation" });
 
@@ -102,7 +125,13 @@ const current = ref(null);
 const diffs = ref([]);
 const uploadDialog = ref(false);
 const submitting = ref(false);
-const upload = reactive({ kind: "", day: "", supplierId: "", csv: "", fileName: "" });
+const upload = reactive({ kind: "", channelCode: "LAKALA", day: "", supplierId: "", csv: "", fileName: "" });
+
+const activeChannelHint = computed(() => {
+  const hit = PAYMENT_RECON_CHANNELS.find((c) => c.value === upload.channelCode);
+  if (hit) return hit.csvHint;
+  return "留空时核对当日全部已付商城订单；多通道并行收单时建议分通道上传对账单逐一核销";
+});
 
 async function load() {
   loading.value = true;
@@ -142,7 +171,14 @@ function yesterday() {
 }
 
 function openUpload(k) {
-  Object.assign(upload, { kind: k, day: yesterday(), supplierId: "", csv: "", fileName: "" });
+  Object.assign(upload, {
+    kind: k,
+    channelCode: k === "PAYMENT_DAILY" ? "LAKALA" : "",
+    day: yesterday(),
+    supplierId: "",
+    csv: "",
+    fileName: "",
+  });
   uploadDialog.value = true;
 }
 
@@ -158,14 +194,14 @@ function pickFile(event) {
 }
 
 async function submitUpload() {
-  if (!upload.day || !upload.csv || (upload.kind === "SUPPLIER_DAILY" && !upload.supplierId)) {
-    ElMessage.warning("请填写账期并选择对账单");
+  if (!upload.day || !upload.csv.trim() || (upload.kind === "SUPPLIER_DAILY" && !upload.supplierId)) {
+    ElMessage.warning("请填写账期并选择或粘贴对账单");
     return;
   }
   submitting.value = true;
   try {
     const res = upload.kind === "PAYMENT_DAILY"
-      ? await runPaymentRecon(upload.day, upload.csv)
+      ? await runPaymentRecon(upload.day, upload.csv, upload.channelCode)
       : await runSupplierRecon(Number(upload.supplierId), upload.day, upload.csv);
     if (res && res.success) {
       const run = res.result;
@@ -209,7 +245,10 @@ onMounted(load);
 
 <style scoped>
 .liroam-open {
-  color: #e6a23c;
+  color: var(--el-color-warning);
   font-weight: 600;
+}
+.mt_6 {
+  margin-top: 6px;
 }
 </style>

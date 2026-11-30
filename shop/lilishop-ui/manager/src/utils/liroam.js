@@ -248,6 +248,32 @@ export const RECON_KINDS = [
   { value: "CHANNEL_DAILY", label: "渠道日对账" },
 ];
 
+export const PAYMENT_RECON_CHANNELS = [
+  {
+    value: "LAKALA",
+    label: "拉卡拉综合对账单",
+    shortLabel: "拉卡拉聚合收单",
+    csvHint: "支持拉卡拉控台 CSV 表头：商户订单号/out_trade_no（或 14 位对账单流水号 log_no）、交易金额/amount（元），自动经支付尝试单反查商城订单号并忽略退款行",
+  },
+  {
+    value: "WECHAT_DIRECT",
+    label: "微信官方直连账单",
+    shortLabel: "微信官方直连",
+    csvHint: "CSV 表头含 order_sn（或 out_trade_no）、trade_no、amount（元），仅核对微信官方直连已付订单",
+  },
+  {
+    value: "ALIPAY_DIRECT",
+    label: "支付宝官方直连账单",
+    shortLabel: "支付宝官方直连",
+    csvHint: "CSV 表头含 order_sn（或 out_trade_no）、trade_no、amount（元），仅核对支付宝官方直连已付订单",
+  },
+];
+
+export function buildPaymentReconPayload(day, csv, channelCode) {
+  const code = channelCode ? String(channelCode).trim() : "";
+  return code ? { day, channelCode: code, csv } : { day, csv };
+}
+
 export const RECON_DIFF_KINDS = [
   { value: "AMOUNT", label: "金额不符" },
   { value: "MISSING_THEIRS", label: "对方缺失" },
@@ -280,7 +306,11 @@ export function withdrawalActions(w) {
 }
 
 export function reconScopeText(run) {
-  if (!run.scopeRef) return "—";
+  if (!run || !run.scopeRef) return "—";
+  if (run.kind === "PAYMENT_DAILY") {
+    const hit = PAYMENT_RECON_CHANNELS.find((c) => c.value === String(run.scopeRef).toUpperCase());
+    return hit ? hit.shortLabel : String(run.scopeRef);
+  }
   return `${run.kind === "CHANNEL_DAILY" ? "渠道" : "供应商"} ${run.scopeRef}`;
 }
 
