@@ -629,15 +629,16 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
       (beforeCards || []).map((c) => mainUser.client.get(`/buyer/liroam/cards/${c.id}`)),
     );
     const hasCard = (pred) => existingDetails.some(pred);
+    const nameOf = (c) => String(c.displayName || c.regionName || '');
 
     // 1. 待安装 eSIM（含白底二维码）
-    if (!hasCard((c) => c.regionName === '韩国' && c.status === 'DELIVERED' && !c.fromChannel)) {
+    if (!hasCard((c) => nameOf(c).includes('韩国') && c.status === 'DELIVERED' && !c.fromChannel)) {
       const ord1 = await buyAndPay(mainUser.client, skuKrReady.shell_sku_id);
       await waitForCardsOfOrder(mainUser.client, ord1.orderSn, ['DELIVERED']);
     }
 
     // 2. 使用中 + 同卡原卡加包成功（BASE + TOP_UP）
-    if (!hasCard((c) => c.regionName === '日本' && (c.plans || []).length >= 2)) {
+    if (!hasCard((c) => nameOf(c).includes('日本') && (c.plans || []).length >= 2)) {
       const ord2 = await buyAndPay(mainUser.client, skuJpBase.shell_sku_id);
       const [card2] = await waitForCardsOfOrder(mainUser.client, ord2.orderSn, ['DELIVERED']);
       const meta2 = lookupCardUpstreamMeta(card2.id);
@@ -653,7 +654,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     }
 
     // 3. 使用中低流量 <20% 预警卡
-    if (!hasCard((c) => c.regionName === '泰国' && c.lowData === true)) {
+    if (!hasCard((c) => nameOf(c).includes('泰国') && c.lowData === true)) {
       const ord3 = await buyAndPay(mainUser.client, skuThLowData.shell_sku_id);
       const [card3] = await waitForCardsOfOrder(mainUser.client, ord3.orderSn, ['DELIVERED']);
       const meta3 = lookupCardUpstreamMeta(card3.id);
@@ -666,7 +667,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     }
 
     // 4. 含语音短信三维用量 + 72h 内即将到期未读站内信卡
-    if (!hasCard((c) => c.regionName === '英国' && Boolean(c.voiceRemainingText))) {
+    if (!hasCard((c) => nameOf(c).includes('英国') && Boolean(c.voiceRemainingText))) {
       const ord4 = await buyAndPay(mainUser.client, skuGbVoice3d.shell_sku_id);
       const [card4] = await waitForCardsOfOrder(mainUser.client, ord4.orderSn, ['DELIVERED']);
       const meta4 = lookupCardUpstreamMeta(card4.id);
@@ -682,7 +683,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     }
 
     // 5. 已用完套餐卡（DEPLETED）+ 自然到期历史卡（EXPIRED）
-    if (!hasCard((c) => c.regionName === '新加坡' && (c.plans || []).some((p) => p.status === 'DEPLETED'))) {
+    if (!hasCard((c) => nameOf(c).includes('新加坡') && (c.plans || []).some((p) => p.status === 'DEPLETED'))) {
       const ord5a = await buyAndPay(mainUser.client, skuSgDepleted.shell_sku_id);
       const [card5a] = await waitForCardsOfOrder(mainUser.client, ord5a.orderSn, ['DELIVERED']);
       const meta5a = lookupCardUpstreamMeta(card5a.id);
@@ -694,7 +695,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
       await refreshCardAndWaitFor(mainUser.client, card5a.id, (v) => (v.plans || []).some((p) => p.status === 'DEPLETED'));
     }
 
-    if (!hasCard((c) => c.regionName === '马来西亚' && c.status === 'EXPIRED')) {
+    if (!hasCard((c) => nameOf(c).includes('马来西亚') && c.status === 'EXPIRED')) {
       const ord5b = await buyAndPay(mainUser.client, skuMyExpired.shell_sku_id);
       const [card5b] = await waitForCardsOfOrder(mainUser.client, ord5b.orderSn, ['DELIVERED']);
       const meta5b = lookupCardUpstreamMeta(card5b.id);
@@ -706,11 +707,11 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     }
 
     // 6. 香港需实名拦截卡（1 张保持拦截待实名，1 张提交实名自报解锁二维码）
-    if (!hasCard((c) => c.regionName.includes('香港') && c.kycBlocking === true)) {
+    if (!hasCard((c) => nameOf(c).includes('香港') && c.kycBlocking === true)) {
       const ord6a = await buyAndPay(mainUser.client, skuHkKyc.shell_sku_id);
       await waitForCardsOfOrder(mainUser.client, ord6a.orderSn, ['PROVISIONED']);
     }
-    if (!hasCard((c) => c.regionName.includes('香港') && c.status === 'DELIVERED')) {
+    if (!hasCard((c) => nameOf(c).includes('香港') && c.status === 'DELIVERED')) {
       const ord6b = await buyAndPay(mainUser.client, skuHkKyc.shell_sku_id);
       const [card6b] = await waitForCardsOfOrder(mainUser.client, ord6b.orderSn, ['PROVISIONED']);
       await mainUser.client.post(`/buyer/liroam/cards/${card6b.id}/kyc-declaration`, {});
