@@ -9,7 +9,7 @@ defineProps<{ articles: Pick<ArticleSummary, 'id' | 'title'>[] }>()
 <template>
   <ul class="divide-y divide-(--ui-border-muted) border border-muted bg-default">
     <li v-for="a in articles" :key="a.id">
-      <NuxtLink :to="articlePath(a.id)" class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+      <NuxtLink :to="articlePath(a.id)" class="lr-press flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-elevated">
         {{ a.title }}<UIcon name="i-lucide-chevron-right" class="size-4 flex-none text-dimmed" />
       </NuxtLink>
     </li>

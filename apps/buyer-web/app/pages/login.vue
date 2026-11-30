@@ -87,8 +87,8 @@ const submitPassword = () => withSlider(() => finish(() => passwordLogin($buyerA
 </script>
 
 <template>
-  <UContainer class="py-10 sm:py-16">
-    <UCard class="mx-auto w-full max-w-md">
+  <UContainer class="max-w-xl py-6 md:py-10">
+    <UCard>
       <template #header>
         <h1 class="text-xl font-semibold text-highlighted">
           登录轻游

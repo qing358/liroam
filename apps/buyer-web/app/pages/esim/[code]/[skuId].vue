@@ -86,7 +86,7 @@ usePageSeo({
               <UBadge v-for="(b, i) in planDetailBadges(plan)" :key="b" :label="b" :color="i === 0 ? 'primary' : 'neutral'" variant="soft" />
             </div>
 
-            <p class="mt-4 border-t border-muted pt-4 text-[32px] font-semibold leading-none text-(--lr-accent-text)">
+            <p class="mt-4 border-t border-muted pt-4 text-3xl font-semibold leading-none text-(--lr-accent-text)">
               {{ formatPrice(plan.priceFen) }}
             </p>
             <div class="mt-3 grid grid-cols-2 divide-x divide-muted border border-muted text-center">
@@ -122,7 +122,7 @@ usePageSeo({
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-toned">合计</span>
-                <span class="text-[26px] font-semibold text-(--lr-accent-text)">{{ total }}</span>
+                <span class="text-2xl font-semibold text-(--lr-accent-text)">{{ total }}</span>
               </div>
               <UButton block size="xl" :to="buy" label="立即购买" />
               <p class="text-center text-sm text-muted">
@@ -186,7 +186,7 @@ usePageSeo({
       <UInputNumber v-model="num" :min="1" :max="99" size="sm" class="w-28" aria-label="数量" />
       <div class="flex-1 text-right">
         <span class="text-sm text-muted">合计</span>
-        <span class="ml-1 text-[22px] font-semibold text-(--lr-accent-text)">{{ total }}</span>
+        <span class="ml-1 text-xl font-semibold text-(--lr-accent-text)">{{ total }}</span>
       </div>
       <UButton size="lg" :to="buy" label="立即购买" />
     </div>

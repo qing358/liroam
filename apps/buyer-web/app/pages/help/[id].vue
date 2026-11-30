@@ -44,7 +44,7 @@ const feedback = ref<'yes' | 'no' | null>(null)
         <aside class="max-lg:hidden">
           <ul class="divide-y divide-(--ui-border-muted) border border-muted bg-default text-sm">
             <li v-for="t in topics" :key="t.id">
-              <NuxtLink :to="t.to" class="block px-4 py-3" :class="t.id === article.categoryId ? 'font-semibold text-primary' : ''">
+              <NuxtLink :to="t.to" class="lr-press block px-4 py-3 hover:bg-elevated" :class="t.id === article.categoryId ? 'font-semibold text-primary' : ''">
                 {{ t.name }}
               </NuxtLink>
             </li>

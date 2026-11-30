@@ -33,6 +33,13 @@ h3 { font-size: 16px; font-weight: 600; }
 .sub { color: var(--text-2); }
 .price { color: var(--lr-accent-text); font-weight: 650; }
 .price small { font-size: .7em; margin-right: 1px; }
+/* 页面规格：金额字号阶与容器宽度阶（与 buyer-web 的 Tailwind 阶一致，见 README「页面规格」） */
+.price-xl { font-size: 30px; }
+.price-lg { font-size: 24px; }
+.price-md { font-size: 20px; }
+.container-narrow { max-width: 576px; }
+.container-read { max-width: 768px; }
+.container-flow { max-width: 1024px; }
 .num { font-weight: 700; letter-spacing: -.01em; }
 .stack > * + * { margin-top: 12px; }
 .stack-lg > * + * { margin-top: 24px; }

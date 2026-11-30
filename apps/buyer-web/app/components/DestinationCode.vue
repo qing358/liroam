@@ -10,7 +10,7 @@ const region = computed(() => props.kind === 'REGION_GROUP' || props.kind === 'G
   <span
     class="inline-flex flex-none items-center justify-center rounded-full font-bold tracking-wide"
     :class="[
-      size === 'lg' ? 'size-14 text-base' : 'size-10 text-[13px]',
+      size === 'lg' ? 'size-14 text-base' : 'size-10 text-xs',
       region ? 'bg-(--lr-ink) text-(--lr-sun)' : 'bg-(--lr-mist) text-(--lr-primary-active)',
     ]"
     aria-hidden="true"

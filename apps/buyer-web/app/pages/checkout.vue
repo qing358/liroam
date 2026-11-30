@@ -105,7 +105,7 @@ onMounted(load)
         确认订单
       </h1>
 
-      <UAlert v-if="error" color="error" variant="subtle" :title="error" />
+      <UAlert v-if="error" color="error" variant="subtle" :title="error" :actions="[{ label: '返回选卡', to: '/esim', color: 'neutral', variant: 'outline' }]" />
       <USkeleton v-else-if="!data" class="h-40 w-full" />
 
       <div v-else class="grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -118,7 +118,7 @@ onMounted(load)
                   {{ target ? `${target.destination.nameZh} ${target.plan.days} 天 ${planDataText(target.plan)}` : item.goodsSku.goodsName }}
                 </h2>
                 <p class="text-sm text-muted">
-                  {{ target ? planDetailBadges(target.plan).join(' · ') : item.goodsSku.simpleSpecs }}
+                  {{ target ? planDetailBadges(target.plan).join('，') : item.goodsSku.simpleSpecs }}
                 </p>
               </div>
               <span class="font-semibold text-(--lr-accent-text)">{{ formatYuan(item.goodsSku.price) }}</span>
@@ -184,7 +184,7 @@ onMounted(load)
                 <dt class="font-semibold">
                   应付
                 </dt>
-                <dd class="text-[26px] font-semibold text-(--lr-accent-text)">
+                <dd class="text-2xl font-semibold text-(--lr-accent-text)">
                   {{ formatYuan(data.priceDetailDTO.flowPrice) }}
                 </dd>
               </div>
@@ -203,7 +203,7 @@ onMounted(load)
     <div v-if="data && !error" class="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-muted bg-default px-4 pb-[calc(0.625rem+env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
       <div class="flex-1">
         <span class="text-sm text-muted">应付</span>
-        <span class="ml-1 text-[22px] font-semibold text-(--lr-accent-text)">{{ formatYuan(data.priceDetailDTO.flowPrice) }}</span>
+        <span class="ml-1 text-xl font-semibold text-(--lr-accent-text)">{{ formatYuan(data.priceDetailDTO.flowPrice) }}</span>
       </div>
       <UButton size="lg" :loading="submitting" :disabled="reloading || !choices.length" label="提交订单并支付" @click="submit" />
     </div>

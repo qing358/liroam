@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { destinationFrom, hotDestinations, listDestinations } from '~/services/destinations'
-import { suggestDestinations } from '~/utils/destination-suggest'
 import { FLOOR_BANNER, HOME_BANNER } from '~/utils/destination-cover'
 import { MULTI_TAB, defaultHomeTab, floorDestinations, homeTabs, multiScope } from '~/utils/home-floors'
 
@@ -20,19 +19,11 @@ const floor = computed(() => floorDestinations(destinations.value, current.value
 const isMulti = computed(() => current.value?.key === MULTI_TAB)
 const multi = computed(() => floorDestinations(destinations.value, MULTI_TAB).slice(0, 3))
 
-const keyword = ref('')
-const suggestions = computed(() => suggestDestinations(destinations.value, keyword.value)
-  .map((d) => ({ label: d.nameZh, description: destinationFrom(d), value: d.code })))
 const searching = ref(false)
 
-function search() {
-  const q = keyword.value.trim()
+function search(q: string) {
   searching.value = true
   navigateTo({ path: '/esim', query: q ? { q } : {} })
-}
-
-function pick(code?: string) {
-  if (code) navigateTo(`/esim/${code.toLowerCase()}`)
 }
 
 const NuxtLink = resolveComponent('NuxtLink')
@@ -57,33 +48,7 @@ const trust = [
           <h1 class="text-3xl font-semibold tracking-tight text-inverted md:text-4xl">
             出境上网，出发前备好
           </h1>
-          <form class="lr-search mt-6" role="search" @submit.prevent="search">
-            <UInputMenu
-              v-model:search-term="keyword"
-              :items="suggestions"
-              value-key="value"
-              ignore-filter
-              variant="none"
-              size="xl"
-              icon="i-lucide-search"
-              placeholder="搜索国家或地区"
-              class="lr-search-input"
-              :ui="{ trailing: 'hidden' }"
-              aria-label="搜索目的地"
-              @update:model-value="pick"
-            >
-              <template #empty>
-                没有直接匹配，回车搜索更多
-              </template>
-            </UInputMenu>
-            <UButton
-              type="submit"
-              size="xl"
-              label="搜索"
-              class="lr-search-btn max-md:hidden"
-              :loading="searching"
-            />
-          </form>
+          <DestinationSearch class="mt-6" :destinations="destinations" :loading="searching" @search="search" />
           <p class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-inverted/80">
             <template v-if="hot.length">
               <span class="opacity-70">热门</span>
@@ -132,7 +97,7 @@ const trust = [
               v-for="d in floor"
               :key="d.code"
               :destination="d"
-                            :price="destinationFrom(d)"
+              :price="destinationFrom(d)"
               layout="cover"
             />
           </div>

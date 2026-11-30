@@ -17,6 +17,8 @@ describe('帮助中心', () => {
     expect(text).toContain('需要什么帮助？')
     for (const s of ['设备兼容', '我的手机支持 eSIM 吗', '安装与开卡', '扫码、手动输入、实名', '用量与加包', '退款与售后', '优惠活动']) expect(text).toContain(s)
     expect(text).toContain('href="/help/devices"')
+    // 话题块的 lucide 图标进了客户端图标包，服务端直出 svg 而不是空白占位
+    for (const icon of ['smartphone', 'qr-code', 'zap', 'undo-2']) expect(text, icon).toMatch(new RegExp(`i-lucide:${icon}`))
     expect(text).toContain('href="/help?category=9100000000000003002"')
     expect(text).toContain('href="/help/7001"')
     expect(text).toContain('到达后没有信号怎么办？')

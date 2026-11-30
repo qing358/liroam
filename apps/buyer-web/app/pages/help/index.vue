@@ -56,7 +56,7 @@ function search() {
   <div>
     <section class="bg-(--lr-ink) py-8 text-(--lr-mist) md:py-14">
       <UContainer class="max-w-3xl">
-        <h1 class="text-[26px] font-semibold text-inverted md:text-4xl">
+        <h1 class="text-3xl font-semibold text-inverted md:text-4xl">
           需要什么帮助？
         </h1>
         <p class="mb-5 mt-2 opacity-80">
@@ -77,14 +77,14 @@ function search() {
       </UContainer>
     </section>
 
-    <UContainer class="space-y-10 py-8">
+    <UContainer class="max-w-3xl space-y-10 py-8">
       <template v-if="data!.view === 'home'">
-        <div v-if="topics.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div v-if="topics.length" class="grid gap-3 sm:grid-cols-2">
           <NuxtLink
             v-for="t in topics"
             :key="t.id"
             :to="t.to"
-            class="lr-press flex items-center gap-3.5 border border-muted bg-default p-4 hover:border-(--ui-border-accented)"
+            class="lr-press flex items-center gap-3.5 border border-muted bg-default p-4 hover:border-(--ui-border-accented) hover:bg-elevated"
           >
             <span class="flex size-10 flex-none items-center justify-center bg-(--lr-mist)"><UIcon :name="t.icon" class="size-5 text-primary" /></span>
             <span class="min-w-0">

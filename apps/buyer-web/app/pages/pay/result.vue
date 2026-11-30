@@ -79,7 +79,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 <template>
   <div>
     <BackBar title="支付结果" fallback="/cards" />
-    <UContainer class="max-w-2xl py-4 md:py-10">
+    <UContainer class="max-w-xl py-4 md:py-10">
       <USkeleton v-if="state === 'checking'" class="h-48 w-full" />
 
       <UCard v-else-if="state === 'unpaid'">
@@ -135,7 +135,7 @@ onBeforeUnmount(() => clearTimeout(timer))
             <li v-for="c in progress.cards" :key="c.index" class="flex items-center gap-3 px-3 py-2.5">
               <div class="min-w-0 flex-1">
                 <b class="block truncate font-semibold text-highlighted">{{ c.name }}</b>
-                <span class="text-sm text-muted">第 {{ c.index }} 张 · {{ c.ready ? '可以安装' : '开卡中' }}</span>
+                <span class="text-sm text-muted">第 {{ c.index }} 张</span>
               </div>
               <UButton v-if="c.ready" size="sm" :to="`/cards/${c.cardId}`" label="去安装" />
               <UBadge v-else color="neutral" variant="soft" label="开卡中" />

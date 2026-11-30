@@ -54,6 +54,17 @@
 
 顶部导航进度条（品牌主色，2px，`NuxtLoadingIndicator`）；页面切换只做 120ms 淡入，减少动效偏好下关闭。页面模板必须单根。
 
+## 页面规格（字号阶、容器宽度、反馈）
+
+实现在各页面的 Tailwind 类里，`test/unit/page-spec.test.ts` 守着；设计稿用 `styles.css` 的同名阶（`.price-xl|lg|md`、`.container-narrow|read|flow`）。
+
+- 字号阶：只用 Tailwind 阶，不写任意像素（`text-[26px]` 一类）。页面标题手机 `text-xl`、PC `text-2xl`；首页与帮助首页 hero 标题 `text-3xl md:text-4xl`；金额三档：单独大额（支付、详情主价）`text-3xl`，合计 `text-2xl`，手机底栏 `text-xl`。
+- 容器宽度阶：窄流程 `max-w-xl`（登录、支付、支付结果）；阅读 `max-w-3xl`（帮助首页的搜索头与正文同宽、设备兼容）；结算 `max-w-5xl`；其余页默认全宽。同类页同一版心，页间切换不跳。
+- 反馈：可点的行与块带 `lr-press` 加 hover 底色（帮助话题块、文章链接行、文章页左菜单）；结算与支付出错的提示条带去处按钮（返回选卡、查看订单）；提交按钮用 `loading`，不另加遮罩。
+- 文案：界面字符串里不用「·」，列项用逗号，状态拆行（支付页的订单号与倒计时各占一行）。
+- 帮助首页话题块的图标是 lucide（`app/services/help.ts` 的 `TOPIC_LOOK`，运营新加的分类用 `book-open`），随图标包扫描 `.ts` 一并打包。
+- 登录稿 05 的左品牌右表单分栏尚未实现，现站是单卡；本轮只统一宽度与字号。
+
 ## 组件对应（Nuxt UI 4）
 
 | 设计稿 | Nuxt UI |

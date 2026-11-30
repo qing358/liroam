@@ -153,19 +153,20 @@ onBeforeUnmount(() => {
   <div>
     <BackBar title="支付" fallback="/orders" />
     <UContainer class="max-w-xl py-4 md:py-10">
-      <UAlert v-if="error" color="error" variant="subtle" :title="error" />
+      <UAlert v-if="error" color="error" variant="subtle" :title="error" :actions="[{ label: '查看订单', to: '/orders', color: 'neutral', variant: 'outline' }]" />
       <USkeleton v-else-if="!detail" class="h-48 w-full" />
 
       <UCard v-else>
         <div class="space-y-6 text-center">
           <div>
             <p class="text-sm text-muted">
-              订单 {{ orderSns || sn }}<template v-if="countdown">
-                · 请在 {{ countdown }} 内完成支付
-              </template>
+              订单 {{ orderSns || sn }}
             </p>
-            <p class="mt-1.5 text-[34px] font-semibold text-(--lr-accent-text)">
+            <p class="mt-1.5 text-3xl font-semibold text-(--lr-accent-text)">
               {{ formatYuan(detail.price) }}
+            </p>
+            <p v-if="countdown" class="mt-1.5 text-sm text-muted">
+              请在 {{ countdown }} 内完成支付
             </p>
           </div>
 

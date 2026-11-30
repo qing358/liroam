@@ -15,11 +15,7 @@ defineProps<{ refund: RefundCaseView }>()
       <UBadge :label="refund.statusText" variant="subtle" />
     </div>
     <p class="text-sm text-muted">
-      {{ refund.cardPlanId === null ? '整张卡' : '加包' }}<template v-if="refund.refundFen">
-        · 退款金额 {{ formatFen(refund.refundFen) }}
-      </template><template v-if="refund.reason">
-        · {{ refund.reason }}
-      </template>
+      {{ [refund.cardPlanId === null ? '整张卡' : '加包', refund.refundFen ? `退款金额 ${formatFen(refund.refundFen)}` : '', refund.reason].filter(Boolean).join('，') }}
     </p>
     <ol class="space-y-3">
       <li v-for="(s, i) in refundProgress(refund).steps" :key="i" class="flex gap-3">

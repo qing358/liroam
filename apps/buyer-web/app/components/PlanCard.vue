@@ -11,7 +11,7 @@ defineProps<{ plan: Plan, to: string }>()
     :to="to"
     class="lr-press group flex flex-col gap-2 border border-muted bg-default p-3.5 hover:border-(--lr-primary) hover:bg-elevated"
   >
-    <p class="text-[26px] font-bold leading-tight text-highlighted">
+    <p class="text-2xl font-bold leading-tight text-highlighted">
       {{ planData(plan).value }}<small class="ml-0.5 text-sm font-semibold">{{ planData(plan).unit }}</small>
     </p>
     <div class="flex items-baseline justify-between gap-2">
