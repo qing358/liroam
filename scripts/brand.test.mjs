@@ -320,6 +320,20 @@ test('库里首页分类菜单占位与前端判定占位的是同一份', async
   assert.deepEqual(JSON.parse(written), MOCK_MENU_PLACEHOLDER);
 });
 
+test('买家端源码与静态资源不出现底层收单机构字样（拉卡拉 / lakala）', () => {
+  const ACQUIRER = /lakala|拉卡拉/i;
+  const buyerSideFiles = [
+    ...['src', 'public'].flatMap((d) => walk(path.join(uiRoot, 'buyer', d))),
+    ...buyerWebFiles,
+  ].filter((f) => TEXT.test(f) && !f.endsWith('config.local.js'));
+  const hits = buyerSideFiles.flatMap((file) =>
+    fs.readFileSync(file, 'utf8').split('\n').flatMap((line, i) =>
+      ACQUIRER.test(line) ? [`${path.relative(repoRoot, file)}:${i + 1}: ${line.trim().slice(0, 120)}`] : []));
+  assert.deepEqual(hits, []);
+  assert.ok(ACQUIRER.test('由拉卡拉提供支付服务'));
+  assert.ok(ACQUIRER.test('channel: LAKALA'));
+});
+
 test('闸本身：能抓到品牌名、上游图床与上游演示站部署地址', () => {
   const probe = (line) => BRAND.test(ALLOWED.reduce((s, re) => s.replace(re, ''), line));
   assert.ok(probe("title: 'lilishop'"));

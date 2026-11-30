@@ -549,11 +549,13 @@ class MpBuyerControllerTest {
 
     @Test
     void case7_publicConfigReturnsEmptyStringsByDefaultAndReadsSettingsOrEnvAndArticleRefs() throws Exception {
-        // 默认未配置时返回空串，绝不编造硬编码客服电话或时间
+        // 默认未配置时返回空串，绝不编造硬编码客服电话或时间；返回品牌名与半屏收银小程序 AppID
         mvc.perform(get("/buyer/liroam/mp/public-config"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=300")))
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.result.brandName").value("轻游"))
+                .andExpect(jsonPath("$.result.embeddedMpAppId").value("wx889424d565967811"))
                 .andExpect(jsonPath("$.result.supportHours").value(""))
                 .andExpect(jsonPath("$.result.supportPhone").value(""))
                 .andExpect(jsonPath("$.result.userAgreementArticleType").value("USER_AGREEMENT"))

@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.liroam.common.setting.Settings;
 import com.liroam.common.web.WebSurface;
+import com.liroam.payment.PaymentChannelStore;
 import com.liroam.shell.config.LiroamShellBridgeAutoConfiguration;
 
 import cn.lili.cache.Cache;
@@ -62,8 +63,8 @@ public class LiroamMpAutoConfiguration {
 
     @Bean
     MpPublicConfigService liroamMpPublicConfigService(Settings liroamSettings, Environment env,
-            JdbcClient liroamJdbcClient) {
-        return new MpPublicConfigService(liroamSettings, env, liroamJdbcClient);
+            JdbcClient liroamJdbcClient, ObjectProvider<PaymentChannelStore> channelStore) {
+        return new MpPublicConfigService(liroamSettings, env, liroamJdbcClient, channelStore.getIfAvailable());
     }
 
     @Bean

@@ -44,7 +44,7 @@ INSERT INTO lr_tmp_feature_seed (feature_key, title, enabled, note, sort_order) 
     ('pc-decoration',      'PC 装修',        1, '老买家端首页靠装修；新买家站上线后关闭', 100),
     ('mobile-decoration',  '移动装修',       0, '未引入 H5，新买家站不读装修', 101),
     ('feedback',           '意见反馈',       0, '首期由客服渠道承接', 102),
-    ('mini-program',       '小程序',         0, '未上小程序', 103),
+    ('mini-program',       '小程序',         1, '微信小程序购买站与发货管理', 103),
     ('sms-admin',          '短信管理',       0, '真短信接入后打开', 104),
     ('app-version',        'App 版本',       0, '无 App', 105),
     ('shell-distribution', '壳分销商品',     0, '佣金走自研佣金策略、佣金与提现，登记分销商品会算两次佣金，不建议打开', 110),
