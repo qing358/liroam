@@ -47,10 +47,27 @@ export interface OrderAction {
 const DETAIL: OrderAction = { key: 'detail', label: '订单详情', tone: 'outline' }
 const SHIPPED = new Set(['DELIVERED', 'PARTS_DELIVERED'])
 
-/** 订单上的按钮：待付款取消或支付；已付款的 eSIM（虚拟订单）看卡，实体卡（实物订单）发货后看物流。订单类型缺失按 eSIM 处理 */
-export function orderActions({ orderStatus, orderType }: { orderStatus: string, orderType?: string }): OrderAction[] {
+/**
+ * 是否走物流交付。只认卡形态 / 商品类型，不认壳 orderType（旅行卡履约强制 NORMAL）。
+ * form 优先；否则 goodsType=PHYSICAL_GOODS 视为实体卡；都缺省按非实体（eSIM）。
+ */
+export function orderShipsPhysically({ form, goodsType }: { form?: string, goodsType?: string } = {}): boolean {
+  if (form) return form === 'PHYSICAL'
+  return goodsType === 'PHYSICAL_GOODS'
+}
+
+/** 订单上的按钮：待付款取消或支付；已付款的 eSIM/软卡看卡，实体卡发货后看物流。形态缺失按 eSIM */
+export function orderActions({ orderStatus, form, goodsType }: {
+  orderStatus: string
+  form?: string
+  goodsType?: string
+  /** @deprecated 旅行卡强制 NORMAL，不能当形态；保留字段以免调用方解构报错 */
+  orderType?: string
+}): OrderAction[] {
   if (orderStatus === 'UNPAID') return [{ key: 'cancel', label: '取消订单', tone: 'outline' }, { key: 'pay', label: '去支付', tone: 'primary' }]
   if (orderStatus === 'CANCELLED') return [DETAIL]
-  if (orderType !== 'NORMAL') return [DETAIL, { key: 'cards', label: '查看卡', tone: 'soft' }]
-  return SHIPPED.has(orderStatus) ? [DETAIL, { key: 'logistics', label: '查看物流', tone: 'soft' }] : [DETAIL]
+  if (orderShipsPhysically({ form, goodsType })) {
+    return SHIPPED.has(orderStatus) ? [DETAIL, { key: 'logistics', label: '查看物流', tone: 'soft' }] : [DETAIL]
+  }
+  return [DETAIL, { key: 'cards', label: '查看卡', tone: 'soft' }]
 }

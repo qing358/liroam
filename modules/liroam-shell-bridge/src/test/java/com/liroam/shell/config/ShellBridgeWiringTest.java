@@ -48,6 +48,7 @@ import com.liroam.shell.goods.SelfStoreGoodsPublisher;
 import com.liroam.shell.goods.ShellSkuPriceWriter;
 import com.liroam.shell.logistics.ShellCourierTracking;
 import com.liroam.shell.member.ShellMemberPhones;
+import com.liroam.shell.order.BuyerOrderFormEnrichment;
 import com.liroam.shell.order.ShellPaidOrders;
 import com.liroam.shell.order.ShellShipping;
 import com.liroam.shell.order.OrderPaidFulfillmentListener;
@@ -119,7 +120,7 @@ class ShellBridgeWiringTest {
     @Test
     void shellHooksFillThePortsOfOwnModules() {
         runner().run(ctx -> {
-            assertThat(ctx).hasNotFailed().hasSingleBean(TradeIntoDbListener.class);
+            assertThat(ctx).hasNotFailed().hasSingleBean(TradeIntoDbListener.class).hasSingleBean(BuyerOrderFormEnrichment.class);
             assertThat(ctx.getBean(ShellOrderDelivery.class)).isInstanceOf(ShellShipping.class);
             assertThat(ctx.getBean(ShellPriceWriter.class)).isInstanceOf(ShellSkuPriceWriter.class);
             assertThat(ctx.getBean(ShellSkuDirectory.class)).isInstanceOf(ShellGoodsSkus.class);

@@ -1,18 +1,23 @@
 // 支付结果页的交付进度：壳订单状态 +（K4 合入后）按订单号取的卡投影；接口出口在 services/orders.ts、services/cards.ts
 import type { CardView } from '~/services/cards'
 import type { OrderDetail } from '~/services/orders'
+import { orderShipsPhysically } from '~/utils/orders'
 
 export interface OrderBrief {
   sn: string
-  /** 壳 OrderTypeEnum：NORMAL 实物（实体卡）、VIRTUAL 虚拟（eSIM / 软卡） */
+  /** 壳 OrderTypeEnum；旅行卡履约强制 NORMAL，不能当形态 */
   orderType: string
   orderStatus: string
   deliverStatus?: string
   paymentTime?: string
   items: { goodsName: string, num: number }[]
+  /** 卡形态 CardForm：PHYSICAL / ESIM / SOFT；列表/详情投影补齐 */
+  form?: string
+  /** 壳 GoodsTypeEnum；无 form 时 PHYSICAL_GOODS 视为实体卡 */
+  goodsType?: string
 }
 
-export type CardBrief = Pick<CardView, 'id' | 'displayName' | 'status'>
+export type CardBrief = Pick<CardView, 'id' | 'displayName' | 'status' | 'form'>
 
 export type StepState = 'done' | 'now' | 'todo'
 
@@ -42,13 +47,15 @@ export interface DeliveryProgress {
 const READY = new Set(['DELIVERED', 'IN_USE', 'SUSPENDED', 'EXPIRED'])
 const SHIPPED = new Set(['DELIVERED', 'COMPLETED'])
 
-export const toOrderBrief = ({ order, orderItems }: OrderDetail): OrderBrief => ({
+export const toOrderBrief = ({ order, orderItems, form, goodsType }: OrderDetail): OrderBrief => ({
   sn: order.sn,
   orderType: order.orderType,
   orderStatus: order.orderStatus,
   deliverStatus: order.deliverStatus,
   paymentTime: order.paymentTime,
   items: orderItems.map((i) => ({ goodsName: i.goodsName, num: i.num })),
+  form: form ?? order.form,
+  goodsType: goodsType ?? order.goodsType,
 })
 
 /** 壳时间「2026-11-28 20:31:00」→「11月28日 20:31」 */
@@ -62,8 +69,10 @@ const step = (label: string, state: StepState, detail?: string): DeliveryStep =>
 /** cards 为 null：K4 未就绪，只按订单状态显示、不分张数 */
 export function deliveryProgress(order: OrderBrief, cards: CardBrief[] | null): DeliveryProgress {
   const paid = step('已支付', 'done', paidAt(order.paymentTime))
+  const form = order.form ?? cards?.find((c) => c.form)?.form
+  const physical = orderShipsPhysically({ form, goodsType: order.goodsType })
 
-  if (order.orderType === 'NORMAL') {
+  if (physical) {
     const shipped = SHIPPED.has(order.orderStatus) || order.deliverStatus === 'DELIVERED'
     return {
       orderSn: order.sn,

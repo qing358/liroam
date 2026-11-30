@@ -84,6 +84,12 @@ public class OrderDetailVO implements Serializable {
     @Schema(description = "价格详情")
     private String priceDetail;
 
+    @Schema(description = "卡形态（CardForm：PHYSICAL / ESIM / SOFT）；旅行卡由壳挂接投影补齐，非订单表字段")
+    private String form;
+
+    @Schema(description = "商品类型聚合（GoodsTypeEnum）；含实体则为 PHYSICAL_GOODS，投影补齐")
+    private String goodsType;
+
     public OrderDetailVO(Order order, List<OrderItem> orderItems, List<OrderLog> orderLogs, Receipt receipt) {
         this.order = order;
         this.orderItems = orderItems;

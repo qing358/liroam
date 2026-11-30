@@ -1,5 +1,6 @@
 // 壳交易接口：新站只走「立即购买」（BUY_NOW），不展示购物车（集成方案 §2.4）
 import type { BuyerApi } from '~/utils/buyer-api'
+import { orderShipsPhysically } from '~/utils/orders'
 import type { ShellClientType } from '~/utils/terminal'
 
 export const BUY_NOW = 'BUY_NOW'
@@ -31,9 +32,9 @@ export interface Trade {
   sn: string
 }
 
-/** 实体卡等需要寄送的商品；壳 GoodsTypeEnum 里只有 VIRTUAL_GOODS / E_COUPON 不发货 */
+/** 实体卡等需要寄送的商品；与订单按钮同一套形态判定（orderShipsPhysically） */
 export function needsShipping(checkout: Checkout): boolean {
-  return checkout.skuList.some((s) => s.goodsSku.goodsType === 'PHYSICAL_GOODS')
+  return checkout.skuList.some((s) => orderShipsPhysically({ goodsType: s.goodsSku.goodsType }))
 }
 
 export const buyNow = (api: BuyerApi, skuId: string, num: number) =>

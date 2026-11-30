@@ -129,6 +129,12 @@ public class OrderSimpleVO {
     @Schema(description = "订单类型；取值参见 OrderTypeEnum")
     private String orderType;
 
+    @Schema(description = "卡形态（CardForm：PHYSICAL / ESIM / SOFT）；旅行卡由壳挂接投影补齐，非表字段")
+    private String form;
+
+    @Schema(description = "商品类型聚合（GoodsTypeEnum）；含实体则为 PHYSICAL_GOODS，投影补齐")
+    private String goodsType;
+
     @Schema(description = "配送方式；取值参见 DeliveryMethodEnum")
     private String deliveryMethod;
 

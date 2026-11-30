@@ -46,6 +46,7 @@ import com.liroam.shell.goods.ShellGoodsSkus;
 import com.liroam.shell.goods.ShellSkuPriceWriter;
 import com.liroam.shell.logistics.ShellCourierTracking;
 import com.liroam.shell.member.ShellMemberPhones;
+import com.liroam.shell.order.BuyerOrderFormEnrichment;
 import com.liroam.shell.order.ShellShipping;
 import com.liroam.shell.order.OrderPaidFulfillmentListener;
 import com.liroam.shell.order.PaidOrderCompensationScanner;
@@ -158,6 +159,12 @@ public class LiroamShellBridgeAutoConfiguration {
             FulfillmentRules liroamFulfillmentRules, TopUpIntents liroamTopUpIntents, OrderLineSnapshots liroamOrderLineSnapshots) {
         return new TradeIntoDbListener(new TradeOrderPreparation(orderItemService, liroamSkuBindings, liroamFulfillmentRules, liroamTopUpIntents,
                 liroamOrderLineSnapshots));
+    }
+
+    /** 买家订单列表/详情只增 form、goodsType，供买家站按卡形态分叉查看卡/物流 */
+    @Bean
+    BuyerOrderFormEnrichment liroamBuyerOrderFormEnrichment(SkuBindings liroamSkuBindings, ShellSkuDirectory liroamShellGoodsSkus) {
+        return new BuyerOrderFormEnrichment(liroamSkuBindings, liroamShellGoodsSkus);
     }
 
     @Bean

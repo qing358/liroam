@@ -76,36 +76,46 @@ describe('订单页签写在地址里', () => {
   })
 })
 
-describe('订单可用操作（状态 + 实物 / 虚拟 → 按钮）', () => {
-  const keys = (orderStatus: string, orderType: string) => orderActions({ orderStatus, orderType }).map((a) => `${a.key}:${a.tone}`)
+describe('订单可用操作（状态 + 卡形态 → 按钮）', () => {
+  const keys = (orderStatus: string, form?: string) => orderActions({ orderStatus, form }).map((a) => `${a.key}:${a.tone}`)
 
-  it('待付款：取消订单与去支付，去支付是主按钮', () => {
-    expect(keys('UNPAID', 'VIRTUAL')).toEqual(['cancel:outline', 'pay:primary'])
-    expect(keys('UNPAID', 'NORMAL')).toEqual(['cancel:outline', 'pay:primary'])
+  it('待付款：取消订单与去支付，去支付是主按钮（形态无关）', () => {
+    expect(keys('UNPAID', 'ESIM')).toEqual(['cancel:outline', 'pay:primary'])
+    expect(keys('UNPAID', 'PHYSICAL')).toEqual(['cancel:outline', 'pay:primary'])
   })
 
   it('已关闭：只有订单详情', () => {
-    expect(keys('CANCELLED', 'VIRTUAL')).toEqual(['detail:outline'])
+    expect(keys('CANCELLED', 'ESIM')).toEqual(['detail:outline'])
   })
 
-  it('eSIM（虚拟订单）：已付款后一律是查看卡，不出查看物流', () => {
-    for (const status of ['PAID', 'UNDELIVERED', 'DELIVERED', 'COMPLETED']) expect(keys(status, 'VIRTUAL'), status).toEqual(['detail:outline', 'cards:soft'])
+  it('eSIM / 软卡：壳 orderType 即使是 NORMAL，已付款后一律查看卡，不出查看物流', () => {
+    for (const form of ['ESIM', 'SOFT'] as const) {
+      for (const status of ['PAID', 'UNDELIVERED', 'DELIVERED', 'COMPLETED']) {
+        expect(keys(status, form), `${form}/${status}`).toEqual(['detail:outline', 'cards:soft'])
+      }
+    }
   })
 
-  it('实体卡（实物订单）：已发货才有查看物流，没发货只有详情，也没有查看卡', () => {
-    expect(keys('DELIVERED', 'NORMAL')).toEqual(['detail:outline', 'logistics:soft'])
-    expect(keys('PARTS_DELIVERED', 'NORMAL')).toEqual(['detail:outline', 'logistics:soft'])
-    expect(keys('UNDELIVERED', 'NORMAL')).toEqual(['detail:outline'])
-    expect(keys('COMPLETED', 'NORMAL')).toEqual(['detail:outline'])
+  it('实体卡：已发货才有查看物流，没发货只有详情，也没有查看卡', () => {
+    expect(keys('DELIVERED', 'PHYSICAL')).toEqual(['detail:outline', 'logistics:soft'])
+    expect(keys('PARTS_DELIVERED', 'PHYSICAL')).toEqual(['detail:outline', 'logistics:soft'])
+    expect(keys('UNDELIVERED', 'PHYSICAL')).toEqual(['detail:outline'])
+    expect(keys('COMPLETED', 'PHYSICAL')).toEqual(['detail:outline'])
   })
 
-  it('订单类型缺失时按 eSIM 处理', () => {
+  it('形态缺失时按 eSIM 处理（不看壳 orderType）', () => {
+    expect(orderActions({ orderStatus: 'DELIVERED', orderType: 'NORMAL' }).map((a) => a.key)).toEqual(['detail', 'cards'])
     expect(orderActions({ orderStatus: 'DELIVERED' }).map((a) => a.key)).toEqual(['detail', 'cards'])
+  })
+
+  it('商品类型 PHYSICAL_GOODS 可代替 form 判定实体卡', () => {
+    expect(orderActions({ orderStatus: 'DELIVERED', goodsType: 'PHYSICAL_GOODS' }).map((a) => a.key)).toEqual(['detail', 'logistics'])
+    expect(orderActions({ orderStatus: 'DELIVERED', goodsType: 'VIRTUAL_GOODS', orderType: 'NORMAL' }).map((a) => a.key)).toEqual(['detail', 'cards'])
   })
 
   it('按钮文案固定', () => {
     expect(orderActions({ orderStatus: 'UNPAID' }).map((a) => a.label)).toEqual(['取消订单', '去支付'])
-    expect(orderActions({ orderStatus: 'DELIVERED', orderType: 'NORMAL' }).map((a) => a.label)).toEqual(['订单详情', '查看物流'])
-    expect(orderActions({ orderStatus: 'DELIVERED' }).map((a) => a.label)).toEqual(['订单详情', '查看卡'])
+    expect(orderActions({ orderStatus: 'DELIVERED', form: 'PHYSICAL' }).map((a) => a.label)).toEqual(['订单详情', '查看物流'])
+    expect(orderActions({ orderStatus: 'DELIVERED', form: 'ESIM' }).map((a) => a.label)).toEqual(['订单详情', '查看卡'])
   })
 })

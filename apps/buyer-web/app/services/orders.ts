@@ -16,8 +16,12 @@ export interface OrderSummary {
   createTime: string
   orderStatus: string
   payStatus: string
-  /** 壳 OrderTypeEnum：NORMAL 实物（实体卡）、VIRTUAL 虚拟（eSIM / 软卡） */
+  /** 壳 OrderTypeEnum；旅行卡履约强制 NORMAL，不能当形态 */
   orderType?: string
+  /** 卡形态 CardForm：PHYSICAL / ESIM / SOFT（投影补齐） */
+  form?: string
+  /** 壳 GoodsTypeEnum；无 form 时 PHYSICAL_GOODS 视为实体卡 */
+  goodsType?: string
   orderItems: OrderItem[]
 }
 
@@ -30,7 +34,7 @@ export interface OrderDetail {
   order: {
     sn: string
     tradeSn: string
-    /** 壳 OrderTypeEnum：NORMAL 实物（实体卡）、VIRTUAL 虚拟（eSIM / 软卡） */
+    /** 壳 OrderTypeEnum；旅行卡履约强制 NORMAL，不能当形态 */
     orderType: string
     orderStatus: string
     deliverStatus?: string
@@ -41,11 +45,17 @@ export interface OrderDetail {
     freightPrice: number
     logisticsName?: string
     logisticsNo?: string
+    /** 卡形态；与详情根上 form 同口径，投影只增 */
+    form?: string
+    goodsType?: string
   }
   orderItems: { sn: string, goodsName: string, num: number, goodsPrice: number, subTotal?: number }[]
   orderStatusValue: string
   paymentMethodValue?: string
   allowOperationVO?: { cancel?: boolean, pay?: boolean, showLogistics?: boolean }
+  /** 卡形态 CardForm（投影补齐，与列表同口径） */
+  form?: string
+  goodsType?: string
 }
 
 const PAGE_SIZE = 10
