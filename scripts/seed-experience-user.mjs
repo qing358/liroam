@@ -726,17 +726,24 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
 
     // 7. 实体 SIM 卡顺丰已发货物流单
     if (!hasCard((c) => c.form === 'PHYSICAL' && Boolean(c.logisticsNo))) {
-      const ord7 = await buyAndPay(mainUser.client, skuUsPhysical.shell_sku_id, { shippingAddressId: defaultAddr.id });
-      const [card7] = await waitForCardsOfOrder(mainUser.client, ord7.orderSn, ['PROVISIONED']);
+      let targetPhysical = existingDetails.find((c) => c.form === 'PHYSICAL' && !c.logisticsNo);
+      let targetOrderSn = targetPhysical?.orderSn;
+      if (!targetPhysical) {
+        const ord7 = await buyAndPay(mainUser.client, skuUsPhysical.shell_sku_id, { shippingAddressId: defaultAddr.id });
+        targetOrderSn = ord7.orderSn;
+        [targetPhysical] = await waitForCardsOfOrder(mainUser.client, targetOrderSn, ['PROVISIONED'], 35000);
+      } else if (targetPhysical.status !== 'PROVISIONED') {
+        [targetPhysical] = await waitForCardsOfOrder(mainUser.client, targetOrderSn, ['PROVISIONED'], 45000);
+      }
       const logisticsRows = queryReadOnlyTsv("SELECT id, name FROM li_logistics WHERE delete_flag = 0 AND (name LIKE '%顺丰%' OR disabled = 'OPEN') LIMIT 1;");
       const sfId = logisticsRows[0]?.id || 'LOG-SF';
       const sfName = logisticsRows[0]?.name || '顺丰速运';
-      await mgrApi.post(`/manager/liroam/cards/${card7.id}/shipment`, {
+      await mgrApi.post(`/manager/liroam/cards/${targetPhysical.id}/shipment`, {
         logisticsId: String(sfId),
         logisticsName: sfName,
         logisticsNo: 'SF168800202601',
       });
-      await waitForCardsOfOrder(mainUser.client, ord7.orderSn, ['DELIVERED']);
+      await waitForCardsOfOrder(mainUser.client, targetOrderSn, ['DELIVERED']);
     }
 
     // 8. 待支付订单 + 主动取消订单

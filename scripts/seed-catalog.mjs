@@ -497,13 +497,15 @@ async function ensureRegionGroupsAndHot(mgrApi, regionsByProduct) {
 
 async function ensurePoolStock(mgrApi, supplierId, cardProductIds, minAvailable = 60) {
   for (const productId of cardProductIds) {
-    const csv = ['iccid'];
-    for (let i = 1; i <= minAvailable; i += 1) {
-      csv.push(`89852${String(productId).padStart(6, '0')}9${String(i).padStart(7, '0')}`);
+    for (const [formName, digit] of [['ESIM', '9'], ['PHYSICAL', '8']]) {
+      const csv = ['iccid'];
+      for (let i = 1; i <= minAvailable; i += 1) {
+        csv.push(`89852${String(productId).padStart(6, '0')}${digit}${String(i).padStart(7, '0')}`);
+      }
+      const form = new FormData();
+      form.append('file', new Blob([csv.join('\n')]), `pool-${productId}-${formName}.csv`);
+      await mgrApi.post(`/manager/liroam/cards/pool/import?supplierId=${supplierId}&cardProductId=${productId}&form=${formName}`, form);
     }
-    const form = new FormData();
-    form.append('file', new Blob([csv.join('\n')]), `pool-${productId}.csv`);
-    await mgrApi.post(`/manager/liroam/cards/pool/import?supplierId=${supplierId}&cardProductId=${productId}`, form);
   }
 }
 
