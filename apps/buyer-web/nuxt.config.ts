@@ -23,8 +23,13 @@ export default defineNuxtConfig({
   // 只有浅色主题：关闭 Nuxt UI 的明暗切换
   ui: { colorMode: false },
 
-  // 图标只用本地 @iconify-json/lucide，不请求远程图标服务
-  icon: { serverBundle: 'local', clientBundle: { scan: true }, provider: 'none', fallbackToApi: false },
+  // 图标只用本地 @iconify-json/lucide，不请求远程图标服务；扫描要含 .ts，菜单与话题的图标名写在 utils/ 与 services/ 里（默认只扫 vue）
+  icon: {
+    serverBundle: 'local',
+    clientBundle: { scan: { globInclude: ['**/*.{vue,jsx,tsx,md,mdc,mdx,ts}'] } },
+    provider: 'none',
+    fallbackToApi: false,
+  },
 
   // 不加载任何远程字体，走 main.css 的系统字体栈
   fonts: { providers: { google: false, googleicons: false, bunny: false, fontshare: false, fontsource: false, adobe: false } },

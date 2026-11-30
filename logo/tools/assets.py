@@ -2,6 +2,7 @@
 
 色值只取 logo/README.md 色值表与前端主题令牌表，图形标与组合标直接复用 logo/svg/ 的路径，不另画一套。
 输出写进各前端 public/liroam/ 与 deploy/dev-assets/verification/，库里的装修与会员数据用站内相对路径引用。
+新买家站（apps/buyer-web/public/decorate/）的封面、首页横幅与楼层竖幅是无字图案：不含任何 text，文案由页面渲染。
 重建：python3 logo/tools/assets.py（滑块素材需要 rsvg-convert 与 ImageMagick convert）。
 """
 
@@ -278,6 +279,49 @@ def slider_piece(index):
     return svg(60, 60, body, "验证码滑块")
 
 
+BUYER_DECORATE = "apps/buyer-web/public/decorate"
+# 新买家站目的地封面（4:3，无字）：文件名与 apps/buyer-web/app/utils/destination-cover.ts 一一对应
+BUYER_COVERS = ["jp", "kr", "th", "eu", "us", "sea", "hk", "anz", "global", "asia", "america"]
+
+
+def cover(index):
+    w, h, u = 400, 300, 20
+    ink = index % 2 == 0
+    shift = (index * 23) % 70
+    dot = [C["sunlight"], C["sunrise"], C["sunlight"]][index % 3]
+    body = f'<rect width="{w}" height="{h}" fill="{C["ink" if ink else "teal"]}"/>'
+    body += route(w * 0.30 + shift * 0.5, -u, h * 0.30 + (index % 3) * 14, w + u, u, C["teal"] if ink else C["hover"])
+    body += route(w * 0.56 + shift * 0.4, -u, h * 0.52 + (index % 4) * 8, w - 3 * u, u * 0.7, C["light3"] if ink else C["light5"], dot)
+    body += route(w * 0.82 - shift * 0.2, -u, h * 0.22 + (index % 2) * 20, w + u, u * 0.45, C["light7"] if ink else C["light8"])
+    return svg(w, h, body, "轻游目的地封面")
+
+
+def cover_placeholder():
+    w, h = 400, 300
+    body = f'<rect width="{w}" height="{h}" fill="{C["mist"]}"/>' + mark(w / 2 - 70 * 368.82 / 400, 80, 140, C["light5"], C["light5"])
+    return svg(w, h, body, "轻游封面占位")
+
+
+def hero_art():
+    w, h = 1200, 420
+    u = h / 14
+    body = f'<rect width="{w}" height="{h}" fill="{C["ink"]}"/>'
+    body += route(w * 0.52, -u, h * 0.34, w + u, u, C["teal"])
+    body += route(w * 0.64, -u, h * 0.56, w - 4 * u, u * 0.8, C["light3"], C["sunlight"])
+    body += route(w * 0.76, -u, h * 0.22, w + u, u * 0.6, C["hover"])
+    body += route(w * 0.88, -u, h * 0.70, w - 2 * u, u * 0.4, C["light7"])
+    return svg(w, h, body, "轻游首页图案")
+
+
+def floor_art():
+    w, h, u = 480, 720, 40
+    body = f'<rect width="{w}" height="{h}" fill="{C["ink"]}"/>'
+    body += route(w * 0.30, -u, h * 0.46, w + u, u, C["teal"])
+    body += route(w * 0.56, -u, h * 0.62, w - 3 * u, u * 0.7, C["light3"], C["sunlight"])
+    body += route(w * 0.80, -u, h * 0.30, w + u, u * 0.5, C["light7"])
+    return svg(w, h, body, "轻游楼层竖幅")
+
+
 def write(rel_dirs, name, content):
     for rel in rel_dirs:
         out = REPO / rel / name
@@ -318,6 +362,13 @@ def main():
     write(decorate, "floor-banner.svg", floor_banner())
     write(decorate, "hotzone.svg", hotzone())
     write(decorate, "video-cover.svg", banner(1280, 720, "ink", "三步开通 eSIM", "下单付款 → 扫码安装 → 落地开网"))
+
+    buyer_web = [BUYER_DECORATE]
+    for i, slug in enumerate(BUYER_COVERS):
+        write(buyer_web, f"goods-{slug}.svg", cover(i))
+    write(buyer_web, "goods-placeholder.svg", cover_placeholder())
+    write(buyer_web, "banner-1.svg", hero_art())
+    write(buyer_web, "floor-banner.svg", floor_art())
 
     member = ["shop/lilishop-ui/buyer/public/liroam/member", "shop/lilishop-ui/manager/public/liroam/member"]
     for i in range(4):

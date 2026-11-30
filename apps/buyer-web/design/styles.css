@@ -12,9 +12,11 @@
   --line-soft: color-mix(in srgb, var(--lr-ink) 7%, white);
   --bg: white;
   --bg-soft: color-mix(in srgb, var(--lr-ink) 3%, white);
-  /* 与 app/assets/css/main.css --ui-radius 对齐：块/面板/输入/按钮直角（0）；勿用胶囊；仅圆点可圆 */
-  --radius: 0;
-  --radius-sm: 0;
+  /* 半径阶梯，与 app/assets/css/main.css 同值：块/面板/输入/按钮直角（block）；徽标、提示条、状态标签 4px（tip）；勿用胶囊；仅圆点可圆 */
+  --lr-radius-block: 0;
+  --lr-radius-tip: 4px;
+  --radius: var(--lr-radius-block);
+  --radius-sm: var(--lr-radius-block);
   --shadow: 0 1px 2px color-mix(in srgb, var(--lr-ink) 8%, transparent), 0 4px 16px color-mix(in srgb, var(--lr-ink) 6%, transparent);
   --font: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', Inter, system-ui, sans-serif;
 }
@@ -82,6 +84,20 @@ main { padding: 16px 0 96px; }
 .actionbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: white; border-top: 1px solid var(--line-soft); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; }
 @media (min-width: 1024px) { .actionbar { display: none; } }
 
+/* 用户中心外壳：PC（md 起）左菜单 + 右内容，手机只显示右内容（对应 AccountShell） */
+.shell-aside { display: none; }
+.shell-counts { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 12px 0; }
+.shell-counts a { display: block; color: var(--text); }
+.shell-counts b { display: block; font-size: 18px; }
+.shell-nav a { transition: background-color 120ms ease; }
+.shell-nav a:hover { background: var(--bg-soft); }
+.shell-nav a.on { color: var(--lr-primary); background: var(--bg-soft); font-weight: 600; box-shadow: inset 2px 0 0 var(--lr-primary); }
+@media (min-width: 768px) {
+  .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .shell-aside { display: block; position: sticky; top: 88px; }
+  .shell-aside > * + * { margin-top: 12px; }
+}
+
 /* 页脚 */
 .footer { background: var(--lr-ink); color: color-mix(in srgb, white 72%, var(--lr-ink)); padding: 40px 0 24px; font-size: 13px; display: none; }
 .footer h4 { color: white; font-size: 14px; margin-bottom: 12px; }
@@ -112,11 +128,11 @@ main { padding: 16px 0 96px; }
 @media (min-width: 1024px) { .section { margin-top: 48px; } .section-title { margin-bottom: 20px; } }
 
 /* 徽标与标签 */
-.badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 0; font-size: 12px; font-weight: 500; background: var(--line-soft); color: var(--text-2); white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--lr-radius-tip); font-size: 12px; font-weight: 500; background: var(--line-soft); color: var(--text-2); white-space: nowrap; }
 .badge-primary { background: var(--lr-mist); color: var(--lr-primary-active); }
 .badge-solid { background: var(--lr-primary); color: white; }
 .badge-accent { background: var(--lr-accent-light-9); color: var(--lr-accent-text); }
-.tag { font-size: 12px; color: var(--text-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; line-height: 20px; white-space: nowrap; }
+.tag { font-size: 12px; color: var(--text-2); border: 1px solid var(--line); border-radius: var(--lr-radius-tip); padding: 0 6px; line-height: 20px; white-space: nowrap; }
 
 /* 目的地代码圆标（不用旗帜图与 emoji） */
 .code { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; letter-spacing: .02em; background: var(--lr-mist); color: var(--lr-primary-active); flex: none; }
@@ -219,7 +235,7 @@ main { padding: 16px 0 96px; }
 .tl.done::after { background: var(--lr-primary); }
 
 /* 提示条 */
-.notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--lr-mist); color: var(--lr-primary-active); font-size: 14px; }
+.notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--lr-radius-tip); background: var(--lr-mist); color: var(--lr-primary-active); font-size: 14px; }
 .notice-accent { background: var(--lr-accent-light-9); color: var(--lr-ink); }
 .notice-accent .icon { color: var(--lr-accent-text); }
 

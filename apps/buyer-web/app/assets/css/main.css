@@ -3,19 +3,22 @@
 
 @theme static {
   --font-sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* 块级直角：把 Tailwind 半径阶梯焊死为 0（Nuxt UI 也按 --ui-radius 派生） */
-  --radius-xs: 0;
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --radius-2xl: 0;
-  --radius-3xl: 0;
-  --radius-4xl: 0;
+  /* 半径阶梯（SSOT；design/styles.css 同值）：块与控件 block = 0，提示类小件（徽标、提示条、toast、tooltip、状态标签）tip = 4px */
+  --lr-radius-block: 0;
+  --lr-radius-tip: 4px;
+  /* 把 Tailwind 半径阶梯焊到块令牌（Nuxt UI 也按 --ui-radius 派生） */
+  --radius-xs: var(--lr-radius-block);
+  --radius-sm: var(--lr-radius-block);
+  --radius-md: var(--lr-radius-block);
+  --radius-lg: var(--lr-radius-block);
+  --radius-xl: var(--lr-radius-block);
+  --radius-2xl: var(--lr-radius-block);
+  --radius-3xl: var(--lr-radius-block);
+  --radius-4xl: var(--lr-radius-block);
 }
 
 /* 颜色唯一来源是 brand/theme.css 的 --lr-* 令牌；选择器与 theme.css 同权重并在其后加载，压过 Nuxt UI 默认值。
- * 块/面板/输入/按钮：直角（--ui-radius: 0）。状态圆点、步骤序号、DestinationCode 可显式用 rounded-full。
+ * 块/面板/输入/按钮：直角（--ui-radius 取块令牌）；提示类小件在 app.config.ts 里取 --lr-radius-tip。状态圆点、步骤序号、DestinationCode 可显式用 rounded-full。
  * 勿改下方 --ui-primary 等映射目标。 */
 html:root {
   --ui-primary: var(--lr-primary);
@@ -23,7 +26,20 @@ html:root {
   --ui-text-highlighted: var(--lr-ink);
   --ui-bg-accented: var(--lr-mist);
   --ui-bg-inverted: var(--lr-ink);
-  --ui-radius: 0;
+  --ui-radius: var(--lr-radius-block);
+}
+
+/* 页面切换：只淡入（旧页立即移除），120ms；减少动效偏好下关闭。单根页面模板由 test/unit/ui-foundation.test.ts 保证 */
+.lr-page-enter-active {
+  transition: opacity 120ms ease;
+}
+.lr-page-enter-from {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lr-page-enter-active {
+    transition: none;
+  }
 }
 
 /* 可点瓦片：hover 边色；active 微压；禁用勿加 */

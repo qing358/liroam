@@ -2,7 +2,8 @@ export default defineAppConfig({
   ui: {
     // 主色实际取 main.css 里的 --ui-primary（品牌令牌）；这里只决定 Nuxt UI 生成的辅助色阶
     colors: { primary: 'teal', neutral: 'slate' },
-    // 块级直角：覆盖组件默认 rounded-*，避免只降 --ui-radius 仍被 slot 类撑出圆角
+    // 块级直角：覆盖组件默认 rounded-*，避免只降 --ui-radius 仍被 slot 类撑出圆角；
+    // 提示类小件（badge、alert、toast、tooltip）取 main.css 的 --lr-radius-tip
     button: {
       slots: {
         base: 'rounded-none',
@@ -28,9 +29,19 @@ export default defineAppConfig({
         footer: 'rounded-none',
       },
     },
+    // 字号档自带 rounded-*，会盖过 slots.base，所以每档都写
     badge: {
       slots: {
-        base: 'rounded-none',
+        base: 'rounded-(--lr-radius-tip)',
+      },
+      variants: {
+        size: {
+          xs: { base: 'rounded-(--lr-radius-tip)' },
+          sm: { base: 'rounded-(--lr-radius-tip)' },
+          md: { base: 'rounded-(--lr-radius-tip)' },
+          lg: { base: 'rounded-(--lr-radius-tip)' },
+          xl: { base: 'rounded-(--lr-radius-tip)' },
+        },
       },
     },
     select: {
@@ -56,7 +67,17 @@ export default defineAppConfig({
     },
     alert: {
       slots: {
-        root: 'rounded-none',
+        root: 'rounded-(--lr-radius-tip)',
+      },
+    },
+    toast: {
+      slots: {
+        root: 'rounded-(--lr-radius-tip)',
+      },
+    },
+    tooltip: {
+      slots: {
+        content: 'rounded-(--lr-radius-tip)',
       },
     },
     empty: {

@@ -52,6 +52,26 @@
   </div>`;
   document.body.prepend(header);
 
+  if (b.shell) {
+    // 用户中心外壳（AccountShell）：PC 左菜单 + 右内容，手机透传；b.shell 为当前菜单项
+    const items = [['cards', '我的卡', '09-cards.html', 'sim'], ['orders', '我的订单', '13-orders.html', 'order'], ['claim', '认领渠道订单', '19-claim.html', 'link'], ['commission', '我的佣金', '20-commission.html', 'wallet'], ['messages', '消息', '', 'bell'], ['addresses', '收货地址', '', 'pin'], ['security', '账号与安全', '', 'lock'], ['help', '帮助与客服', '15-help.html', 'help']];
+    const main = document.querySelector('main');
+    const inner = main.firstElementChild;
+    const shell = document.createElement('div');
+    shell.className = 'container shell';
+    shell.innerHTML = `<aside class="shell-aside">
+      <div class="card row"><span class="code code-lg">${icon('user')}</span><div class="grow"><b>138****5678</b><p class="muted">轻游会员</p></div></div>
+      <div class="card shell-counts"><a href="09-cards.html"><b class="num">4</b><span class="muted">我的卡</span></a><a href="13-orders.html"><b class="num">1</b><span class="muted">待付款</span></a><a><b class="num">2</b><span class="muted">未读消息</span></a></div>
+      <nav class="list shell-nav">${items.map(([k, t, h, i]) => `<a${h ? ` href="${h}"` : ''} class="${b.shell === k ? 'on' : ''}">${icon(i)}${t}${k === 'messages' ? '<span class="badge badge-accent" style="margin-left:auto">2</span>' : ''}</a>`).join('')}</nav>
+      <a class="btn btn-outline btn-block">退出登录</a>
+    </aside><section class="shell-main"></section>`;
+    const section = shell.querySelector('.shell-main');
+    section.className = `shell-main ${inner.className.replace('container', '').trim()}`;
+    if (inner.getAttribute('style')) section.setAttribute('style', inner.getAttribute('style'));
+    while (inner.firstChild) section.append(inner.firstChild);
+    main.replaceChildren(shell);
+  }
+
   if (b.tab) {
     const tabs = [['index', '选卡', 'globe', '01-home.html'], ['cards', '我的卡', 'sim', '09-cards.html'], ['help', '帮助', 'help', '15-help.html'], ['me', '我的', 'user', '18-account.html']];
     const bar = document.createElement('nav');
@@ -66,12 +86,12 @@
     f.innerHTML = `<div class="container">
       <div class="cols4">
         <div><img src="../../../../logo/svg/liroam-horizontal-reverse.svg" alt="轻游" style="height:30px"><p style="margin-top:12px">按目的地选购出境旅行通信卡，eSIM 付款后在线发码，每张卡用量随时可查。</p></div>
-        <div><h4>选购指南</h4><a>如何选套餐</a><a>eSIM 与实体卡</a><a>设备兼容说明</a><a>常见问题</a></div>
-        <div><h4>开卡与使用</h4><a>激活码使用</a><a>开卡进度查询</a><a>实名认证</a><a>境外上网设置</a></div>
-        <div><h4>续费与加包</h4><a>续费说明</a><a>加包说明</a><a>用量查询</a><a>到期提醒</a></div>
-        <div><h4>售后服务</h4><a>退款说明</a><a>实体卡配送</a><a>渠道订单认领</a><a>联系客服</a></div>
+        <div><h4>选购指南</h4><a href="02-destinations.html">选目的地</a><a href="16-devices.html">设备兼容</a><a href="15-help.html">常见问题</a></div>
+        <div><h4>开卡与使用</h4><a href="15-help.html">安装与开卡</a><a href="15-help.html">境外上网设置</a></div>
+        <div><h4>续费与加包</h4><a href="15-help.html">用量与加包</a><a href="09-cards.html">我的卡</a></div>
+        <div><h4>售后服务</h4><a href="15-help.html">退款与售后</a><a href="15-help.html">渠道订单认领</a><a href="13-orders.html">我的订单</a></div>
       </div>
-      <div class="legal"><span>想象智能（济南）有限公司 · 用户协议 · 隐私政策</span><span class="anno-note">备案号与经营许可证号上线前按证照填写</span></div>
+      <div class="legal"><span>© 2026 想象智能（济南）有限公司 | 轻游 Liroam</span><span class="anno-note">备案号与经营许可证号上线前按证照填写</span></div>
     </div>`;
     document.body.append(f);
   }

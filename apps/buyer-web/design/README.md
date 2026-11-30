@@ -9,12 +9,12 @@
 - 颜色只引用品牌令牌 `shop/lilishop-ui/brand/theme.css` 的 `--lr-*`；中性色（正文二三级、分隔线、浅底）由夜航墨与白混合得到，不写色值。状态色不用红绿：进行中用漫游青，需注意用日出橙文字版，结束用中性灰。
 - 字体：系统字体栈，PingFang SC / Noto Sans SC 优先，数字等宽；不从远程字体服务加载。
 - 图标：`kit.js` 里是示意线稿，实现用 lucide 同名图标（`@iconify-json/lucide` 本地打包）。
-- 目的地用两字母代码圆标（区域与全球用夜航墨底、日光黄字），不用旗帜图与 emoji。封面叠图例外（档 A，2026-11-29）：`public/decorate/goods-*.svg` 经 `app/utils/destination-cover.ts` 映射，未映射走 placeholder；首页 hero 叠 `banner-1.svg`。
+- 目的地用两字母代码圆标（区域与全球用夜航墨底、日光黄字），不用旗帜图与 emoji。封面是例外（第二轮改为无字品牌图案）：`public/decorate/goods-*.svg` 由 `logo/tools/assets.py` 生成，不含任何文字，经 `app/utils/destination-cover.ts` 映射（精确国家码、区域规则、大洲兜底，最后才是 placeholder）；首页 hero 右侧用 `banner-1.svg`，楼层竖幅用 `floor-banner.svg`。封面替代圆标、缩略图与名称的三重标记，有封面的地方不再同时出现圆标。
 - 橙色虚线框与小字为设计标注，只说明数据来源与分支，不进实现。
 
 ## 信息架构与路由
 
-手机：底部四个标签「选卡 / 我的卡 / 帮助 / 我的」，下单与详情页换成顶部返回栏，并在底部固定操作条。PC：顶栏「选目的地 / 我的卡 / 订单 / 帮助中心」加右侧账户，底部深色页脚。
+手机：底部四个标签「选卡 / 我的卡 / 帮助 / 我的」，下单与详情页换成顶部返回栏，并在底部固定操作条。PC：顶栏「选目的地 / 我的卡 / 订单 / 帮助中心」加右侧账户，底部深色页脚（简介加四列链接：选购指南、开卡与使用、续费与加包、售后服务，链接只指向 `/esim`、`/cards`、`/orders` 和帮助分类，来源 `app/utils/footer.ts`）。
 
 | 稿 | 页面 | 路由 | 渲染 | 主要数据 |
 |----|------|------|------|----------|
@@ -35,18 +35,26 @@
 | 15 | 帮助中心 | `/help` | SSR | 壳文章分类与文章；客服方式为运营配置 |
 | 16 | 设备兼容 | `/help/devices` | SSR | 壳文章（机型清单由运营维护） |
 | 17 | 帮助文章 | `/help/[id]` | SSR | 壳文章 |
-| 18 | 我的 | `/account` | 客户端 | 资料、消息、地址、安全；我的佣金只对分销员显示 |
+| 18 | 我的 | `/account` | 客户端 | 只有手机用：计数加菜单列表；PC（768 起）直接进 `/cards`。我的佣金只对分销员显示 |
 | 19 | 认领渠道订单 | `/account/claim` | 客户端 | 渠道认领接口 |
 | 20 | 我的佣金 | `/account/commission` | 客户端 | 佣金台账、提现申请与记录、推广链接 |
 | 21 | 空态、异常与抽屉 | — | — | 无卡、搜不到、404、功能未开放（K1）、网络异常、加载骨架、筛选抽屉 |
 
 不做的入口：购物车、店铺、优惠券、秒杀、积分、评价、收藏、足迹、礼品卡（集成方案 §2.5）。
 
+## 用户中心外壳
+
+`/cards`、`/orders`、`/account/*` 在 PC（768 起）共用左菜单加右内容的外壳（稿 09、10、13、14、19、20 已带外壳；`kit.js` 的 `data-shell` 注入），URL 不变。壳是 `app/components/AccountShell.vue`，放在 `layouts/default.vue` 里，页面用 `definePageMeta({ middleware: 'auth', account: true, accountTitle: '标题' })` 入壳；菜单项与高亮来自 `app/utils/account-nav.ts`（手机 `/account` 列表同源）。手机不显示左菜单，也不做抽屉。流程页（加包、退款、结算、支付、登录）不入壳。
+
+## 反馈与过渡
+
+顶部导航进度条（品牌主色，2px，`NuxtLoadingIndicator`）；页面切换只做 120ms 淡入，减少动效偏好下关闭。页面模板必须单根。
+
 ## 组件对应（Nuxt UI 4）
 
 | 设计稿 | Nuxt UI |
 |--------|---------|
-| 页头、标签栏、页脚 | `UHeader`、自写标签栏（固定底部）、`UFooter` |
+| 页头、标签栏、页脚 | `UHeader`、自写标签栏（固定底部）、自写页脚（`layouts/default.vue`） |
 | 目的地搜索与联想 | `UInputMenu`（服务端搜索） |
 | 天数分段、tabs | `UTabs` |
 | 筛选 chip | `UButton` 的 `variant` 切换；手机筛选为 `UDrawer`，PC 为 `UModal` |
@@ -58,7 +66,7 @@
 | 提示条 | `UAlert` |
 | 骨架 | `USkeleton` |
 
-主题：`app.config.ts` 的 `ui.colors.primary` 指向由令牌生成的色阶；`main.css` 把 `--ui-primary` 设为 `var(--lr-primary)`、`--ui-text` 设为 `var(--lr-ink)`，只开浅色模式。半径：块/面板/输入/按钮直角（`--ui-radius: 0`）；搜索/分段/筛选不做胶囊；仅状态圆点与 DestinationCode 保持圆形。
+主题：`app.config.ts` 的 `ui.colors.primary` 指向由令牌生成的色阶；`main.css` 把 `--ui-primary` 设为 `var(--lr-primary)`、`--ui-text` 设为 `var(--lr-ink)`，只开浅色模式。半径阶梯（`main.css` 与 `design/styles.css` 各一份同值）：`--lr-radius-block: 0` 用于块、面板、输入、按钮（`--ui-radius` 与 Tailwind 半径都指向它）；`--lr-radius-tip: 4px` 只给提示类小件：徽标、提示条、toast、tooltip、状态标签。搜索/分段/筛选不做胶囊；仅状态圆点与 DestinationCode 保持圆形。
 
 ## 对标（只借结构，不搬素材）
 

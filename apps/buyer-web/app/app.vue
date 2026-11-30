@@ -5,8 +5,9 @@ useSiteSeoDefaults()
 <template>
   <UApp :toaster="{ position: 'top-center' }">
     <NuxtRouteAnnouncer />
+    <NuxtLoadingIndicator color="var(--lr-primary)" :height="2" />
     <NuxtLayout>
-      <NuxtPage />
+      <NuxtPage :transition="{ name: 'lr-page', mode: 'out-in' }" />
     </NuxtLayout>
   </UApp>
 </template>

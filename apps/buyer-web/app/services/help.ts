@@ -7,6 +7,11 @@ import type { BuyerApi } from '~/utils/buyer-api'
 export const HELP_CATEGORY = {
   root: '9100000000000003000',
   devices: '9100000000000003001',
+  install: '9100000000000003002',
+  usage: '9100000000000003003',
+  refund: '9100000000000003004',
+  channel: '9100000000000003005',
+  roaming: '9100000000000003006',
   faq: '9100000000000003009',
 } as const
 
@@ -73,12 +78,12 @@ export const helpCategoryName = (tree: ArticleCategory[], id: string) =>
 
 /** 话题图标与副文（设计稿 15）；运营新加的分类用通用图标、不写副文 */
 const TOPIC_LOOK: Record<string, { icon: string, hint: string }> = {
-  '9100000000000003001': { icon: 'i-lucide-smartphone', hint: '我的手机支持 eSIM 吗' },
-  '9100000000000003002': { icon: 'i-lucide-qr-code', hint: '扫码、手动输入、实名' },
-  '9100000000000003003': { icon: 'i-lucide-zap', hint: '剩余流量、到期、加包' },
-  '9100000000000003004': { icon: 'i-lucide-undo-2', hint: '退款说明、实体卡配送' },
-  '9100000000000003005': { icon: 'i-lucide-link', hint: '京东、小红书买的卡' },
-  '9100000000000003006': { icon: 'i-lucide-globe', hint: '数据漫游、APN、热点' },
+  [HELP_CATEGORY.devices]: { icon: 'i-lucide-smartphone', hint: '我的手机支持 eSIM 吗' },
+  [HELP_CATEGORY.install]: { icon: 'i-lucide-qr-code', hint: '扫码、手动输入、实名' },
+  [HELP_CATEGORY.usage]: { icon: 'i-lucide-zap', hint: '剩余流量、到期、加包' },
+  [HELP_CATEGORY.refund]: { icon: 'i-lucide-undo-2', hint: '退款说明、实体卡配送' },
+  [HELP_CATEGORY.channel]: { icon: 'i-lucide-link', hint: '京东、小红书买的卡' },
+  [HELP_CATEGORY.roaming]: { icon: 'i-lucide-globe', hint: '数据漫游、APN、热点' },
 }
 
 export interface HelpTopic {
