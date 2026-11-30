@@ -10,15 +10,49 @@ afterAll(() => ssr?.stop())
 const html = (path: string) => ssr.html(path)
 
 describe('选卡页服务端渲染', () => {
-  it('首页：热门目的地、多国与全球（有成员数写覆盖数）直接在源码里', async () => {
+  it('首页：热门楼层格是封面加名称加起价，没有圆标；多国与全球写覆盖数与起价', async () => {
     const { status, text } = await html('/')
     expect(status).toBe(200)
     expect(text).toContain('出境上网，出发前备好')
     expect(text).toContain('href="/esim/jp"')
+    expect(text).toContain('src="/decorate/goods-jp.svg"')
     expect(text).toContain('¥19 起')
     expect(text).toContain('欧洲多国')
-    expect(text).toContain('¥39 起 · 3 款')
-    expect(text).toContain('覆盖 14 个国家和地区 · ¥29 起')
+    expect(text).toContain('¥39 起')
+    expect(text).toContain('3 款套餐')
+    expect(text).toContain('覆盖 14 个国家和地区')
+    expect(text).toContain('¥29 起')
+    expect(text).not.toMatch(/aria-hidden="true"[^>]*>\s*(JP|KR|EU|AS|GL)\s*</)
+  })
+
+  it('首页：hero 右侧与楼层竖幅用无字图案，页面里没有 <text 烤字，主体里没有分隔点', async () => {
+    const { text } = await html('/')
+    expect(text).toContain('src="/decorate/banner-1.svg"')
+    expect(text).toContain('src="/decorate/floor-banner.svg"')
+    expect(text).not.toContain('<text')
+    const main = text.slice(text.indexOf('<main'), text.indexOf('</main>'))
+    expect(main.length).toBeGreaterThan(0)
+    expect(main).not.toContain('·')
+    expect(main).not.toContain('—')
+  })
+
+  it('首页：大洲页签条只列有在售国家的洲，加上热门与多国与全球', async () => {
+    const { text } = await html('/')
+    expect(text).toContain('role="tablist"')
+    const labels = [...text.matchAll(/<button[^>]*role="tab"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]*>/g, '').trim())
+    expect(labels).toEqual(['热门', '亚洲', '欧洲', '中东与非洲', '多国与全球'])
+  })
+
+  it('首页：搜索框与热门词在 hero 里，热门词来自热门目的地', async () => {
+    const { text } = await html('/')
+    expect(text).toContain('placeholder="搜索国家或地区"')
+    expect(text).toContain('热门')
+    expect(text).toContain('href="/esim/kr"')
+  })
+
+  it('首页：信任条三条单行，写付款发码、原路退款、客服', async () => {
+    const { text } = await html('/')
+    for (const s of ['付款后在线发码', '审核通过后原路退回', '随时联系客服']) expect(text).toContain(s)
   })
 
   it('全部目的地：按洲分组，中东与非洲合一组', async () => {

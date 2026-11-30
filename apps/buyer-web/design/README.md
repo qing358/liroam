@@ -42,6 +42,10 @@
 
 不做的入口：购物车、店铺、优惠券、秒杀、积分、评价、收藏、足迹、礼品卡（集成方案 §2.5）。
 
+## 首页（稿 01）
+
+实现 `app/pages/index.vue`。hero：一行 h1、搜索（`UInputMenu` 联想，纯函数 `app/utils/destination-suggest.ts`，只在已加载的目的地里匹配，回车仍去 `/esim?q=`）、热门词、手机是否支持 eSIM 的入口；右侧 `banner-1.svg` 无字图案，高约 320px。楼层：大洲页签条（热门、有在售国家的洲、多国与全球，就地切换不跳页，页签与楼层内容由 `app/utils/home-floors.ts` 出，洲分组沿用目的地列表的 `continentGroups`），PC 左竖幅 `floor-banner.svg` 加右侧 4 列封面格，最多 8 格，格数随数据，不留空格框；手机无竖幅，2 列。格 = 封面（4:3）、名称、起价，不再叠圆标与缩略图（`DestinationTile` 的 `cover` 与 `row` 两种排法，`row` 用于多国与全球与 `/esim`）。多国与全球一排 3 宽格，副文写覆盖数或款数，起价另放右侧，不拼分隔点。页底信任条三条单行（发码、退款、客服）。不做三步用上与卖点块。
+
 ## 用户中心外壳
 
 `/cards`、`/orders`、`/account/*` 在 PC（768 起）共用左菜单加右内容的外壳（稿 09、10、13、14、19、20 已带外壳；`kit.js` 的 `data-shell` 注入），URL 不变。壳是 `app/components/AccountShell.vue`，放在 `layouts/default.vue` 里，页面用 `definePageMeta({ middleware: 'auth', account: true, accountTitle: '标题' })` 入壳；菜单项与高亮来自 `app/utils/account-nav.ts`（手机 `/account` 列表同源）。手机不显示左菜单，也不做抽屉。流程页（加包、退款、结算、支付、登录）不入壳。入壳页的内容容器是 `app/components/AccountPanel.vue`（手机留页边距，PC 贴右侧面板），页面不再自带 `UContainer` 与 PC 标题，手机仍用 `BackBar`。

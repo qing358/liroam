@@ -3,7 +3,7 @@ import { destinationCover, type CoverInput } from '~/utils/destination-cover'
 
 const props = withDefaults(defineProps<{
   destination: CoverInput
-  size?: 'sm' | 'md' | 'lg' | 'xl'
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'fill'
   alt?: string
 }>(), { size: 'md', alt: '' })
 
@@ -13,6 +13,7 @@ const box = computed(() => ({
   md: 'size-12',
   lg: 'size-24',
   xl: 'size-[7.5rem]',
+  fill: 'size-full',
 }[props.size]))
 </script>
 
