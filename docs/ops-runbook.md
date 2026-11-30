@@ -64,7 +64,7 @@ worker 没跟上或供应商查询接口慢。看 manager-api 是否存活、wor
 多为微信退款等回调。到微信商户后台按商户退款单号（壳 `li_refund_log.out_order_no`）查：成功则核对回调地址可达后等下一次回调或联系开发补记；失败按 `REFUND_FAILED` 处理。
 
 ### `PAYMENT_RECON_MISSING` 昨日支付对账未做（注意）
-在「财务 › 日对账」导入昨日支付渠道账单（CSV 列 `order_sn,trade_no,amount`）。
+在「财务 › 日对账」按通道（`LAKALA` / `WECHAT_DIRECT` / `ALIPAY_DIRECT`）导入昨日支付渠道账单（直连标准 CSV 列 `order_sn,trade_no,amount`，拉卡拉支持控台导出中文表头 CSV 自动按尝试单号/14 位流水号反查商城订单号，详见 `runbooks/lakala-payment.md`）。
 
 ### `RECON_DIFF_OPEN` 对账差异待处理（注意）
 「日对账」逐条看差异（支付 / 供应商 / 渠道），查明后标已处理或忽略并写原因。

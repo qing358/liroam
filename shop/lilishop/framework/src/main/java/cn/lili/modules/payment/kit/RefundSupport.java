@@ -35,6 +35,11 @@ public class RefundSupport {
      */
     private final OrderService orderService;
     private final GiftCardCashService giftCardCashService;
+    private volatile PaymentRoutingDelegate routingDelegate;
+
+    public void setRoutingDelegate(PaymentRoutingDelegate routingDelegate) {
+        this.routingDelegate = routingDelegate;
+    }
 
     /**
      * 售后退款
@@ -62,6 +67,11 @@ public class RefundSupport {
                 .orderSn(afterSale.getOrderSn())
                 .refundReason(afterSale.getReason())
                 .build();
+        var delegateOpt = PaymentRoutingDelegate.lookup(this.routingDelegate);
+        if (delegateOpt.isPresent() && delegateOpt.get().tryOriginalRefund(refundLog)) {
+            storeFlowService.refundOrder(afterSale);
+            return;
+        }
         PaymentMethodEnum paymentMethodEnum = PaymentMethodEnum.paymentNameOf(order.getPaymentMethod());
         if (paymentMethodEnum == null) {
             throw new cn.lili.common.exception.ServiceException(cn.lili.common.enums.ResultCode.PAY_NOT_SUPPORT);

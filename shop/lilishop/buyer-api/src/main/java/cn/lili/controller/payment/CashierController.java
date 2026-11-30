@@ -87,11 +87,19 @@ public class CashierController {
 
     @Operation(summary = "支付异步通知")
     @RequestMapping(value = "/notify/{paymentMethod}", method = {RequestMethod.GET, RequestMethod.POST})
-    public void notify(HttpServletRequest request, @PathVariable String paymentMethod) {
+    public void notify(HttpServletRequest request, HttpServletResponse response, @PathVariable String paymentMethod) {
 
-        PaymentMethodEnum paymentMethodEnum = PaymentMethodEnum.valueOf(paymentMethod);
-
-        cashierSupport.notify(paymentMethodEnum, request);
+        PaymentMethodEnum paymentMethodEnum = PaymentMethodEnum.paymentNameOf(paymentMethod);
+        if (paymentMethodEnum != null) {
+            cashierSupport.notify(paymentMethodEnum, request, response);
+            return;
+        }
+        var delegateOpt = cn.lili.modules.payment.kit.PaymentRoutingDelegate.lookup(null);
+        if (delegateOpt.isPresent()) {
+            delegateOpt.get().handleChannelNotify(paymentMethod, request, response);
+            return;
+        }
+        throw new ServiceException(ResultCode.PAY_NOT_SUPPORT);
 
     }
 

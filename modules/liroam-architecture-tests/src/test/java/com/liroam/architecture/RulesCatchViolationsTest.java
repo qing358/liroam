@@ -10,6 +10,7 @@ import com.liroam.archfixture.bad.TouchesLedgerStore;
 import com.liroam.archfixture.bad.UsesMockFxSource;
 import com.liroam.archfixture.bad.UsesVendorAdapter;
 import com.liroam.channel.adapter.archfixture.ChannelAdapterWithStorage;
+import com.liroam.payment.adapter.archfixture.PaymentAdapterWithStorage;
 import com.liroam.pricing.mock.archfixture.FakeMockFxSource;
 import com.liroam.supplier.adapter.archfixture.FakeVendorAdapter;
 import com.liroam.supplier.archfixture.AdapterWithStorage;
@@ -46,6 +47,11 @@ class RulesCatchViolationsTest {
     @Test
     void storageInChannelAdapterIsCaught() {
         assertCatches(LiroamRules.CHANNEL_ADAPTER_HAS_NO_STORAGE, ChannelAdapterWithStorage.class);
+    }
+
+    @Test
+    void storageInPaymentAdapterIsCaught() {
+        assertCatches(LiroamRules.PAYMENT_ADAPTER_HAS_NO_STORAGE, PaymentAdapterWithStorage.class);
     }
 
     @Test

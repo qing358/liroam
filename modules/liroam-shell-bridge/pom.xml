@@ -34,6 +34,18 @@
         </dependency>
         <dependency>
             <groupId>com.liroam</groupId>
+            <artifactId>liroam-payment</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.liroam</groupId>
+            <artifactId>liroam-payment-lakala</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.liroam</groupId>
+            <artifactId>liroam-payment-mock</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.liroam</groupId>
             <artifactId>liroam-channel</artifactId>
         </dependency>
         <!-- 只在 dev/test profile 装配；生产 profile 装到即启动失败（ProductionSafetyGate / SupplierWiringCheck / ChannelWiringCheck） -->

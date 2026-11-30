@@ -30,6 +30,8 @@ public class BuyerSecurityConfig {
     static final String COUPON_PACKAGE_DETAIL_PATH = "/buyer/promotion/coupon/package/{id}";
     // 仅公开积分兑券活动列表GET浏览；兑换与本人记录仍须登录。
     static final String POINTS_COUPON_LIST_PATH = "/buyer/promotion/pointsCoupon";
+    // 收单网关异步回调通知路径（仅开放POST，内部强制使用网关公钥证书验签）。
+    static final String CASHIER_CALLBACK_NOTIFY_PATH = "/buyer/payment/cashierCallback/notify/**";
 
     private final IgnoredUrlsProperties ignoredUrlsProperties;
     private final CustomAccessDeniedHandler accessDeniedHandler;
@@ -49,6 +51,7 @@ public class BuyerSecurityConfig {
         http.securityMatcher("/buyer/**")
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.GET, COUPON_PACKAGE_DETAIL_PATH, POINTS_COUPON_LIST_PATH).permitAll()
+                .requestMatchers(HttpMethod.POST, CASHIER_CALLBACK_NOTIFY_PATH).permitAll()
                 .requestMatchers(ignored).permitAll()
                 .anyRequest().authenticated())
             .headers(h -> h.frameOptions(f -> f.disable()))

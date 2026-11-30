@@ -33,6 +33,9 @@
         <module>liroam-channel-mock</module>
         <module>liroam-channel-jd</module>
         <module>liroam-channel-xhs</module>
+        <module>liroam-payment</module>
+        <module>liroam-payment-lakala</module>
+        <module>liroam-payment-mock</module>
         <module>liroam-shell-bridge</module>
         <module>liroam-architecture-tests</module>
         <module>liroam-smoke-tests</module>
@@ -146,6 +149,21 @@
             <dependency>
                 <groupId>com.liroam</groupId>
                 <artifactId>liroam-channel-xhs</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.liroam</groupId>
+                <artifactId>liroam-payment</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.liroam</groupId>
+                <artifactId>liroam-payment-lakala</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.liroam</groupId>
+                <artifactId>liroam-payment-mock</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

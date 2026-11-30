@@ -56,6 +56,12 @@ public class CancelOrderTaskExecute implements EveryMinuteExecute {
     @Autowired
     private PaymentService paymentService;
 
+    private volatile cn.lili.modules.payment.kit.PaymentRoutingDelegate routingDelegate;
+
+    public void setRoutingDelegate(cn.lili.modules.payment.kit.PaymentRoutingDelegate routingDelegate) {
+        this.routingDelegate = routingDelegate;
+    }
+
     @Override
     public void execute() {
         Setting setting = settingService.get(SettingEnum.ORDER_SETTING.name());
@@ -89,6 +95,25 @@ public class CancelOrderTaskExecute implements EveryMinuteExecute {
         if (freshOrder == null || !OrderStatusEnum.UNPAID.name().equals(freshOrder.getOrderStatus())) {
             log.info("超时关单前复查：订单已非未支付状态，跳过处理，orderSn={}", order.getSn());
             return;
+        }
+
+        var delegateOpt = cn.lili.modules.payment.kit.PaymentRoutingDelegate.lookup(this.routingDelegate);
+        if (delegateOpt.isPresent()) {
+            var attemptOutcome = delegateOpt.get().checkAndCloseBeforeCancel(freshOrder);
+            if (attemptOutcome.isPresent()) {
+                if (Boolean.TRUE.equals(attemptOutcome.get())) {
+                    log.warn("超时未付订单在支付收单通道实际已支付并完成补单入账，跳过取消：orderSn={}", freshOrder.getSn());
+                    return;
+                }
+                Order recheckAfterAttemptClose = orderService.getBySn(freshOrder.getSn());
+                if (recheckAfterAttemptClose == null
+                        || !OrderStatusEnum.UNPAID.name().equals(recheckAfterAttemptClose.getOrderStatus())) {
+                    return;
+                }
+                orderService.systemCancel(freshOrder.getSn(), "超时未支付自动取消", false);
+                log.info("超时未付订单外部尝试单已关闭并完成系统取消：orderSn={}", freshOrder.getSn());
+                return;
+            }
         }
 
         String outTradeNo = StringUtils.isNotEmpty(freshOrder.getPayOrderNo()) ? freshOrder.getPayOrderNo() : freshOrder.getSn();

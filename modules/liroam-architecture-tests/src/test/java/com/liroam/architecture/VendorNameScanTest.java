@@ -26,7 +26,8 @@ class VendorNameScanTest {
     static final Map<String, List<String>> VENDOR_TOKENS = Map.of(
             "quadcell", List.of("quadcell"),
             "jd", List.of("jingdong", "京东", "jd.com"),
-            "xhs", List.of("xiaohongshu", "小红书"));
+            "xhs", List.of("xiaohongshu", "小红书"),
+            "lakala", List.of("lakala", "拉卡拉"));
 
     /** 相对 modules/ 的路径 → 放行理由。只放已落库、不能再改内容的文案数据，不放代码。 */
     static final Map<String, String> USER_COPY_FILES = Map.of(

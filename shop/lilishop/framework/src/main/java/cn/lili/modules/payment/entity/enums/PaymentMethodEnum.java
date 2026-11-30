@@ -18,6 +18,11 @@ public enum PaymentMethodEnum {
     ALIPAY("aliPayPlugin", "支付宝"),
 
     /**
+     * 云闪付
+     */
+    UNIONPAY("unionPayPlugin", "云闪付"),
+
+    /**
      * 余额支付
      */
     WALLET("walletPlugin", "余额支付"),

@@ -48,6 +48,11 @@ public class CashierSupport {
     private final List<CashierExecute> cashierExecuteList;
     private final MemberWalletService memberWalletService;
     private final SettingService settingService;
+    private volatile PaymentRoutingDelegate routingDelegate;
+
+    public void setRoutingDelegate(PaymentRoutingDelegate routingDelegate) {
+        this.routingDelegate = routingDelegate;
+    }
 
     /**
      * 注入收银台依赖，并保留原必需集合注入的约束：没有处理器时拒绝创建组件。
@@ -80,6 +85,11 @@ public class CashierSupport {
                                          PayParam payParam) {
         if (paymentClientEnum == null || paymentMethodEnum == null || payParam == null) {
             throw new ServiceException(ResultCode.PAY_NOT_SUPPORT);
+        }
+
+        var delegateOpt = PaymentRoutingDelegate.lookup(this.routingDelegate);
+        if (delegateOpt.isPresent()) {
+            return delegateOpt.get().launchPayment(paymentMethodEnum, paymentClientEnum, request, response, payParam);
         }
 
         // 校验当前客户端是否开启该支付方式
@@ -124,6 +134,12 @@ public class CashierSupport {
      * @return 支持的支付方式
      */
     public List<String> support(String client) {
+        var delegateOpt = PaymentRoutingDelegate.lookup(this.routingDelegate);
+        if (delegateOpt.isPresent()) {
+            return delegateOpt.get().resolveAvailableMethods(client, null).stream()
+                    .map(CashierParam.CashierMethodOption::getMethod)
+                    .toList();
+        }
 
         ClientTypeEnum clientTypeEnum;
         try {
@@ -257,10 +273,24 @@ public class CashierSupport {
             if (cashierParam.getPrice() <= 0) {
                 throw new ServiceException(ResultCode.PAY_UN_WANTED);
             }
-            cashierParam.setSupport(support(payParam.getClientType()));
-            if (CashierEnum.PAID_MEMBER.name().equals(payParam.getOrderType())) cashierParam.setSupport(cashierParam.getSupport().stream()
-                    .filter(method -> java.util.List.of("WECHAT", "ALIPAY", "WALLET").contains(method)).toList());
-            cashierParam.setWalletValue(memberWalletService.getMemberWallet(UserContext.getCurrentUser().getId()).getMemberWallet());
+            var delegateOpt = PaymentRoutingDelegate.lookup(this.routingDelegate);
+            if (delegateOpt.isPresent()) {
+                List<CashierParam.CashierMethodOption> options =
+                        delegateOpt.get().resolveAvailableMethods(payParam.getClientType(), payParam.getOrderType());
+                cashierParam.setMethods(options);
+                cashierParam.setSupport(options.stream().map(CashierParam.CashierMethodOption::getMethod).toList());
+            } else {
+                cashierParam.setSupport(support(payParam.getClientType()));
+                if (CashierEnum.PAID_MEMBER.name().equals(payParam.getOrderType())) cashierParam.setSupport(cashierParam.getSupport().stream()
+                        .filter(method -> java.util.List.of("WECHAT", "ALIPAY", "WALLET").contains(method)).toList());
+            }
+            var currentUser = UserContext.getCurrentUser();
+            if (currentUser != null) {
+                var wallet = memberWalletService.getMemberWallet(currentUser.getId());
+                if (wallet != null) {
+                    cashierParam.setWalletValue(wallet.getMemberWallet());
+                }
+            }
             OrderSetting orderSetting = JSONUtil.toBean(settingService.get(SettingEnum.ORDER_SETTING.name()).getSettingValue(), OrderSetting.class);
             Integer minute = orderSetting.getAutoCancel();
             if (cashierParam.getAutoCancel() == null) cashierParam.setAutoCancel(cashierParam.getCreateTime().getTime() + minute * 1000 * 60);

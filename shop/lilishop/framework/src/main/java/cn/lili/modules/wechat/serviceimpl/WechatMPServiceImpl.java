@@ -65,6 +65,12 @@ public class WechatMPServiceImpl implements WechatMPService {
     @Autowired
     private WechatOrderShippingBuilder shippingBuilder;
 
+    private volatile cn.lili.modules.payment.kit.PaymentRoutingDelegate routingDelegate;
+
+    public void setRoutingDelegate(cn.lili.modules.payment.kit.PaymentRoutingDelegate routingDelegate) {
+        this.routingDelegate = routingDelegate;
+    }
+
     /** 自动事件执行发货归集；非小程序微信支付订单直接跳过，不创建同步记录。 */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -116,11 +122,19 @@ public class WechatMPServiceImpl implements WechatMPService {
             String message = null;
             try {
                 if (operator == null && !isOrderAutoUploadEnabled()) throw pending("AUTO_DISABLED", "自动上报开关已关闭，可按需人工补报");
-                if (blank(order.getReceivableNo())) throw failure("MISSING_TRANSACTION", "微信支付交易号缺失，请核查支付流水");
+                var shippingOverride = cn.lili.modules.payment.kit.PaymentRoutingDelegate.lookup(this.routingDelegate)
+                        .flatMap(d -> d.resolveWechatShippingOverride(orderSn));
+                boolean aggregateChannel = shippingOverride.map(cn.lili.modules.payment.kit.PaymentRoutingDelegate.WechatShippingOverride::aggregateChannel)
+                        .orElse(false);
+                String wxTransactionId = shippingOverride
+                        .map(cn.lili.modules.payment.kit.PaymentRoutingDelegate.WechatShippingOverride::wechatTransactionId)
+                        .filter(v -> !blank(v))
+                        .orElse(order.getReceivableNo());
+                if (blank(wxTransactionId)) throw failure("MISSING_TRANSACTION", "微信支付交易号缺失，请核查支付流水");
                 List<Order> group = paymentGroup(order);
-                WechatPaymentSetting payment = paymentSetting();
+                WechatPaymentSetting payment = paymentSetting(shippingOverride.orElse(null));
                 if ((!blank(sync.getAppId()) && !sync.getAppId().equals(payment.getMpAppId()))
-                        || (!blank(sync.getMchId()) && !sync.getMchId().equals(payment.getMchId()))) {
+                        || (!aggregateChannel && !blank(sync.getMchId()) && !sync.getMchId().equals(payment.getMchId()))) {
                     throw failure("PAYMENT_CONFIG_CHANGED", "当前小程序或商户号与同步快照不一致，请核查历史支付配置");
                 }
                 if (!doPostWithJson("wxa/sec/order/is_trade_managed", Map.of("appid", payment.getMpAppId())).getBooleanValue("is_trade_managed")) {
@@ -133,7 +147,7 @@ public class WechatMPServiceImpl implements WechatMPService {
                     Connect connect = connectService.queryConnect(ConnectQueryDTO.builder().userId(order.getMemberId())
                             .unionType(SourceEnum.WECHAT_MP_OPEN_ID.name()).build());
                     if (connect == null || blank(connect.getUnionId())) throw failure("MISSING_OPENID", "支付会员的小程序身份关联缺失，请核查");
-                    request.put("order_key", Map.of("order_number_type", 2, "transaction_id", order.getReceivableNo()));
+                    request.put("order_key", Map.of("order_number_type", 2, "transaction_id", wxTransactionId));
                     request.put("payer", Map.of("openid", connect.getUnionId()));
                     String hash = DigestUtil.sha256Hex(JSON.toJSONString(request, JSONWriter.Feature.MapSortField));
                     log.setRequestHash(hash);
@@ -145,7 +159,9 @@ public class WechatMPServiceImpl implements WechatMPService {
                             sync.setUploadTime(DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))));
                         }
                         sync.setAppId(payment.getMpAppId());
-                        sync.setMchId(payment.getMchId());
+                        if (!blank(payment.getMchId())) {
+                            sync.setMchId(payment.getMchId());
+                        }
                         sync.setRequestHash(hash);
                         journal.saveRequest(sync);
                         request.put("upload_time", sync.getUploadTime());
@@ -156,12 +172,12 @@ public class WechatMPServiceImpl implements WechatMPService {
                     if (group.stream().anyMatch(o -> !"COMPLETED".equals(o.getOrderStatus()) || o.getCompleteTime() == null)) {
                         throw pending("WAIT_COMPLETE", "同笔支付尚有未完成订单或完成时间缺失，暂不通知收货");
                     }
-                    if ("SUCCESS".equals(sync.getReceiveStatus())) {
+                    if ("SUCCESS".equals(sync.getReceiveStatus()) || (aggregateChannel && blank(payment.getMchId()))) {
                         outcome = "SKIPPED";
                     } else {
                         long receivedTime = group.stream().map(Order::getCompleteTime).mapToLong(Date::getTime).max().orElseThrow() / 1000;
                         log.setSummary("整笔支付的关联订单均已完成");
-                        doPostWithJson("wxa/sec/order/notify_confirm_receive", Map.of("transaction_id", order.getReceivableNo(),
+                        doPostWithJson("wxa/sec/order/notify_confirm_receive", Map.of("transaction_id", wxTransactionId,
                                 "merchant_id", payment.getMchId(), "received_time", receivedTime));
                     }
                 }
@@ -209,12 +225,21 @@ public class WechatMPServiceImpl implements WechatMPService {
         return value == null || !Boolean.FALSE.equals(value.getWechatOrderAutoUploadEnabled());
     }
 
-    /** 校验当前支付配置，只将小程序及商户标识快照写入同步表，不保存支付密钥。 */
-    private WechatPaymentSetting paymentSetting() {
+    /** 校验当前支付配置，只将小程序及商户标识快照写入同步表，不保存支付密钥；聚合收单场景不强依赖直连商户号 mchId。 */
+    private WechatPaymentSetting paymentSetting(cn.lili.modules.payment.kit.PaymentRoutingDelegate.WechatShippingOverride shippingOverride) {
         Setting setting = settingService.get(SettingEnum.WECHAT_PAYMENT.name());
-        WechatPaymentSetting value = setting == null || blank(setting.getSettingValue()) ? null
+        WechatPaymentSetting value = setting == null || blank(setting.getSettingValue()) ? new WechatPaymentSetting()
                 : JSON.parseObject(setting.getSettingValue(), WechatPaymentSetting.class);
-        if (value == null || blank(value.getMpAppId()) || blank(value.getMchId())) throw failure("MISSING_CONFIG", "小程序 AppID 或微信支付商户号未配置");
+        if (value == null) {
+            value = new WechatPaymentSetting();
+        }
+        if (blank(value.getMpAppId()) && shippingOverride != null && !blank(shippingOverride.mpAppId())) {
+            value.setMpAppId(shippingOverride.mpAppId());
+        }
+        boolean aggregateChannel = shippingOverride != null && shippingOverride.aggregateChannel();
+        if (blank(value.getMpAppId()) || (!aggregateChannel && blank(value.getMchId()))) {
+            throw failure("MISSING_CONFIG", "小程序 AppID 或微信支付商户号未配置");
+        }
         return value;
     }
 

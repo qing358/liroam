@@ -38,7 +38,7 @@ class MenuSeedTest {
         JdbcTemplate jdbc = new JdbcTemplate(ds);
         createShellMenuTables(jdbc);
         jdbc.update("INSERT INTO li_role_menu (id, menu_id, role_id) VALUES (1, '9100000000000000100', 'r1'), (2, '9100000000000000111', 'r1'), "
-                + "(3, '9100000000000000141', 'r1')");
+                + "(3, '9100000000000000141', 'r1'), (4, '1349247081504333824', 'r1')");
 
         LiroamMigrations.migrate(ds);
 
@@ -51,13 +51,13 @@ class MenuSeedTest {
                 "运营/分销管理/佣金策略", "运营/分销管理/佣金与提现",
                 "统计/统计/运营看板", "统计/统计/经营毛利",
                 "财务/流水/收款记录", "财务/流水/退款流水", "财务/对账/日对账",
-                "设置/系统设置/功能开关",
+                "设置/系统设置/支付通道与路由", "设置/系统设置/功能开关",
                 "运维/系统监控/运营告警", "运维/系统监控/运维概览");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_menu WHERE " + OURS + " AND level = 0", Integer.class))
                 .as("不再有旅行卡顶栏").isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_menu WHERE id IN "
-                + "(9100000000000000100, 9100000000000000120, 9100000000000000150, 9100000000000000160, 9100000000000000133, 9100000000000000141)",
-                Integer.class)).as("撤掉的分组与旧页面已删").isZero();
+                + "(9100000000000000100, 9100000000000000120, 9100000000000000150, 9100000000000000160, 9100000000000000133, 9100000000000000141, 1349247081504333824)",
+                Integer.class)).as("撤掉的分组、旧页面及原壳支付设置菜单已收敛").isZero();
         assertThat(jdbc.queryForList("SELECT menu_id FROM li_role_menu", String.class)).as("撤掉分组的角色授权一并清掉")
                 .containsExactly("9100000000000000111");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_menu c LEFT JOIN li_menu p ON c.parent_id = CAST(p.id AS CHAR) "
@@ -67,11 +67,13 @@ class MenuSeedTest {
                 .as("财务排在统计之后").containsExactly("订单", "商品", "运营", "统计", "财务", "设置", "运维");
 
         List<Map<String, Object>> leaves = jdbc.queryForList("SELECT name, path, front_route, permission FROM li_menu WHERE " + OURS + " AND level = 2");
-        assertThat(leaves).hasSize(21).allSatisfy(leaf -> {
+        assertThat(leaves).hasSize(22).allSatisfy(leaf -> {
             assertThat((String) leaf.get("front_route")).startsWith("liroam/");
             assertThat((String) leaf.get("path")).startsWith("liroam-");
             assertThat((String) leaf.get("permission")).startsWith("/manager/liroam/");
         });
+        assertThat(jdbc.queryForObject("SELECT CONCAT(id, ' ', front_route, ' ', permission) FROM li_menu WHERE name = 'liroamPaymentRouting'", String.class))
+                .as("支付通道与路由页在预留号段 250").isEqualTo("9100000000000000250 liroam/payment/PaymentRouting /manager/liroam/payment-routing*");
         assertThat(jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamCommissionPolicies'", String.class)).as("底价要选 SKU")
                 .contains("/manager/liroam/catalog/skus*");
         assertThat(jdbc.queryForObject("SELECT permission FROM li_menu WHERE name = 'liroamTravelCardListing'", String.class))
@@ -140,6 +142,7 @@ class MenuSeedTest {
                   (1374173575405109248, 1, 'distributionManager', '分销管理', '1367040599596728320', 1.00, 'Main', '/'),
                   (1367052616634204160, 1, 'statistics', '统计', '1367040819248234496', 0.00, 'Main', '/'),
                   (1349237129847005184, 1, 'sys', '系统设置', '1348810750596767744', 1.00, 'Main', '/sys'),
+                  (1349247081504333824, 2, 'pay', '支付设置', '1349237129847005184', 6.00, 'sys/setting-manage/settingManage', 'pay'),
                   (1349237928434098176, 1, 'log', '系统监控', '1348810864748945408', 1.00, 'Main', '/log'),
                   (1372808148565360640, 2, 'paymentLog', '收款记录', '1372807928452481024', 1.00, 'order/flow/paymentLog', 'paymentLog'),
                   (1372808352295288832, 2, 'refundLog', '退款流水', '1372807928452481024', 2.00, 'order/flow/refundLog', 'refundLog')""");

@@ -16,6 +16,10 @@
             <groupId>com.liroam</groupId>
             <artifactId>liroam-fulfillment</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.liroam</groupId>
+            <artifactId>liroam-payment</artifactId>
+        </dependency>
         <!-- 自有接口；壳进程自带 Web 栈 -->
         <dependency>
             <groupId>org.springframework</groupId>

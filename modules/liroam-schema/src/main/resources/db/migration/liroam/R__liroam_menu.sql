@@ -95,6 +95,8 @@ INSERT INTO lr_tmp_menu_seed (id, level, name, title, parent_id, path, front_rou
         '/manager/liroam/recon*', '支付渠道与供应商日对账、差异处理'),
 
     -- 设置 › 系统设置（底座分组）
+    (9100000000000000250, 2, 'liroamPaymentRouting', '支付通道与路由', '1349237129847005184', 'liroam-payment-routing', 'liroam/payment/PaymentRouting', 'md-card', 8,
+        '/manager/liroam/payment-routing*', '支付通道凭证、连通性自检与各端通道路由切换'),
     (9100000000000000190, 2, 'liroamShellFeatures', '功能开关', '1349237129847005184', 'liroam-shell-features', 'liroam/features/ShellFeatures', 'md-switch', 9,
         '/manager/liroam/features*', '关掉不用的底座功能：菜单停放、买家端入口隐藏与接口拦截'),
 
@@ -150,14 +152,14 @@ EXECUTE liroam_menu_stmt;
 DEALLOCATE PREPARE liroam_menu_stmt;
 
 SET @liroam_menu_sql := IF(@liroam_has_role_menu > 0,
-    'DELETE FROM li_role_menu WHERE menu_id IN (''9100000000000000100'', ''9100000000000000120'', ''9100000000000000150'', ''9100000000000000160'', ''9100000000000000133'', ''9100000000000000141'')',
+    'DELETE FROM li_role_menu WHERE menu_id IN (''9100000000000000100'', ''9100000000000000120'', ''9100000000000000150'', ''9100000000000000160'', ''9100000000000000133'', ''9100000000000000141'', ''1349247081504333824'')',
     'DO 0');
 PREPARE liroam_menu_stmt FROM @liroam_menu_sql;
 EXECUTE liroam_menu_stmt;
 DEALLOCATE PREPARE liroam_menu_stmt;
 
 SET @liroam_menu_sql := IF(@liroam_has_menu > 0,
-    'DELETE FROM li_menu WHERE id IN (9100000000000000100, 9100000000000000120, 9100000000000000150, 9100000000000000160, 9100000000000000133, 9100000000000000141)',
+    'DELETE FROM li_menu WHERE id IN (9100000000000000100, 9100000000000000120, 9100000000000000150, 9100000000000000160, 9100000000000000133, 9100000000000000141) OR (id = 1349247081504333824 AND name = ''pay'')',
     'DO 0');
 PREPARE liroam_menu_stmt FROM @liroam_menu_sql;
 EXECUTE liroam_menu_stmt;

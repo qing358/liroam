@@ -125,6 +125,46 @@ class ReconciliationTest {
                 .anyMatch(a -> a.code().equals("RECON_DIFF_OPEN") && a.count() == 1);
     }
 
+    @Test
+    void channelScopedPaymentReconciliationMapsAttemptNoAnd14DigitLogNoToOrderSn() {
+        // O_AGG_1 & O_AGG_2 settled via aggregate channel LAKALA; O_WX_DIR settled via WECHAT_DIRECT
+        f.payments.orders.addAll(List.of(
+                new PaidOrder("O_AGG_1", 9_900, "WECHAT", "66202611220001"),
+                new PaidOrder("O_AGG_2", 5_800, "UNIONPAY", "66202611220002"),
+                new PaidOrder("O_WX_DIR", 3_000, "WECHAT", "420000111")
+        ));
+        f.h.jdbc.update("""
+                INSERT INTO lr_payment_attempt
+                    (attempt_no, order_type, sn, li_order_sn, order_sns_json, terminal, payment_method, channel_code,
+                     merchant_no, term_no, channel_trade_no, channel_log_no, amount_fen, status, is_settled_order_winner)
+                VALUES
+                    ('PA202611220001', 'ORDER', 'O_AGG_1', 'O_AGG_1', '["O_AGG_1"]', 'WECHAT_MP', 'WECHAT', 'LAKALA',
+                     '822000000000001', 'T0000001', '20261122110001', '66202611220001', 9900, 'SUCCEEDED', 1),
+                    ('PA202611220002', 'ORDER', 'O_AGG_2', 'O_AGG_2', '["O_AGG_2"]', 'H5', 'UNIONPAY', 'LAKALA',
+                     '822000000000001', 'T0000001', '20261122110002', '66202611220002', 5800, 'SUCCEEDED', 1)
+                """);
+
+        // Aggregate statement CSV with leading backticks, Chinese headers, 14-digit log_no and a refund row (ignored)
+        String aggregateCsv = """
+                # 对账单汇总头
+                商户请求流水号,对账单流水号,交易类型,交易状态,交易金额
+                `PA202611220001,`66202611220001,消费,交易成功,99.00
+                ,`66202611220002,消费,SUCCESS,58.00
+                `PA_REFUND_1,`66202611229999,退款,交易成功,10.00
+                """;
+        Run aggRun = payments.run(DAY, "LAKALA", aggregateCsv, OpsFixture.OP);
+        assertThat(aggRun.status()).isEqualTo("BALANCED");
+        assertThat(aggRun.scopeRef()).isEqualTo("LAKALA");
+        assertThat(aggRun.matched()).isEqualTo(2);
+        assertThat(aggRun.diffCount()).isZero();
+
+        // WECHAT_DIRECT statement only reconciles non-LAKALA WECHAT orders (O_WX_DIR)
+        Run wxDirectRun = payments.run(DAY, "WECHAT_DIRECT", "order_sn,trade_no,amount\nO_WX_DIR,420000111,30.00\n", OpsFixture.OP);
+        assertThat(wxDirectRun.status()).isEqualTo("BALANCED");
+        assertThat(wxDirectRun.scopeRef()).isEqualTo("WECHAT_DIRECT");
+        assertThat(wxDirectRun.matched()).isEqualTo(1);
+    }
+
     // ---- 上游 ----
 
     private long provisionedCardWithCost(String order, long costHkdMinor) {

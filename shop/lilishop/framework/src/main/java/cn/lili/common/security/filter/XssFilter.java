@@ -22,11 +22,15 @@ import java.util.Set;
 @WebFilter
 @Component
 public class XssFilter implements Filter {
-    /** 微信通知必须保留原始签名头和报文，可信性由支付 SDK 验签及后续业务校验保证。 */
+    /** 支付网关回调通知必须保留原始签名头和字节流报文，可信性由通道公钥证书/SDK 验签及金额商户号强校验保证。 */
     private static final Set<String> WECHAT_NOTIFICATION_PATHS = Set.of(
             "/buyer/payment/cashier/notify/WECHAT",
             "/buyer/payment/cashierRefund/notify/WECHAT",
             "/buyer/payment/cashier/transfer/notify/WECHAT"
+    );
+    private static final Set<String> RAW_PAYMENT_NOTIFY_PREFIXES = Set.of(
+            "/buyer/payment/cashierCallback/notify/",
+            "/buyer/payment/cashier/notify/"
     );
 
     /**
@@ -37,6 +41,7 @@ public class XssFilter implements Filter {
             "/manager/setting/setting/put/ALIPAY_PAYMENT",
             "/manager/setting/setting/put/WECHAT_PAYMENT"
     );
+    private static final String PAYMENT_ROUTING_CHANNEL_PUT_PREFIX = "/manager/liroam/payment-routing/channels/";
 
     /** WebSocket 握手路径前缀，需保留原始 Sec-WebSocket-Key 等握手头，避免 Base64 中的 =/+ 被转义导致 400。 */
     private static final String WEBSOCKET_PATH_PREFIX = "/lili/webSocket/";
@@ -64,8 +69,11 @@ public class XssFilter implements Filter {
             throws IOException, ServletException {
         HttpServletRequest httpRequest = (HttpServletRequest) request;
         String path = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
-        if (("POST".equals(httpRequest.getMethod()) && WECHAT_NOTIFICATION_PATHS.contains(path))
-                || ("PUT".equals(httpRequest.getMethod()) && PAYMENT_SETTING_PATHS.contains(path))
+        if (("POST".equals(httpRequest.getMethod())
+                && (WECHAT_NOTIFICATION_PATHS.contains(path)
+                || RAW_PAYMENT_NOTIFY_PREFIXES.stream().anyMatch(path::startsWith)))
+                || ("PUT".equals(httpRequest.getMethod())
+                && (PAYMENT_SETTING_PATHS.contains(path) || path.startsWith(PAYMENT_ROUTING_CHANNEL_PUT_PREFIX)))
                 || ("GET".equals(httpRequest.getMethod()) && path.startsWith(WEBSOCKET_PATH_PREFIX))) {
             chain.doFilter(request, response);
             return;

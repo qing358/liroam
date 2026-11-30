@@ -29,7 +29,10 @@ import com.liroam.ops.report.OpsReports.Overview;
 @RequestMapping("/manager/liroam")
 public class ManagerOpsController {
 
-    public record PaymentStatement(String day, String csv) {
+    public record PaymentStatement(String day, String channelCode, String csv) {
+        public PaymentStatement(String day, String csv) {
+            this(day, null, csv);
+        }
     }
 
     public record SupplierStatement(Long supplierId, String day, String csv) {
@@ -78,7 +81,7 @@ public class ManagerOpsController {
         if (body == null) {
             throw new UserFacingException("请选择对账日期并导入账单");
         }
-        return ApiResult.ok(payments.run(date(body.day()), body.csv(), operator));
+        return ApiResult.ok(payments.run(date(body.day()), body.channelCode(), body.csv(), operator));
     }
 
     @PostMapping("/recon/supplier")

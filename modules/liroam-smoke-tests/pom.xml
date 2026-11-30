@@ -19,6 +19,21 @@
         </dependency>
         <dependency>
             <groupId>com.liroam</groupId>
+            <artifactId>liroam-payment</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.liroam</groupId>
+            <artifactId>liroam-payment-lakala</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.liroam</groupId>
+            <artifactId>liroam-payment-mock</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.liroam</groupId>
             <artifactId>liroam-supplier-mock</artifactId>
             <scope>test</scope>
         </dependency>

@@ -6,5 +6,6 @@ public enum SensitiveField {
     CREDENTIAL,
     PHONE,
     BUYER_CONTACT,
-    PAYEE
+    PAYEE,
+    PAYMENT_SECRET
 }

@@ -68,8 +68,9 @@ final class OpsFixture implements AutoCloseable {
 
     void reset() {
         h.reset();
-        List.of("lr_notification", "lr_payment_statement_line", "lr_supplier_statement_line", "lr_recon_diff", "lr_recon_run", "lr_order_line_snapshot",
-                "lr_sku_cost_version", "lr_refund_case", "lr_commission_entry", "lr_setting", "lr_audit_log").forEach(t -> h.jdbc.update("DELETE FROM " + t));
+        List.of("lr_payment_refund_attempt", "lr_payment_attempt", "lr_notification", "lr_payment_statement_line", "lr_supplier_statement_line",
+                "lr_recon_diff", "lr_recon_run", "lr_order_line_snapshot", "lr_sku_cost_version", "lr_refund_case", "lr_commission_entry",
+                "lr_setting", "lr_audit_log").forEach(t -> h.jdbc.update("DELETE FROM " + t));
         payments.orders.clear();
         sms.sent.clear();
         sms.succeed = true;

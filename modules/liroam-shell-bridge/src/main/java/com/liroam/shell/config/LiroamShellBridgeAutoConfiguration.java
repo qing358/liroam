@@ -4,11 +4,15 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneId;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -20,6 +24,7 @@ import com.liroam.commission.AgentDirectory;
 import com.liroam.commission.config.LiroamCommissionAutoConfiguration;
 import com.liroam.common.setting.Settings;
 import com.liroam.common.web.CurrentActor;
+import com.liroam.common.web.WebSurface;
 import com.liroam.fulfillment.FulfillmentEntry;
 import com.liroam.fulfillment.FulfillmentRules;
 import com.liroam.fulfillment.ShellOrderDelivery;
@@ -29,8 +34,14 @@ import com.liroam.fulfillment.courier.CourierTracking;
 import com.liroam.fulfillment.delivery.CardShipments;
 import com.liroam.fulfillment.task.ManualTasks;
 import com.liroam.ops.feature.MenuParking;
+import com.liroam.ops.feature.ShellFeatures;
 import com.liroam.ops.feature.SkuPromotions;
 import com.liroam.ops.recon.ShellPayments;
+import com.liroam.payment.OrderSettlementPort;
+import com.liroam.payment.PaymentChannelStore;
+import com.liroam.payment.PaymentCoordinator;
+import com.liroam.payment.PaymentRoutingService;
+import com.liroam.payment.config.LiroamPaymentAutoConfiguration;
 import com.liroam.pricing.config.LiroamPricingAutoConfiguration;
 import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
@@ -55,15 +66,30 @@ import com.liroam.shell.order.ShellPaidOrders;
 import com.liroam.shell.order.TradeIntoDbListener;
 import com.liroam.shell.order.TradeOrderPreparation;
 import com.liroam.refund.ShellRefundGateway;
+import com.liroam.shell.payment.AlipayDirectChannelAdapter;
+import com.liroam.shell.payment.BuyerCashierRoutingController;
+import com.liroam.shell.payment.ManagerPaymentRoutingController;
+import com.liroam.shell.payment.ShellOrderSettlementAdapter;
+import com.liroam.shell.payment.ShellPaymentRoutingDelegate;
+import com.liroam.shell.payment.WalletChannelAdapter;
+import com.liroam.shell.payment.WechatDirectChannelAdapter;
 import com.liroam.shell.refund.ShellOriginalRefunds;
 import com.liroam.shell.security.ShellCurrentActor;
 
 import cn.lili.cache.Cache;
 import cn.lili.common.properties.RocketmqCustomProperties;
+import cn.lili.modules.connect.service.ConnectService;
 import cn.lili.modules.order.aftersale.service.AfterSaleService;
 import cn.lili.modules.order.aftersale.support.AfterSaleOrderItemSyncSupport;
+import cn.lili.modules.payment.kit.PaymentRoutingDelegate;
 import cn.lili.modules.payment.kit.RefundSupport;
+import cn.lili.modules.payment.kit.params.CashierExecute;
+import cn.lili.modules.payment.kit.plugin.alipay.AliPayPlugin;
+import cn.lili.modules.payment.kit.plugin.wallet.WalletPlugin;
+import cn.lili.modules.payment.kit.plugin.wechat.WechatPlugin;
+import cn.lili.modules.payment.service.PaymentService;
 import cn.lili.modules.payment.service.RefundLogService;
+import cn.lili.modules.system.service.SettingService;
 import cn.lili.modules.goods.service.GoodsService;
 import cn.lili.modules.goods.service.GoodsSkuService;
 import cn.lili.modules.member.service.MemberService;
@@ -78,7 +104,7 @@ import cn.lili.modules.system.service.LogisticsService;
  * 壳挂接点（domain-design §5）：H1/H1′ 支付收单与补偿扫描、H2 交易落库校验与快照、H5 发货回写与物流轨迹、H7 售价写回、K5 自营店身份发布商品、H9 代理（分销员）只读、支付日对账读已支付订单、功能开关的菜单停放、退款单原路退回（K6），以及操作人、会员手机号端口。
  * worker 类任务只在 {@code liroam.worker.enabled=true} 的进程（manager-api）开。
  */
-@AutoConfiguration(after = { LiroamFulfillmentAutoConfiguration.class, LiroamPricingAutoConfiguration.class },
+@AutoConfiguration(after = { LiroamFulfillmentAutoConfiguration.class, LiroamPricingAutoConfiguration.class, LiroamPaymentAutoConfiguration.class },
         before = LiroamCommissionAutoConfiguration.class)
 public class LiroamShellBridgeAutoConfiguration {
 
@@ -186,7 +212,83 @@ public class LiroamShellBridgeAutoConfiguration {
                 env.getProperty("liroam.worker.paid-order-scan.lookback", Duration.class, Duration.ofHours(24)),
                 ZoneId.of(env.getProperty("liroam.shell.zone", "Asia/Shanghai")),
                 env.getProperty("liroam.worker.paid-order-scan.batch-size", Integer.class, 200));
-        return new PaidOrderCompensationScanner(liroamJdbcClient, liroamPaidOrderFulfillment, new TransactionTemplate(transactionManager),
-                settings, Clock.systemUTC());
+                return new PaidOrderCompensationScanner(liroamJdbcClient, liroamPaidOrderFulfillment, new TransactionTemplate(transactionManager),
+                        settings, Clock.systemUTC());
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class PaymentAdaptersConfiguration {
+
+        @Bean
+        @ConditionalOnBean({WechatPlugin.class, SettingService.class})
+        WechatDirectChannelAdapter liroamWechatDirectChannelAdapter(WechatPlugin wechatPlugin, SettingService settingService) {
+            return new WechatDirectChannelAdapter(wechatPlugin, settingService);
+        }
+
+        @Bean
+        @ConditionalOnBean({AliPayPlugin.class, SettingService.class})
+        AlipayDirectChannelAdapter liroamAlipayDirectChannelAdapter(AliPayPlugin aliPayPlugin, SettingService settingService) {
+            return new AlipayDirectChannelAdapter(aliPayPlugin, settingService);
+        }
+
+        @Bean
+        @ConditionalOnBean(WalletPlugin.class)
+        WalletChannelAdapter liroamWalletChannelAdapter(WalletPlugin walletPlugin) {
+            return new WalletChannelAdapter(walletPlugin);
+        }
+
+        @Bean
+        @ConditionalOnBean({OrderService.class, PaymentService.class})
+        @ConditionalOnMissingBean(OrderSettlementPort.class)
+        OrderSettlementPort liroamShellOrderSettlementAdapter(OrderService orderService, PaymentService paymentService) {
+            return new ShellOrderSettlementAdapter(orderService, paymentService);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnBean(PaymentCoordinator.class)
+    static class PaymentRoutingBridgeConfiguration {
+
+        @Bean
+        ShellPaymentRoutingDelegate liroamShellPaymentRoutingDelegate(
+                PaymentRoutingService routingService,
+                PaymentCoordinator coordinator,
+                ObjectProvider<CashierExecute> cashierExecutes,
+                OrderService orderService,
+                RefundLogService refundLogService,
+                ObjectProvider<ConnectService> connectService,
+                ObjectProvider<ShellFeatures> shellFeatures,
+                Environment environment) {
+            return new ShellPaymentRoutingDelegate(
+                    routingService,
+                    coordinator,
+                    cashierExecutes.orderedStream().toList(),
+                    orderService,
+                    refundLogService,
+                    connectService.getIfAvailable(),
+                    shellFeatures.getIfAvailable(),
+                    environment);
+        }
+
+        @Bean
+        @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+        @ConditionalOnProperty(name = WebSurface.PROPERTY, havingValue = WebSurface.BUYER)
+        BuyerCashierRoutingController liroamBuyerCashierRoutingController(
+                ShellPaymentRoutingDelegate delegate,
+                PaymentCoordinator coordinator) {
+            return new BuyerCashierRoutingController(delegate, coordinator);
+        }
+
+        @Bean
+        @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+        @ConditionalOnProperty(name = WebSurface.PROPERTY, havingValue = WebSurface.MANAGER)
+        ManagerPaymentRoutingController liroamManagerPaymentRoutingController(
+                CurrentActor actor,
+                PaymentChannelStore channelStore,
+                PaymentRoutingService routingService,
+                PaymentCoordinator coordinator,
+                ObjectProvider<SettingService> settingService) {
+            return new ManagerPaymentRoutingController(actor, channelStore, routingService, coordinator, settingService.getIfAvailable());
+        }
     }
 }

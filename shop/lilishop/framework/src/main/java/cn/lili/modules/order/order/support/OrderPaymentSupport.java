@@ -58,6 +58,12 @@ public class OrderPaymentSupport {
 
     private final ApplicationEventPublisher applicationEventPublisher;
 
+    private volatile cn.lili.modules.payment.kit.PaymentRoutingDelegate routingDelegate;
+
+    public void setRoutingDelegate(cn.lili.modules.payment.kit.PaymentRoutingDelegate routingDelegate) {
+        this.routingDelegate = routingDelegate;
+    }
+
     /**
      * 将双精度浮点数转为标准金额（保留2位小数，四舍五入）
      *
@@ -216,11 +222,17 @@ public class OrderPaymentSupport {
                 .refundReason("已取消订单迟到支付自动原路退款")
                 .build();
         try {
-            Payment payment = (Payment) SpringContextUtil.getBean(paymentMethodEnum.getPlugin());
-            if (payment != null) {
-                payment.refund(refundLog);
-                log.info("已取消订单[{}]迟到支付原路退款成功，receivableNo={}, refundAmount={}",
+            var delegateOpt = cn.lili.modules.payment.kit.PaymentRoutingDelegate.lookup(this.routingDelegate);
+            if (delegateOpt.isPresent() && delegateOpt.get().tryOriginalRefund(refundLog)) {
+                log.info("已取消订单[{}]迟到支付经原通道自动原路退款完成，receivableNo={}, refundAmount={}",
                         order.getSn(), receivableNo, refundAmount);
+            } else {
+                Payment payment = (Payment) SpringContextUtil.getBean(paymentMethodEnum.getPlugin());
+                if (payment != null) {
+                    payment.refund(refundLog);
+                    log.info("已取消订单[{}]迟到支付原路退款成功，receivableNo={}, refundAmount={}",
+                            order.getSn(), receivableNo, refundAmount);
+                }
             }
         } catch (Exception e) {
             log.error("已取消订单[{}]迟到支付原路退款失败，receivableNo={}", order.getSn(), receivableNo, e);
@@ -264,11 +276,17 @@ public class OrderPaymentSupport {
                 .refundReason("重复支付第二笔款项自动原路退回")
                 .build();
         try {
-            Payment payment = (Payment) SpringContextUtil.getBean(paymentMethodEnum.getPlugin());
-            if (payment != null) {
-                payment.refund(refundLog);
-                log.info("已支付订单[{}]重复支付原路退款成功，receivableNo={}, refundAmount={}",
+            var delegateOpt = cn.lili.modules.payment.kit.PaymentRoutingDelegate.lookup(this.routingDelegate);
+            if (delegateOpt.isPresent() && delegateOpt.get().tryOriginalRefund(refundLog)) {
+                log.info("已支付订单[{}]重复支付经原通道自动原路退款完成，receivableNo={}, refundAmount={}",
                         order.getSn(), receivableNo, refundAmount);
+            } else {
+                Payment payment = (Payment) SpringContextUtil.getBean(paymentMethodEnum.getPlugin());
+                if (payment != null) {
+                    payment.refund(refundLog);
+                    log.info("已支付订单[{}]重复支付原路退款成功，receivableNo={}, refundAmount={}",
+                            order.getSn(), receivableNo, refundAmount);
+                }
             }
         } catch (Exception e) {
             log.error("已支付订单[{}]重复支付原路退款失败，receivableNo={}", order.getSn(), receivableNo, e);
@@ -311,6 +329,10 @@ public class OrderPaymentSupport {
                 .orderSn(order.getSn())
                 .refundReason(reason)
                 .build();
+        var delegateOpt = cn.lili.modules.payment.kit.PaymentRoutingDelegate.lookup(this.routingDelegate);
+        if (delegateOpt.isPresent() && delegateOpt.get().tryOriginalRefund(refundLog)) {
+            return;
+        }
         PaymentMethodEnum paymentMethodEnum = PaymentMethodEnum.paymentNameOf(order.getPaymentMethod());
         if (paymentMethodEnum == null) {
             throw new ServiceException(ResultCode.PAY_NOT_SUPPORT);

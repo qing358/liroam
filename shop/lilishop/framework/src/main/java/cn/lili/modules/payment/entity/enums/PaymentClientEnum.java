@@ -31,5 +31,13 @@ public enum PaymentClientEnum {
     /**
      * 电脑网站支付：跳转支付渠道的网页收银台
      */
-    PC
+    PC,
+    /**
+     * 微信内网页环境
+     */
+    WECHAT_H5,
+    /**
+     * 微信小程序终端（与客户端枚举对齐）
+     */
+    WECHAT_MP
 }
