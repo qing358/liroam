@@ -138,6 +138,8 @@ ignored:
     - /buyer/common/region/**                   # 行政省市区地址级联
     - /buyer/common/IM                          # 在线客服配置
     - /buyer/liroam/features                    # liroam 已关功能清单（买家端隐藏入口，未登录也要读）
+    - /buyer/liroam/mp/auth/**                  # 轻游微信小程序登录归并会话与手机绑定
+    - /buyer/liroam/mp/public-config            # 轻游微信小程序公开客服与协议配置
     - /druid/**                                 # Druid 监控（内网访问）
     - /swagger-ui.html                          # Swagger 接口文档
     - /swagger-ui/**

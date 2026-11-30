@@ -1,1 +1,2 @@
 com.liroam.shell.config.LiroamShellBridgeAutoConfiguration
+com.liroam.shell.mp.LiroamMpAutoConfiguration
