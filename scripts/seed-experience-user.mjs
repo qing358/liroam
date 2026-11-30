@@ -630,23 +630,26 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
       return ord;
     };
 
-    // --- 第一部分：10 组买家全链路场景（逐项幂等，中断重跑不重复买卡） ---
-    const existingDetails = await Promise.all(
-      (beforeCards || []).map((c) => mainUser.client.get(`/buyer/liroam/cards/${c.id}`)),
-    );
-    const hasCard = (pred) => existingDetails.some(pred);
+    // --- 第一部分：10 组买家全链路场景（逐项幂等，中断重跑不重复买卡；直接用列表投影判断，避免逐卡调详情触发按需刷新把待安装卡推进为 IN_USE） ---
+    const hasCard = (pred) => (beforeCards || []).some(pred);
     const nameOf = (c) => String(c.displayName || c.regionName || '');
 
-    // 1. 待安装 eSIM（含白底二维码）
+    // 1. 待安装 eSIM（含白底二维码，保持 DELIVERED 待安装态，不调详情触发 QUERY）
     if (!hasCard((c) => nameOf(c).includes('韩国') && c.status === 'DELIVERED' && !c.fromChannel)) {
       const ord1 = await buyAndPay(mainUser.client, skuKrReady.shell_sku_id);
       await waitForCardsOfOrder(mainUser.client, ord1.orderSn, ['DELIVERED']);
     }
 
     // 2. 使用中 + 同卡原卡加包成功（BASE + TOP_UP）
-    if (!hasCard((c) => nameOf(c).includes('日本') && (c.plans || []).length >= 2)) {
+    const jpCards = (beforeCards || []).filter((c) => nameOf(c).includes('日本') && !c.fromChannel);
+    let hasJpTopUp = false;
+    for (const jc of jpCards) {
+      const detail = await mainUser.client.get(`/buyer/liroam/cards/${jc.id}`);
+      if ((detail.plans || []).length >= 2) { hasJpTopUp = true; break; }
+    }
+    if (!hasJpTopUp) {
       const ord2 = await buyAndPay(mainUser.client, skuJpBase.shell_sku_id);
-      const [card2] = await waitForCardsOfOrder(mainUser.client, ord2.orderSn, ['DELIVERED']);
+      const [card2] = await waitForCardsOfOrder(mainUser.client, ord2.orderSn, ['DELIVERED', 'IN_USE']);
       const meta2 = lookupCardUpstreamMeta(card2.id);
       await mgrApi.post('/manager/liroam/dev/mock-upstream/usage', {
         adapterKey: meta2.adapterKey,
@@ -662,7 +665,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     // 3. 使用中低流量 <20% 预警卡
     if (!hasCard((c) => nameOf(c).includes('泰国') && c.lowData === true)) {
       const ord3 = await buyAndPay(mainUser.client, skuThLowData.shell_sku_id);
-      const [card3] = await waitForCardsOfOrder(mainUser.client, ord3.orderSn, ['DELIVERED']);
+      const [card3] = await waitForCardsOfOrder(mainUser.client, ord3.orderSn, ['DELIVERED', 'IN_USE']);
       const meta3 = lookupCardUpstreamMeta(card3.id);
       await mgrApi.post('/manager/liroam/dev/mock-upstream/usage', {
         adapterKey: meta3.adapterKey,
@@ -675,7 +678,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     // 4. 含语音短信三维用量 + 72h 内即将到期未读站内信卡
     if (!hasCard((c) => nameOf(c).includes('英国') && Boolean(c.voiceRemainingText))) {
       const ord4 = await buyAndPay(mainUser.client, skuGbVoice3d.shell_sku_id);
-      const [card4] = await waitForCardsOfOrder(mainUser.client, ord4.orderSn, ['DELIVERED']);
+      const [card4] = await waitForCardsOfOrder(mainUser.client, ord4.orderSn, ['DELIVERED', 'IN_USE']);
       const meta4 = lookupCardUpstreamMeta(card4.id);
       await mgrApi.post('/manager/liroam/dev/mock-upstream/usage', {
         adapterKey: meta4.adapterKey,
@@ -689,9 +692,15 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     }
 
     // 5. 已用完套餐卡（DEPLETED）+ 自然到期历史卡（EXPIRED）
-    if (!hasCard((c) => nameOf(c).includes('新加坡') && (c.plans || []).some((p) => p.status === 'DEPLETED'))) {
+    const sgCards = (beforeCards || []).filter((c) => nameOf(c).includes('新加坡'));
+    let hasSgDepleted = false;
+    for (const sc of sgCards) {
+      const detail = await mainUser.client.get(`/buyer/liroam/cards/${sc.id}`);
+      if ((detail.plans || []).some((p) => p.status === 'DEPLETED')) { hasSgDepleted = true; break; }
+    }
+    if (!hasSgDepleted) {
       const ord5a = await buyAndPay(mainUser.client, skuSgDepleted.shell_sku_id);
-      const [card5a] = await waitForCardsOfOrder(mainUser.client, ord5a.orderSn, ['DELIVERED']);
+      const [card5a] = await waitForCardsOfOrder(mainUser.client, ord5a.orderSn, ['DELIVERED', 'IN_USE']);
       const meta5a = lookupCardUpstreamMeta(card5a.id);
       await mgrApi.post('/manager/liroam/dev/mock-upstream/usage', {
         adapterKey: meta5a.adapterKey,
@@ -703,7 +712,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
 
     if (!hasCard((c) => nameOf(c).includes('马来西亚') && c.status === 'EXPIRED')) {
       const ord5b = await buyAndPay(mainUser.client, skuMyExpired.shell_sku_id);
-      const [card5b] = await waitForCardsOfOrder(mainUser.client, ord5b.orderSn, ['DELIVERED']);
+      const [card5b] = await waitForCardsOfOrder(mainUser.client, ord5b.orderSn, ['DELIVERED', 'IN_USE']);
       const meta5b = lookupCardUpstreamMeta(card5b.id);
       await mgrApi.post('/manager/liroam/dev/mock-upstream/expire', {
         adapterKey: meta5b.adapterKey,
@@ -717,23 +726,29 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
       const ord6a = await buyAndPay(mainUser.client, skuHkKyc.shell_sku_id);
       await waitForCardsOfOrder(mainUser.client, ord6a.orderSn, ['PROVISIONED']);
     }
-    if (!hasCard((c) => nameOf(c).includes('香港') && c.status === 'DELIVERED')) {
+    if (!hasCard((c) => nameOf(c).includes('香港') && !c.kycBlocking && ['DELIVERED', 'IN_USE'].includes(c.status))) {
       const ord6b = await buyAndPay(mainUser.client, skuHkKyc.shell_sku_id);
       const [card6b] = await waitForCardsOfOrder(mainUser.client, ord6b.orderSn, ['PROVISIONED']);
       await mainUser.client.post(`/buyer/liroam/cards/${card6b.id}/kyc-declaration`, {});
-      await waitForCardsOfOrder(mainUser.client, ord6b.orderSn, ['DELIVERED']);
+      await waitForCardsOfOrder(mainUser.client, ord6b.orderSn, ['DELIVERED', 'IN_USE']);
     }
 
     // 7. 实体 SIM 卡顺丰已发货物流单
-    if (!hasCard((c) => c.form === 'PHYSICAL' && c.status === 'DELIVERED')) {
-      let targetPhysical = existingDetails.find((c) => c.form === 'PHYSICAL' && c.status !== 'DELIVERED');
+    const physicalCards = (beforeCards || []).filter((c) => c.form === 'PHYSICAL');
+    let hasShippedPhysical = false;
+    for (const pc of physicalCards) {
+      const cred = await mainUser.client.get(`/buyer/liroam/cards/${pc.id}/credential`).catch(() => null);
+      if (cred?.kind === 'SHIPMENT' && cred?.logisticsNo) { hasShippedPhysical = true; break; }
+    }
+    if (!hasShippedPhysical) {
+      let targetPhysical = physicalCards[0] || null;
       let targetOrderSn = targetPhysical?.orderSn;
       if (!targetPhysical) {
         const ord7 = await buyAndPay(mainUser.client, skuUsPhysical.shell_sku_id, { shippingAddressId: defaultAddr.id });
         targetOrderSn = ord7.orderSn;
-        [targetPhysical] = await waitForCardsOfOrder(mainUser.client, targetOrderSn, ['PROVISIONED'], 35000);
-      } else if (targetPhysical.status !== 'PROVISIONED') {
-        [targetPhysical] = await waitForCardsOfOrder(mainUser.client, targetOrderSn, ['PROVISIONED'], 45000);
+        [targetPhysical] = await waitForCardsOfOrder(mainUser.client, targetOrderSn, ['PROVISIONED', 'IN_USE'], 35000);
+      } else if (!['PROVISIONED', 'IN_USE'].includes(targetPhysical.status)) {
+        [targetPhysical] = await waitForCardsOfOrder(mainUser.client, targetOrderSn, ['PROVISIONED', 'IN_USE'], 45000);
       }
       const logisticsRows = queryReadOnlyTsv("SELECT id, name FROM li_logistics WHERE delete_flag = 0 AND (name LIKE '%顺丰%' OR disabled = 'OPEN') LIMIT 1;");
       const sfId = logisticsRows[0]?.id || 'LOG-SF';
@@ -743,7 +758,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
         logisticsName: sfName,
         logisticsNo: 'SF168800202601',
       });
-      await waitForCardsOfOrder(mainUser.client, targetOrderSn, ['DELIVERED']);
+      await waitForCardsOfOrder(mainUser.client, targetOrderSn, ['DELIVERED', 'IN_USE']);
     }
 
     // 8. 待支付订单 + 主动取消订单
@@ -760,7 +775,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     }
 
     // 9. 京东与小红书外部渠道拉单开卡回传 + 主体验账号认领（并预留 1 单供现场手工认领）
-    if (existingDetails.filter((c) => c.fromChannel).length < 2) {
+    if ((beforeCards || []).filter((c) => c.fromChannel).length < 2) {
       const jdSim1 = await mgrApi.post('/manager/liroam/dev/channel-mock/mock-jd/orders', {
         skuId: 'JD-EXP-KR-5G',
         qty: 1,
@@ -796,7 +811,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     // 10. 主体验账号未激活卡原路全额秒退
     if (!hasCard((c) => c.status === 'TERMINATED')) {
       const ord10 = await buyAndPay(mainUser.client, skuRefundSelf.shell_sku_id);
-      const [card10] = await waitForCardsOfOrder(mainUser.client, ord10.orderSn, ['DELIVERED']);
+      const [card10] = await waitForCardsOfOrder(mainUser.client, ord10.orderSn, ['DELIVERED', 'IN_USE']);
       const refundCaseSelf = await mainUser.client.post(`/buyer/liroam/cards/${card10.id}/refund`, {
         reason: '出发日期延后，申请未激活退卡',
       });
@@ -827,10 +842,10 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
 
     await subBuyer1.client.get(`/buyer/distribution/distribution/bindingDistribution/${encodeURIComponent(mainDist.id)}`);
     const commOrd1 = await buyAndPay(subBuyer1.client, skuCommEu20290.shell_sku_id);
-    await waitForCardsOfOrder(subBuyer1.client, commOrd1.orderSn, ['DELIVERED']);
+    await waitForCardsOfOrder(subBuyer1.client, commOrd1.orderSn, ['DELIVERED', 'IN_USE']);
 
     const commOrd2 = await buyAndPay(subBuyer1.client, skuCommJp5290.shell_sku_id);
-    const [commCard2] = await waitForCardsOfOrder(subBuyer1.client, commOrd2.orderSn, ['DELIVERED']);
+    const [commCard2] = await waitForCardsOfOrder(subBuyer1.client, commOrd2.orderSn, ['DELIVERED', 'IN_USE']);
 
     // 立即触发 T+0 佣金入账：产出 +3246 分与 +846 分 SETTLEABLE
     await mgrApi.post('/manager/liroam/dev/commission/accrue?limit=200');
@@ -857,11 +872,11 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
 
     await subBuyer2.client.get(`/buyer/distribution/distribution/bindingDistribution/${encodeURIComponent(mainDist.id)}`);
     const commOrd3 = await buyAndPay(subBuyer2.client, skuCommUs13590.shell_sku_id);
-    await waitForCardsOfOrder(subBuyer2.client, commOrd3.orderSn, ['DELIVERED']);
+    await waitForCardsOfOrder(subBuyer2.client, commOrd3.orderSn, ['DELIVERED', 'IN_USE']);
 
     await subBuyer3.client.get(`/buyer/distribution/distribution/bindingDistribution/${encodeURIComponent(subDist.id)}`);
     const commOrd4 = await buyAndPay(subBuyer3.client, skuCommJp10290.shell_sku_id);
-    await waitForCardsOfOrder(subBuyer3.client, commOrd4.orderSn, ['DELIVERED']);
+    await waitForCardsOfOrder(subBuyer3.client, commOrd4.orderSn, ['DELIVERED', 'IN_USE']);
 
     await mgrApi.post('/manager/liroam/dev/commission/accrue?limit=200');
 
