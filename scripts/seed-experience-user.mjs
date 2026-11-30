@@ -222,10 +222,16 @@ function createBuyerClient(baseUrl, clientType = 'PC') {
         Object.entries(form).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]),
       ).toString();
     }
-    const res = await fetch(`${baseUrl}${url}${qs}`, { method, headers, body });
-    const data = await res.json().catch(() => ({}));
-    if (!data.success) throw new Error(`[Buyer:${clientType}] ${method} ${url}${qs} 失败：${data.message ?? res.status}`);
-    return data.result;
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const res = await fetch(`${baseUrl}${url}${qs}`, { method, headers, body });
+      const data = await res.json().catch(() => ({}));
+      if (data.success) return data.result;
+      if (attempt < 4 && /频繁/.test(String(data.message || ''))) {
+        await sleep(1600 * attempt);
+        continue;
+      }
+      throw new Error(`[Buyer:${clientType}] ${method} ${url}${qs} 失败：${data.message ?? res.status}`);
+    }
   };
   return {
     async loginPassword(username, rawPassword) {
