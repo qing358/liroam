@@ -1,97 +1,170 @@
 <template>
-  <div class="search ops-dashboard" v-loading="booting">
-    <div class="dash-toolbar">
-      <span class="dash-title">运营看板</span>
-      <span v-if="loadedAt" class="dash-hint">更新于 {{ loadedAt }}</span>
-      <el-button type="primary" size="small" class="dash-refresh" :loading="loading" @click="load">刷新</el-button>
-    </div>
-
-    <el-empty v-if="!access.ops && !access.money" description="运营看板需在角色管理中授权后查看" />
+  <div class="search ops-dashboard">
+    <el-empty v-if="!booting && !plan.head" description="运营看板需在角色管理中授权后查看" />
 
     <template v-else>
-      <!-- 待处理：对标上游 home 基本信息 — 图标 + 分区色带（色只用 --lr-*） -->
-      <div v-if="access.ops" class="dash-card">
-        <h4>待处理</h4>
-        <div class="band-list">
-          <div
-            v-for="(b, i) in board.backlogs"
-            :key="b.key"
-            class="band-item"
-            :class="[BAND_TONES[i % BAND_TONES.length], { link: !!backlogTarget(b) }]"
-            @click="go(backlogTarget(b))"
-          >
-            <el-icon class="band-icon" :size="28"><component :is="BACKLOG_ICONS[b.key] || Ticket" /></el-icon>
-            <div class="band-body">
-              <div class="band-count">{{ booting ? "—" : b.count }}</div>
-              <div class="band-label">{{ BACKLOG_TITLES[b.key] || b.label }}</div>
-            </div>
-          </div>
-          <div
-            class="band-item"
-            :class="[BAND_TONES[board.backlogs.length % BAND_TONES.length], { link: canGo(ALERTS_ROUTE) }]"
-            @click="go({ name: ALERTS_ROUTE })"
-          >
-            <el-icon class="band-icon" :size="28"><Warning /></el-icon>
-            <div class="band-body">
-              <div class="band-count">{{ booting ? "—" : board.alerts.length }}</div>
-              <div class="band-label">告警</div>
-              <div class="band-sub">严重 {{ alertCount.critical }} · 注意 {{ alertCount.warn }}</div>
-            </div>
+      <header class="dash-head">
+        <div class="head-top">
+          <span class="head-title">运营看板</span>
+          <span class="head-date">{{ heading }}</span>
+          <span v-if="loadedAt" class="head-updated">
+            更新于 {{ loadedAt }}
+            <el-icon v-if="refreshing" class="is-loading" :size="13"><Loading /></el-icon>
+          </span>
+          <div class="head-actions">
+            <el-switch v-model="autoRefresh" size="small" inline-prompt active-text="自动" inactive-text="手动" />
+            <el-button size="small" :loading="refreshing" @click="reload">刷新</el-button>
           </div>
         </div>
-      </div>
 
-      <!-- 今日经营：对标上游今日概括 — 白卡内浅灰块 + 主色数字；不套节级雾青 -->
-      <div v-if="access.money" class="dash-card">
-        <h4>今日经营</h4>
-        <div class="metric-list">
-          <div
-            v-for="f in MONEY_FIGURES"
-            :key="f.key"
-            class="metric-item"
-            :class="{ link: canGo(REPORTS_ROUTE) }"
-            @click="go({ name: REPORTS_ROUTE })"
-          >
-            <el-icon class="metric-icon" :size="22"><component :is="f.icon" /></el-icon>
-            <div class="metric-body">
-              <div class="metric-label">{{ f.label }}</div>
-              <div class="metric-value">{{ today && !booting ? f.value(today) : "—" }}</div>
-              <div class="metric-sub">{{ today && !booting ? f.sub(today) : "" }}</div>
+        <div class="head-figures">
+          <template v-if="booting">
+            <div v-for="n in 3" :key="n" class="fig fig-skeleton"><i /><i /></div>
+          </template>
+          <template v-else-if="plan.head === 'money'">
+            <div v-if="trendError" class="head-error">
+              加载失败，<el-link type="primary" underline="never" @click="loadTrend">重试</el-link>
             </div>
-          </div>
+            <template v-else>
+              <router-link v-for="f in moneyFigures" :key="f.key" class="fig fig-link" :to="{ name: REPORTS_ROUTE }">
+                <span class="fig-label">{{ f.label }}</span>
+                <span class="fig-value">{{ f.value }}</span>
+                <span class="fig-sub">{{ f.sub }}</span>
+                <OpsSparkline class="fig-spark" :values="f.spark" />
+              </router-link>
+            </template>
+          </template>
+          <template v-else>
+            <div v-if="boardError" class="head-error">
+              加载失败，<el-link type="primary" underline="never" @click="loadBoard">重试</el-link>
+            </div>
+            <template v-else>
+              <div v-for="f in backlogFigures" :key="f.key" class="fig">
+                <span class="fig-label">{{ f.label }}</span>
+                <span class="fig-value">{{ f.value }}</span>
+                <span class="fig-sub">{{ f.sub }}</span>
+              </div>
+            </template>
+          </template>
         </div>
-      </div>
+      </header>
 
-      <div v-if="access.ops" class="dash-card">
-        <h4>当前告警</h4>
-        <el-empty v-if="!booting && !loading && !board.alerts.length" description="当前没有告警" :image-size="60" />
-        <template v-else-if="booting || loading || board.alerts.length">
-          <el-table v-loading="loading && !booting" border :data="board.alerts.slice(0, ALERT_ROWS)" style="width: 100%">
-            <el-table-column label="级别" width="90" align="center">
-              <template #default="{ row }">
-                <el-tag :type="alertLevelTag(row.level)" size="small">{{ row.level === "CRITICAL" ? "严重" : "注意" }}</el-tag>
+      <div class="dash-grid">
+        <div class="dash-col">
+          <section v-if="plan.trend" class="panel">
+            <div class="panel-head">
+              <h4>经营趋势</h4>
+              <el-radio-group v-model="range" size="small" @change="loadTrend">
+                <el-radio-button v-for="n in TREND_RANGES" :key="n" :label="`${n} 日`" :value="n" />
+              </el-radio-group>
+            </div>
+            <el-skeleton :loading="booting" animated :rows="6">
+              <template #default>
+                <div v-if="trendError" class="block-error">
+                  加载失败，<el-link type="primary" underline="never" @click="loadTrend">重试</el-link>
+                </div>
+                <OpsTrendChart v-else-if="trendHasData" :series="series" />
+                <el-empty v-else :description="`近 ${range} 日暂无订单`" :image-size="60" />
               </template>
-            </el-table-column>
-            <el-table-column prop="title" label="告警" min-width="180" />
-            <el-table-column prop="count" label="数量" width="80" align="center" />
-            <el-table-column prop="detail" label="说明" min-width="320" show-overflow-tooltip />
-          </el-table>
-          <div v-if="board.alerts.length > ALERT_ROWS" class="dash-hint dash-more">
-            另有 {{ board.alerts.length - ALERT_ROWS }} 条，到运营告警查看全部
-          </div>
-        </template>
+            </el-skeleton>
+          </section>
+
+          <section v-if="plan.alerts" class="panel">
+            <div class="panel-head">
+              <h4>当前告警</h4>
+              <span v-if="board.alerts.length > ALERT_ROWS" class="panel-hint">
+                另有 {{ board.alerts.length - ALERT_ROWS }} 条
+              </span>
+            </div>
+            <el-skeleton :loading="booting" animated :rows="3">
+              <template #default>
+                <div v-if="boardError" class="block-error">
+                  加载失败，<el-link type="primary" underline="never" @click="loadBoard">重试</el-link>
+                </div>
+                <el-empty v-else-if="!board.alerts.length" description="当前没有告警" :image-size="60" />
+                <el-table
+                  v-else
+                  class="alert-table"
+                  :data="board.alerts.slice(0, ALERT_ROWS)"
+                  :row-style="{ height: '44px' }"
+                  style="width: 100%"
+                >
+                  <el-table-column label="级别" width="80">
+                    <template #default="{ row }">
+                      <el-tag :type="alertLevelTag(row.level)" size="small">{{ row.level === "CRITICAL" ? "严重" : "注意" }}</el-tag>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="title" label="告警" min-width="160" show-overflow-tooltip />
+                  <el-table-column prop="count" label="数量" width="70" />
+                  <el-table-column prop="detail" label="说明" min-width="220" show-overflow-tooltip />
+                  <el-table-column label="操作" width="90" align="right">
+                    <template #default>
+                      <router-link v-if="canGo(ALERTS_ROUTE)" class="row-link" :to="{ name: ALERTS_ROUTE }">去处理</router-link>
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </template>
+            </el-skeleton>
+          </section>
+        </div>
+
+        <div class="dash-col">
+          <section v-if="plan.backlog" class="panel">
+            <div class="panel-head"><h4>待处理</h4></div>
+            <el-skeleton :loading="booting" animated :rows="3">
+              <template #default>
+                <div v-if="boardError" class="block-error">
+                  加载失败，<el-link type="primary" underline="never" @click="loadBoard">重试</el-link>
+                </div>
+                <div v-else class="todo-list">
+                  <component
+                    :is="row.to ? 'router-link' : 'div'"
+                    v-for="row in todoRows"
+                    :key="row.key"
+                    class="todo-row"
+                    :class="{ link: !!row.to, zero: row.count === 0, critical: row.critical }"
+                    :to="row.to || undefined"
+                  >
+                    <el-icon class="todo-icon" :size="18"><component :is="row.count === 0 ? Check : row.icon" /></el-icon>
+                    <span class="todo-name">
+                      {{ row.label }}
+                      <small v-if="row.sub">{{ row.sub }}</small>
+                    </span>
+                    <span class="todo-count">{{ row.count }}</span>
+                    <el-icon class="todo-arrow" :size="14"><ArrowRight /></el-icon>
+                  </component>
+                </div>
+              </template>
+            </el-skeleton>
+          </section>
+
+          <section v-if="plan.quick && quick.length" class="panel">
+            <div class="panel-head"><h4>快捷入口</h4></div>
+            <div class="quick-grid">
+              <router-link v-for="q in quick" :key="q.name" class="quick-item" :to="{ name: q.name }">
+                <el-icon :size="22"><component :is="QUICK_ICONS[q.name]" /></el-icon>
+                <span>{{ q.label }}</span>
+              </router-link>
+            </div>
+          </section>
+        </div>
       </div>
     </template>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { DataLine, List, Ticket, Wallet, Warning } from "@element-plus/icons-vue";
+import { ArrowRight, Check, CreditCard, DataLine, List, Loading, PriceTag, RefreshLeft, Tickets, Ticket, Warning } from "@element-plus/icons-vue";
 import { useAppStore } from "@/stores/app";
 import { getOpsDashboard, getOpsOverview } from "@/api/liroam";
-import { alertLevelTag, fenToYuan, listOf, ymd } from "@/utils/liroam";
+import { alertLevelTag, fenToYuan, listOf } from "@/utils/liroam";
+import OpsSparkline from "./OpsSparkline.vue";
+import OpsTrendChart from "./OpsTrendChart.vue";
+import {
+  TREND_RANGES, dashboardPlan, dayHeading, fillTrend, hasTrendData, lastDays, quickEntries, startAutoRefresh, todayOf,
+} from "./ops-dashboard";
 
 defineOptions({ name: "liroam-ops-dashboard" });
 
@@ -105,292 +178,470 @@ const BACKLOG_TARGETS = {
 };
 const BACKLOG_TITLES = { PENDING_CREDENTIAL: "待交码", MANUAL_TASKS: "人工待办" };
 const BACKLOG_ICONS = { PENDING_CREDENTIAL: Ticket, MANUAL_TASKS: List };
-/** 色带色相：漫游青 / 日出橙 / 夜航墨 — 禁止上游粉彩四色 */
-const BAND_TONES = ["tone-primary", "tone-accent", "tone-ink"];
+const QUICK_ICONS = {
+  liroamCards: CreditCard,
+  liroamManualTasks: List,
+  liroamRefunds: RefreshLeft,
+  liroamRepriceSuggestions: PriceTag,
+  liroamReconciliation: Tickets,
+  liroamOpsReports: DataLine,
+};
 const ALERT_ROWS = 5;
-const MONEY_FIGURES = [
-  { key: "lines", label: "今日订单行", icon: List, value: (t) => t.lines, sub: (t) => `交付卡数 ${t.cardsDelivered}` },
-  {
-    key: "paid",
-    label: "今日实付",
-    icon: Wallet,
-    value: (t) => `¥${fenToYuan(t.shopPaidFen + t.channelPaidFen)}`,
-    sub: (t) => `商城 ¥${fenToYuan(t.shopPaidFen)} · 渠道 ¥${fenToYuan(t.channelPaidFen)}`,
-  },
-  {
-    key: "gross",
-    label: "今日毛利",
-    icon: DataLine,
-    value: (t) => `¥${fenToYuan(t.grossFen)}`,
-    sub: (t) => `退款 ¥${fenToYuan(t.refundFen)} · 成本 ¥${fenToYuan(t.costFen)}`,
-  },
-];
+const SPARK_DAYS = 7;
 
 const router = useRouter();
 const appStore = useAppStore();
-const loading = ref(false);
 const booting = ref(true);
+const refreshing = ref(false);
 const loadedAt = ref("");
+const heading = ref(dayHeading(new Date()));
 const board = reactive({ backlogs: [], alerts: [] });
-const today = ref(null);
+const series = ref([]);
+const range = ref(TREND_RANGES[0]);
+const autoRefresh = ref(true);
 const access = reactive({ ops: false, money: false });
+const boardError = ref(false);
+const trendError = ref(false);
 
+const plan = computed(() => dashboardPlan(access));
+const quick = computed(() => quickEntries(canGo));
+const trendHasData = computed(() => hasTrendData(series.value));
+const today = computed(() => todayOf(series.value));
 const alertCount = computed(() => ({
   critical: board.alerts.filter((a) => a.level === "CRITICAL").length,
   warn: board.alerts.filter((a) => a.level !== "CRITICAL").length,
 }));
 
-function canGo(name) {
-  return router.hasRoute(name);
-}
+const yuan = (fen) => `¥${fenToYuan(fen)}`;
+
+const moneyFigures = computed(() => {
+  const t = today.value;
+  if (!t) return [];
+  const recent = series.value.slice(-SPARK_DAYS);
+  return [
+    { key: "paid", label: "今日实付", value: yuan(t.paidFen), sub: `商城 ${yuan(t.shopPaidFen)} 渠道 ${yuan(t.channelPaidFen)}`, spark: recent.map((d) => d.paidFen) },
+    { key: "gross", label: "今日毛利", value: yuan(t.grossFen), sub: `退款 ${yuan(t.refundFen)} 成本 ${yuan(t.costFen)}`, spark: recent.map((d) => d.grossFen) },
+    { key: "lines", label: "今日订单行", value: String(t.lines), sub: `交付卡数 ${t.cardsDelivered}`, spark: recent.map((d) => d.lines) },
+  ];
+});
 
 function backlogTarget(b) {
   const target = BACKLOG_TARGETS[b.key];
   return target && canGo(target.name) ? target : null;
 }
 
-function go(target) {
-  if (target && canGo(target.name)) router.push(target);
+const todoRows = computed(() => [
+  ...board.backlogs.map((b) => ({
+    key: b.key,
+    label: BACKLOG_TITLES[b.key] || b.label,
+    count: b.count,
+    icon: BACKLOG_ICONS[b.key] || Ticket,
+    to: backlogTarget(b),
+  })),
+  {
+    key: "ALERTS",
+    label: "告警",
+    sub: `严重 ${alertCount.value.critical} 注意 ${alertCount.value.warn}`,
+    count: board.alerts.length,
+    icon: Warning,
+    critical: alertCount.value.critical > 0,
+    to: canGo(ALERTS_ROUTE) ? { name: ALERTS_ROUTE } : null,
+  },
+]);
+
+const backlogFigures = computed(() => todoRows.value.map((r) => ({ key: r.key, label: r.label, value: String(r.count), sub: r.sub || "" })));
+
+function canGo(name) {
+  return router.hasRoute(name);
 }
 
-async function load() {
+async function loadBoard() {
+  boardError.value = false;
+  try {
+    const d = await getOpsDashboard();
+    if (d && d.success) Object.assign(board, { backlogs: listOf(d.result.backlogs), alerts: listOf(d.result.alerts) });
+    else boardError.value = true;
+  } catch {
+    boardError.value = true;
+  }
+}
+
+async function loadTrend() {
+  trendError.value = false;
+  const days = lastDays(Math.max(range.value, SPARK_DAYS), new Date());
+  try {
+    const r = await getOpsOverview({ from: days[0], to: days[days.length - 1] });
+    if (r && r.success) series.value = fillTrend(days, r.result.days);
+    else trendError.value = true;
+  } catch {
+    trendError.value = true;
+  }
+}
+
+async function loadAll({ retryErrors }) {
+  refreshing.value = true;
+  heading.value = dayHeading(new Date());
+  const jobs = [];
+  if (access.ops && (retryErrors || !boardError.value)) jobs.push(loadBoard());
+  if (access.money && (retryErrors || !trendError.value)) jobs.push(loadTrend());
+  await Promise.all(jobs);
+  loadedAt.value = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+  refreshing.value = false;
+  booting.value = false;
+}
+
+let pending = null;
+let pendingKey = "";
+
+// 挂载与菜单就绪都会触发 load；权限没变且请求在途时合并成一次
+function load() {
   access.ops = DASHBOARD_ROUTES.some(canGo);
   access.money = canGo(REPORTS_ROUTE);
   if (!access.ops && !access.money) {
     booting.value = false;
-    return;
+    return null;
   }
-  loading.value = true;
-  try {
-    const day = ymd(new Date());
-    const [d, r] = await Promise.all([
-      access.ops ? getOpsDashboard() : null,
-      access.money ? getOpsOverview({ from: day, to: day }) : null,
-    ]);
-    if (d && d.success) Object.assign(board, { backlogs: listOf(d.result.backlogs), alerts: listOf(d.result.alerts) });
-    if (r && r.success) today.value = r.result.totals;
-    loadedAt.value = new Date().toLocaleTimeString("zh-CN", { hour12: false });
-  } catch {
-    // 请求层已提示错误
-  } finally {
-    loading.value = false;
-    booting.value = false;
-  }
+  const key = `${access.ops}/${access.money}`;
+  if (pending && key === pendingKey) return pending;
+  pendingKey = key;
+  pending = loadAll({ retryErrors: true }).finally(() => {
+    pending = null;
+  });
+  return pending;
+}
+
+function reload() {
+  return loadAll({ retryErrors: true });
+}
+
+let stopAutoRefresh = null;
+
+function syncAutoRefresh() {
+  if (stopAutoRefresh) stopAutoRefresh();
+  stopAutoRefresh = autoRefresh.value ? startAutoRefresh(() => loadAll({ retryErrors: false })) : null;
 }
 
 watch(() => appStore.menuList, load);
-onMounted(load);
+watch(autoRefresh, syncAutoRefresh);
+onMounted(() => {
+  load();
+  syncAutoRefresh();
+});
+onBeforeUnmount(() => {
+  if (stopAutoRefresh) stopAutoRefresh();
+});
 </script>
 
 <style scoped>
-/* 对标上游 home.scss .card：每节一块白面板，不叠节级雾青 */
-.dash-toolbar {
+.ops-dashboard {
+  padding-bottom: 16px;
+}
+
+.dash-head {
+  margin: 10px 10px 16px;
+  padding: 16px 24px 20px;
+  background: var(--lr-ink);
+  border-bottom: 2px solid var(--lr-primary);
+  border-radius: 4px 4px 0 0;
+  color: var(--el-color-white);
+}
+
+.head-top {
   display: flex;
   align-items: center;
-  margin: 0 10px 8px;
+  gap: 14px;
 }
 
-.dash-title {
+.head-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--lr-ink, var(--el-text-color-primary));
 }
 
-.dash-hint {
-  margin-left: 10px;
+.head-date,
+.head-updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--lr-primary-light-7);
 }
 
-.dash-refresh {
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-left: auto;
 }
 
-.dash-card {
-  margin: 10px 10px 20px;
-  padding: 0 20px 20px;
-  max-width: calc(100% - 20px);
+.head-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 18px;
+}
+
+.fig {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.fig-link {
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.fig-link:focus-visible {
+  outline: 2px solid var(--lr-sun);
+  outline-offset: 4px;
+}
+
+.fig-link:hover .fig-value {
+  color: var(--lr-primary-light-5);
+}
+
+.fig-label {
+  font-size: 12px;
+  color: var(--lr-primary-light-7);
+}
+
+.fig-value {
+  margin-top: 6px;
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.fig-sub {
+  min-height: 18px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--lr-primary-light-7);
+}
+
+.fig-spark {
+  margin-top: 8px;
+}
+
+.fig-skeleton i {
+  display: block;
+  height: 14px;
+  margin-bottom: 14px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--el-color-white) 14%, transparent);
+  animation: fig-pulse 1.4s ease-in-out infinite;
+}
+
+.fig-skeleton i:first-child {
+  width: 40%;
+}
+
+.fig-skeleton i:last-child {
+  width: 70%;
+  height: 34px;
+}
+
+@keyframes fig-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.head-error {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  margin: 0 10px;
+  align-items: start;
+}
+
+.dash-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.panel {
+  padding: 16px 20px 20px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 4px;
-  box-shadow: 1px 3px 12px color-mix(in srgb, var(--el-border-color) 30%, transparent);
-  box-sizing: border-box;
 }
 
-.dash-card h4 {
-  margin: 20px 0;
-  font-size: 18px;
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin-bottom: 12px;
+}
+
+.panel-head h4 {
+  margin: 0;
+  font-size: 15px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
 
-.band-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-/* 对标 count-item 色带块：白字 + 图标；渐变只用 --lr-* */
-.band-item {
-  flex: 1 1 200px;
-  min-width: 180px;
-  min-height: 84px;
-  padding: 16px 20px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  color: #fff;
-  box-sizing: border-box;
-}
-
-.band-item.link {
-  cursor: pointer;
-}
-
-/* 可点反馈：亮度变化，禁止 translateY 抬起 */
-.band-item.link:hover {
-  filter: brightness(1.06);
-}
-
-.band-item.link:active {
-  filter: brightness(0.94);
-}
-
-.band-item.link:focus-visible {
-  outline: 2px solid var(--lr-sun, var(--el-color-warning));
-  outline-offset: 2px;
-}
-
-.tone-primary {
-  background-image: linear-gradient(
-    109.6deg,
-    var(--lr-primary-light-3) 11.2%,
-    var(--lr-primary) 100.2%
-  );
-  box-shadow: 1px 3px 12px color-mix(in srgb, var(--lr-primary) 28%, transparent);
-}
-
-.tone-accent {
-  background-image: linear-gradient(
-    109.6deg,
-    color-mix(in srgb, var(--lr-accent) 55%, #fff) 11.2%,
-    var(--lr-accent) 100.2%
-  );
-  box-shadow: 1px 3px 12px color-mix(in srgb, var(--lr-accent) 28%, transparent);
-}
-
-.tone-ink {
-  background-image: linear-gradient(
-    109.6deg,
-    color-mix(in srgb, var(--lr-ink) 55%, #fff) 11.2%,
-    var(--lr-ink) 100.2%
-  );
-  box-shadow: 1px 3px 12px color-mix(in srgb, var(--lr-ink) 28%, transparent);
-}
-
-.band-icon {
-  flex-shrink: 0;
-}
-
-.band-count {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-.band-label {
-  margin-top: 4px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.band-sub {
-  margin-top: 2px;
+.panel-hint {
   font-size: 12px;
-  opacity: 0.9;
-  font-weight: 500;
+  color: var(--el-text-color-secondary);
 }
 
-.metric-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+.block-error {
+  padding: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
 
-/* 对标 today-item：白卡上单层浅灰，主色数字 */
-.metric-item {
-  flex: 1 1 calc(33.33% - 12px);
-  min-width: 160px;
-  min-height: 84px;
-  padding: 14px 16px;
-  border-radius: 4px;
-  background: var(--el-fill-color-light);
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  box-sizing: border-box;
+.alert-table {
+  --el-table-border-color: var(--el-border-color-lighter);
 }
 
-.metric-item.link {
-  cursor: pointer;
+.alert-table :deep(.el-table__header th.el-table__cell) {
+  background: transparent;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
-.metric-item.link:hover {
-  background: var(--lr-mist, var(--el-color-primary-light-9));
-  outline: 1px solid var(--lr-primary);
-  outline-offset: -1px;
+.alert-table :deep(.el-table__header th.el-table__cell .cell) {
+  color: var(--el-text-color-secondary);
 }
 
-.metric-item.link:active {
-  background: var(--lr-primary-light-8, var(--el-color-primary-light-8));
+.row-link {
+  font-size: 13px;
+  color: var(--lr-primary);
+  text-decoration: none;
 }
 
-.metric-item.link:focus-visible {
+.row-link:hover {
+  color: var(--lr-primary-hover);
+}
+
+.row-link:focus-visible,
+.todo-row:focus-visible,
+.quick-item:focus-visible {
   outline: 2px solid var(--lr-primary-light-5);
   outline-offset: 2px;
 }
 
-.metric-icon {
+.todo-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.todo-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  color: var(--el-text-color-primary);
+  text-decoration: none;
+}
+
+.todo-row:last-child {
+  border-bottom: 0;
+}
+
+.todo-row.critical::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  background: var(--el-color-danger);
+  border-radius: 2px;
+}
+
+.todo-row.link {
+  cursor: pointer;
+}
+
+.todo-row.link:hover {
+  background: var(--lr-mist);
+}
+
+.todo-row.link:active {
+  background: var(--lr-primary-light-8);
+}
+
+.todo-icon {
   color: var(--lr-primary);
-  margin-top: 2px;
-  flex-shrink: 0;
 }
 
-.metric-label {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+.todo-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
 }
 
-.metric-value {
-  margin-top: 6px;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--lr-primary);
-}
-
-.metric-sub {
-  margin-top: 4px;
+.todo-name small {
+  margin-left: 8px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
 
-.dash-more {
-  margin-top: 10px;
+.todo-count {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 900px) {
-  .metric-item {
-    flex: 1 1 calc(50% - 12px);
-  }
+.todo-arrow {
+  color: var(--el-text-color-placeholder);
 }
 
-@media (max-width: 560px) {
-  .band-item,
-  .metric-item {
-    flex: 1 1 100%;
-    min-width: 0;
+.todo-row.zero .todo-count,
+.todo-row.zero .todo-icon {
+  color: var(--el-text-color-placeholder);
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quick-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  aspect-ratio: 1 / 0.9;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 0;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  text-decoration: none;
+}
+
+.quick-item:hover {
+  border-color: var(--lr-primary);
+  color: var(--lr-primary);
+}
+
+.quick-item:active {
+  background: var(--lr-mist);
+}
+
+@media (max-width: 1279px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

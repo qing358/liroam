@@ -70,7 +70,7 @@
 
 - 新渠道 = 适配器模块 + `lr_channel` 行 + SKU 映射，渠道核心与履约零改动：`liroam-channel-mock` 提供模拟渠道基类与通用 dev 控制台，`liroam-channel-xhs`（`mock-xhs`，小红书报文形状【待核实】）按此接入，`demo` 建渠道 `XHS` 与映射 `XHS-SKU-1001`；真适配器待资质、密钥与报文样例。
 - 运维：后台「运维 › 运维概览」看库容量（`alert.db_capacity_mb`，`DB_CAPACITY`）、各类积压、数据密钥版本分布并分批重加密；旧密钥版本数据清零后可下线（`DATA_KEY_STALE` / `DATA_KEY_UNREADABLE`）。值班与逐码处置见 `ops-runbook.md`，告警码缺条目构建失败（`RunbookCoverageTest`）。
-- 运营看板（WS7）：管理端首页（`home_index`）与「统计 › 运营看板」是同一页 `views/liroam/ops/OpsDashboard.vue`。待交码 / 人工待办取「运维概览」积压（`PENDING_CREDENTIAL` / `MANUAL_TASKS`），告警取「运营告警」，经 `GET /manager/liroam/ops/dashboard`（`OpsDashboard`，不含金额，菜单授权只放行此接口）；今日订单行 / 实付 / 毛利直接读经营毛利接口，只对有「经营毛利」菜单的角色显示，后端按菜单授权拦截。
+- 运营看板（WS7）：管理端首页（`home_index`）与「统计 › 运营看板」是同一页 `views/liroam/ops/OpsDashboard.vue`。待交码 / 人工待办取「运维概览」积压（`PENDING_CREDENTIAL` / `MANUAL_TASKS`），告警取「运营告警」，经 `GET /manager/liroam/ops/dashboard`（`OpsDashboard`，不含金额，菜单授权只放行此接口）；今日订单行 / 实付 / 毛利与近 7 / 14 / 30 日经营趋势（柱实付、线毛利，G2 双轴）读 `GET /manager/liroam/reports/overview`，缺失日期前端补零，只对有「经营毛利」菜单的角色显示（无此授权时看板头改为三项待办数、趋势隐藏），后端按菜单授权拦截。版式为墨色看板头 + 趋势 / 告警（左）+ 待处理 / 快捷入口（右）；60 秒静默自动刷新，页面不可见暂停，头部开关可关。不加新指标、不改接口。
 - 演练（本机 dev 栈）：供应商故障（mock 故障注入接口）、`backup` / `restore-drill`、`rotate-data-key` / `retire-data-key`（只动本机 `.env` 假密钥）；记录在 `ops-runbook.md`。
 
 ## 新买家站（P9，设计与选型已定，骨架已落地）
