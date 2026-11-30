@@ -526,9 +526,9 @@ export async function runSeedCatalog(argv = process.argv.slice(2)) {
     allCardProducts.filter((p) => p.supplierId === suppliers.pool.id).map((p) => [p.name, p]),
   );
 
-  // 为 45407 打开含号码标记
-  for (const p of allCardProducts.filter((row) => row.name === '45407' && !row.hasNumber)) {
-    await mgrApi.put(`/manager/liroam/catalog/card-products/${p.id}/has-number`, { hasNumber: true });
+  // 45407 为含漫游语音短信的流量套餐卡（cap_voice/cap_sms 由资费表自动识别），不开启本地实名手机号门禁（保持 sell.numbered_sku_enabled 默认关闭）
+  for (const p of allCardProducts.filter((row) => row.name === '45407' && row.hasNumber)) {
+    await mgrApi.put(`/manager/liroam/catalog/card-products/${p.id}/has-number`, { hasNumber: false });
   }
 
   // 拉取主力供应商各卡产品的激活地区资费
@@ -851,7 +851,7 @@ export async function runSeedCatalog(argv = process.argv.slice(2)) {
       for (const s of listed.skus || []) {
         await mgrApi.put(`/manager/liroam/catalog/skus/${s.skuBindingId}/gates`, {
           kycGateMode: job.kycGateOverride,
-          numberedGate: job.hasVoiceSms,
+          numberedGate: false,
         });
       }
     }
@@ -859,11 +859,16 @@ export async function runSeedCatalog(argv = process.argv.slice(2)) {
     publishedSkus += (listed.skus || []).length;
   }
 
-  // 幂等下架早期名称带 HTML 实体转义（如 &#43;）的残留 SKU
+  // 幂等下架早期名称带 HTML 实体转义（如 &#43;）的残留 SKU，并确保语音短信漫游卡不误挂 numberedGate
   const allSkus = await mgrApi.get('/manager/liroam/catalog/skus');
   for (const s of allSkus || []) {
     if (s.listingState === 'LISTED' && /&#\d+;|&amp;/.test(String(s.planName || ''))) {
       await mgrApi.post(`/manager/liroam/catalog/skus/${s.id}/delist`);
+    } else if (s.cardProductName === '45407' && s.numberedGate) {
+      await mgrApi.put(`/manager/liroam/catalog/skus/${s.id}/gates`, {
+        kycGateMode: s.kycGateMode || 'NONE',
+        numberedGate: false,
+      });
     }
   }
 
