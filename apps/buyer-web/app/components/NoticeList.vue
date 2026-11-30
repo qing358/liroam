@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { EXPIRY_REMIND, type Inbox } from '~/utils/cards'
 
-// 站内消息列表；到期提醒带「去加包」，其余跳卡详情
+// 站内消息列表；到期提醒带去加包，其余跳卡详情
 defineProps<{ inbox: Inbox | null }>()
 </script>
 
@@ -16,7 +16,10 @@ defineProps<{ inbox: Inbox | null }>()
           {{ n.title }}
         </p>
         <p class="text-sm text-muted">
-          {{ n.body }} · {{ n.createdAt }}
+          {{ n.body }}
+        </p>
+        <p class="text-xs text-dimmed">
+          {{ n.createdAt }}
         </p>
       </div>
       <UButton

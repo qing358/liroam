@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { renderSVG } from 'uqr'
 import { cardCredential, cardTracking, declareKyc, type CardView, type TrackingView } from '~/services/cards'
-import { cardGroup, iosInstallLink, parseCredential, type Credential } from '~/utils/cards'
+import { installOpensByDefault, installPlatform, iosInstallLink, parseCredential, type Credential } from '~/utils/cards'
 
-// 卡详情的安装区（稿 10）：eSIM 二维码与分步指引；实名闸拦着时换成实名确认；实体卡换成物流轨迹；纯软卡换成写卡说明
+// 卡详情的安装区（稿 10）：待安装直接展开二维码与分步指引，使用中收起成重新查看；实名闸拦着时换成实名确认；实体卡换成物流轨迹；纯软卡换成写卡说明
 const props = defineProps<{ card: CardView }>()
 const emit = defineEmits<{ updated: [card: CardView] }>()
 
 const { $buyerApi } = useNuxtApp()
 const toast = useToast()
 
-const group = computed(() => cardGroup(props.card))
 const physical = computed(() => props.card.form === 'PHYSICAL')
 const soft = computed(() => props.card.form === 'SOFT')
 
@@ -19,7 +18,7 @@ const tracking = ref<TrackingView | null>(null)
 const loaded = ref(false)
 const loading = ref(false)
 const error = ref('')
-const platform = ref<'ios' | 'android'>('ios')
+const platform = ref<'ios' | 'android'>(import.meta.client ? installPlatform(navigator.userAgent) : 'ios')
 const declaring = ref(false)
 
 const qrcode = computed(() => (credential.value?.lpa ? renderSVG(credential.value.lpa) : ''))
@@ -70,7 +69,7 @@ async function declare() {
 
 // 查看激活码会留痕：待安装、配送中直接展示，其余点开再取
 onMounted(() => {
-  if (!props.card.refundHold && !props.card.kycBlocking && (group.value === 'install' || group.value === 'shipping')) load()
+  if (installOpensByDefault(props.card)) load()
 })
 </script>
 
@@ -98,7 +97,7 @@ onMounted(() => {
     </template>
 
     <template v-if="!card.refundHold && !card.kycBlocking">
-      <UButton v-if="!loaded" :loading="loading" variant="soft" :label="physical ? '查看物流' : '查看激活码'" @click="load" />
+      <UButton v-if="!loaded" :loading="loading" variant="soft" :label="physical ? '重新查看物流' : '重新查看安装信息'" @click="load" />
       <p v-else-if="error" class="text-sm text-muted">
         {{ error }}
       </p>

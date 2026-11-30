@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ORDER_TABS, orderStatusText } from '../../app/utils/orders'
-import { claimInputError, promotionLink, withdrawFormError } from '../../app/utils/account'
+import { ORDER_TABS, orderActions, orderStatusText, orderTabIndex } from '../../app/utils/orders'
+import { claimInputError, countLabel, promotionLink, withdrawFormError } from '../../app/utils/account'
 
 describe('订单页签与状态', () => {
   it('页签按设计稿：全部、待付款、待收货、已完成走壳 tag，退款走退款单', () => {
@@ -52,5 +52,60 @@ describe('提现申请', () => {
 describe('推广链接', () => {
   it('站点首页带分销员编号', () => {
     expect(promotionLink('https://www.liroam.cn/', 'D 1')).toBe('https://www.liroam.cn/?distributionId=D%201')
+  })
+})
+
+describe('页签数量标签', () => {
+  it('有数量才跟在名字后面', () => {
+    expect(countLabel('待付款', 2)).toBe('待付款 2')
+    expect(countLabel('待付款', 0)).toBe('待付款')
+    expect(countLabel('待付款', undefined)).toBe('待付款')
+  })
+})
+
+describe('订单页签写在地址里', () => {
+  it('合法的页签序号原样用，其余回到全部', () => {
+    expect(orderTabIndex('0')).toBe('0')
+    expect(orderTabIndex('1')).toBe('1')
+    expect(orderTabIndex('4')).toBe('4')
+    for (const bad of ['5', '-1', 'x', '1.5', '', undefined, null]) expect(orderTabIndex(bad), String(bad)).toBe('0')
+  })
+
+  it('地址里重复写 tab 时取第一个', () => {
+    expect(orderTabIndex(['2', '3'])).toBe('2')
+  })
+})
+
+describe('订单可用操作（状态 + 实物 / 虚拟 → 按钮）', () => {
+  const keys = (orderStatus: string, orderType: string) => orderActions({ orderStatus, orderType }).map((a) => `${a.key}:${a.tone}`)
+
+  it('待付款：取消订单与去支付，去支付是主按钮', () => {
+    expect(keys('UNPAID', 'VIRTUAL')).toEqual(['cancel:outline', 'pay:primary'])
+    expect(keys('UNPAID', 'NORMAL')).toEqual(['cancel:outline', 'pay:primary'])
+  })
+
+  it('已关闭：只有订单详情', () => {
+    expect(keys('CANCELLED', 'VIRTUAL')).toEqual(['detail:outline'])
+  })
+
+  it('eSIM（虚拟订单）：已付款后一律是查看卡，不出查看物流', () => {
+    for (const status of ['PAID', 'UNDELIVERED', 'DELIVERED', 'COMPLETED']) expect(keys(status, 'VIRTUAL'), status).toEqual(['detail:outline', 'cards:soft'])
+  })
+
+  it('实体卡（实物订单）：已发货才有查看物流，没发货只有详情，也没有查看卡', () => {
+    expect(keys('DELIVERED', 'NORMAL')).toEqual(['detail:outline', 'logistics:soft'])
+    expect(keys('PARTS_DELIVERED', 'NORMAL')).toEqual(['detail:outline', 'logistics:soft'])
+    expect(keys('UNDELIVERED', 'NORMAL')).toEqual(['detail:outline'])
+    expect(keys('COMPLETED', 'NORMAL')).toEqual(['detail:outline'])
+  })
+
+  it('订单类型缺失时按 eSIM 处理', () => {
+    expect(orderActions({ orderStatus: 'DELIVERED' }).map((a) => a.key)).toEqual(['detail', 'cards'])
+  })
+
+  it('按钮文案固定', () => {
+    expect(orderActions({ orderStatus: 'UNPAID' }).map((a) => a.label)).toEqual(['取消订单', '去支付'])
+    expect(orderActions({ orderStatus: 'DELIVERED', orderType: 'NORMAL' }).map((a) => a.label)).toEqual(['订单详情', '查看物流'])
+    expect(orderActions({ orderStatus: 'DELIVERED' }).map((a) => a.label)).toEqual(['订单详情', '查看卡'])
   })
 })

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { cancelOrder, orderDetail, type OrderDetail } from '~/services/orders'
 import { cardsOfOrder, type CardView } from '~/services/cards'
-import { cardDelivered, cardGroup } from '~/utils/cards'
+import { cardDelivered } from '~/utils/cards'
 import { formatYuan } from '~/utils/money'
 
-// 订单详情（稿 14）：订单信息 + 卡区块（K4，与「我的卡」同一卡投影；非旅行卡订单没有卡就不显示）
-definePageMeta({ middleware: 'auth', hideTabs: true })
+// 订单详情（稿 14）：入壳；订单信息 + 卡区块（K4，与我的卡同一卡投影，用 CardRow；非旅行卡订单没有卡就不显示）
+definePageMeta({ middleware: 'auth', hideTabs: true, account: true })
 useHead({ title: '订单详情' })
 
 const { $buyerApi } = useNuxtApp()
@@ -17,6 +17,8 @@ const detail = ref<OrderDetail | null>(null)
 const cards = ref<CardView[]>([])
 const error = ref('')
 const busy = ref(false)
+const confirming = ref(false)
+const overview = useAccountOverview()
 
 const summary = computed(() => {
   const status = detail.value?.order.orderStatus
@@ -40,7 +42,9 @@ async function cancel() {
   busy.value = true
   try {
     await cancelOrder($buyerApi, sn, '不想买了')
-    await load()
+    confirming.value = false
+    toast.add({ title: '订单已取消', color: 'primary' })
+    await Promise.all([load(), overview.refresh()])
   }
   catch (e) {
     toast.add({ title: (e as Error).message, color: 'neutral' })
@@ -56,10 +60,10 @@ onMounted(load)
 <template>
   <div>
     <BackBar title="订单详情" fallback="/orders" />
-    <UContainer class="py-6 md:py-10">
+    <AccountPanel>
       <UEmpty v-if="error" icon="i-lucide-info" :title="error" :actions="[{ label: '回到我的订单', to: '/orders' }]" />
       <USkeleton v-else-if="!detail" class="h-64" />
-      <div v-else class="grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
+      <div v-else class="grid items-start gap-4 xl:grid-cols-[1fr_21rem]">
         <div class="space-y-4">
           <UCard>
             <div class="flex items-center justify-between gap-3">
@@ -72,7 +76,7 @@ onMounted(load)
                 </p>
               </div>
               <div v-if="detail.order.orderStatus === 'UNPAID'" class="flex gap-2">
-                <UButton size="sm" variant="outline" color="neutral" label="取消订单" :loading="busy" @click="cancel" />
+                <UButton size="sm" variant="outline" color="neutral" label="取消订单" @click="confirming = true" />
                 <UButton size="sm" label="去支付" :to="`/pay/${encodeURIComponent(detail.order.tradeSn)}`" />
               </div>
             </div>
@@ -82,24 +86,9 @@ onMounted(load)
             <h3 class="font-semibold text-highlighted">
               卡与激活码
             </h3>
-            <ul class="mt-2 divide-y divide-default">
-              <li v-for="c in cards" :key="c.id" class="flex items-center gap-3 py-3">
-                <span class="grid size-10 shrink-0 place-items-center bg-accented text-primary"><UIcon name="i-lucide-card-sim" class="size-5" /></span>
-                <span class="min-w-0 flex-1">
-                  <b class="text-highlighted">{{ c.productName }}</b>
-                  <span class="block text-sm text-muted">
-                    <template v-if="c.iccidLast4">尾号 {{ c.iccidLast4 }} · </template>{{ c.statusText }}<template v-if="cardGroup(c) === 'active'"> · 剩余 {{ c.remainingText }}</template>
-                  </span>
-                </span>
-                <UButton
-                  size="sm"
-                  :to="`/cards/${c.id}`"
-                  :variant="cardGroup(c) === 'install' ? 'solid' : 'outline'"
-                  :color="cardGroup(c) === 'install' ? 'primary' : 'neutral'"
-                  :label="cardGroup(c) === 'install' ? '安装' : cardGroup(c) === 'shipping' ? '查看物流' : '详情'"
-                />
-              </li>
-            </ul>
+            <div class="mt-1 divide-y divide-default">
+              <CardRow v-for="c in cards" :key="c.id" :card="c" />
+            </div>
           </UCard>
 
           <UCard v-else>
@@ -115,7 +104,7 @@ onMounted(load)
           </UCard>
         </div>
 
-        <aside class="lg:sticky lg:top-20">
+        <aside class="xl:sticky xl:top-24">
           <UCard :ui="{ body: 'space-y-4' }">
             <h3 class="font-semibold text-highlighted">
               订单信息
@@ -161,6 +150,7 @@ onMounted(load)
           </UCard>
         </aside>
       </div>
-    </UContainer>
+      <OrderCancelConfirm v-model:open="confirming" :busy="busy" @confirm="cancel" />
+    </AccountPanel>
   </div>
 </template>

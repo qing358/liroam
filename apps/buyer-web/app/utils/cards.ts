@@ -1,5 +1,6 @@
 // 我的卡页面的纯函数：分组、激活信息、iPhone 一键安装、退款内容与进度。卡的状态文案、余量、能否加包 / 退款都来自卡投影，这里不重算
 import type { CardView, CredentialView, RefundCaseView } from '~/services/cards'
+import { countLabel } from './account'
 
 export type CardGroup = 'active' | 'install' | 'shipping' | 'ended'
 
@@ -18,6 +19,85 @@ export function cardGroup(card: Pick<CardView, 'status' | 'form'>): CardGroup {
   if (ENDED.has(card.status)) return 'ended'
   if (ACTIVE.has(card.status)) return 'active'
   return card.form === 'PHYSICAL' ? 'shipping' : 'install'
+}
+
+export interface CardTab {
+  value: CardGroup
+  label: string
+  count: number
+}
+
+/** 我的卡状态页签：四个分组各带数量，有卡才写数字 */
+export function cardTabs(cards: Pick<CardView, 'status' | 'form'>[]): CardTab[] {
+  return CARD_GROUPS.map((g) => {
+    const count = cards.filter((c) => cardGroup(c) === g.key).length
+    return { value: g.key, label: countLabel(g.label, count), count }
+  })
+}
+
+/** 进入我的卡时先落在第一个有卡的分组 */
+export function firstCardGroup(cards: Pick<CardView, 'status' | 'form'>[]): CardGroup {
+  return cardTabs(cards).find((t) => t.count)?.value ?? 'active'
+}
+
+export interface CardAction {
+  key: 'topup' | 'detail' | 'install' | 'kyc' | 'logistics'
+  label: string
+  to: string
+  tone: 'primary' | 'soft' | 'outline'
+}
+
+/** 卡上的按钮：按分组给主操作；流量低于阈值时加包升为主按钮。能否加包只看卡投影的 canTopUp */
+export function cardActions(card: CardView): CardAction[] {
+  const to = `/cards/${card.id}`
+  const detail: CardAction = { key: 'detail', label: '详情', to, tone: 'outline' }
+  switch (cardGroup(card)) {
+    case 'active':
+      return card.canTopUp ? [{ key: 'topup', label: '加包', to: `${to}/topup`, tone: card.lowData ? 'primary' : 'soft' }, detail] : [detail]
+    case 'install':
+      return [card.kycBlocking ? { key: 'kyc', label: '去实名', to, tone: 'primary' } : { key: 'install', label: '安装', to, tone: 'primary' }]
+    case 'shipping':
+      return [{ key: 'logistics', label: '查看物流', to, tone: 'outline' }]
+    default:
+      return [detail]
+  }
+}
+
+/** 订单详情卡行只放一个入口：取卡操作里除加包之外的第一个 */
+export function cardRowAction(card: CardView): CardAction {
+  const actions = cardActions(card)
+  return actions.find((a) => a.key !== 'topup') ?? actions[0]!
+}
+
+export interface CardWarning {
+  /** 按卡列表顺序，第一张是点击后定位的目标 */
+  cardIds: number[]
+  title: string
+}
+
+/** 我的卡顶部预警：使用中的卡低流量，或有未读到期提醒；合成一条，一张卡说卡名与原因，多张卡只说数量 */
+export function cardWarning(cards: CardView[], notices: { cardAssetId: number | null, text: string }[]): CardWarning | null {
+  const hits = cards
+    .filter((c) => cardGroup(c) === 'active')
+    .map((c) => ({ card: c, reasons: [c.lowData && '流量不多了', notices.find((n) => n.cardAssetId === c.id)?.text].filter(Boolean) as string[] }))
+    .filter((h) => h.reasons.length)
+  if (!hits.length) return null
+  const [only] = hits
+  return {
+    cardIds: hits.map((h) => h.card.id),
+    title: hits.length === 1 ? `${only!.card.displayName}：${only!.reasons.join('，')}` : `${hits.length} 张卡需要处理`,
+  }
+}
+
+/** 待安装、配送中且没被实名或退款拦着：安装区直接展开（会读取并留痕激活码）；其余收起，点开再取 */
+export function installOpensByDefault(card: Pick<CardView, 'status' | 'form' | 'refundHold' | 'kycBlocking'>): boolean {
+  const group = cardGroup(card)
+  return !card.refundHold && !card.kycBlocking && (group === 'install' || group === 'shipping')
+}
+
+/** 安装指引默认页签：安卓手机看安卓，其余看 iPhone */
+export function installPlatform(userAgent: string | undefined): 'ios' | 'android' {
+  return /Android/i.test(userAgent ?? '') ? 'android' : 'ios'
 }
 
 const BEFORE_DELIVERY = new Set(['CREATED', 'ALLOCATED', 'PROVISIONED', 'EXCEPTION'])
@@ -113,6 +193,11 @@ export function refundProgress(c: RefundCaseView): RefundProgress {
 export interface Inbox {
   unread: number
   items: { id: number, kind: string, cardAssetId: number | null, title: string, body: string, read: boolean, createdAt: string }[]
+}
+
+/** 全部已读：返回新对象，未读数清零 */
+export function markAllRead(inbox: Inbox): Inbox {
+  return { unread: 0, items: inbox.items.map((i) => ({ ...i, read: true })) }
 }
 
 export const EXPIRY_REMIND = 'EXPIRY_REMIND'

@@ -18,7 +18,10 @@ export interface PlanView {
 export interface CardView {
   id: number
   cardNo: string
+  /** 上游产品名，买家侧不展示；买家看 displayName */
   productName: string
+  /** 买家可见卡名「日本 eSIM 7 天 5GB」，各表面唯一出口，由后端投影给出 */
+  displayName: string
   usageRegionName: string | null
   form: string
   formText: string

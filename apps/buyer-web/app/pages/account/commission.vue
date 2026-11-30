@@ -7,8 +7,8 @@ import { WITHDRAW_METHODS, promotionLink, withdrawFormError, type WithdrawForm }
 import { formatFen } from '~/utils/money'
 import { pageError } from '~/utils/error-view'
 
-// 我的佣金（稿 20）：金额与状态只取佣金台账接口；提现为申请 → 审批 → 线下打款
-definePageMeta({ middleware: 'auth', hideTabs: true })
+// 我的佣金（稿 20）：入壳；金额与状态只取佣金台账接口；提现为申请、审批、线下打款。菜单只给分销员，直达时遇功能关闭走 403
+definePageMeta({ middleware: 'auth', hideTabs: true, account: true, accountTitle: '我的佣金' })
 useHead({ title: '我的佣金' })
 
 const { $buyerApi } = useNuxtApp()
@@ -86,10 +86,7 @@ onMounted(async () => {
 <template>
   <div>
     <BackBar title="我的佣金" fallback="/account" />
-    <UContainer class="max-w-3xl py-6 md:py-10 space-y-4">
-      <h1 class="text-2xl font-semibold text-highlighted max-md:hidden">
-        我的佣金
-      </h1>
+    <AccountPanel class="md:max-w-3xl">
       <UEmpty v-if="error" icon="i-lucide-globe" title="网络不太稳定" :description="error" />
       <USkeleton v-else-if="!summary" class="h-40" />
       <UEmpty v-else-if="!summary.agent" icon="i-lucide-hand-coins" title="你还不是分销员" description="成为分销员后可在这里查看佣金和提现" :actions="[{ label: '联系客服', to: '/help', variant: 'outline', color: 'neutral' }]" />
@@ -102,10 +99,10 @@ onMounted(async () => {
             <b class="text-3xl tabular-nums text-highlighted">{{ formatFen(summary.availableFen).slice(1) }}</b>
             <UButton label="申请提现" :disabled="summary.availableFen < summary.minWithdrawFen" @click="withdrawing = true" />
           </div>
-          <p class="mt-2 text-sm text-muted">
-            待结算 {{ formatFen(summary.pendingFen).slice(1) }}<template v-if="summary.inFlightFen">
-              · 提现中 {{ formatFen(summary.inFlightFen).slice(1) }}
-            </template> · 已提现 {{ formatFen(summary.withdrawnFen).slice(1) }}
+          <p class="mt-2 flex flex-wrap gap-x-4 text-sm text-muted">
+            <span>待结算 {{ formatFen(summary.pendingFen).slice(1) }}</span>
+            <span v-if="summary.inFlightFen">提现中 {{ formatFen(summary.inFlightFen).slice(1) }}</span>
+            <span>已提现 {{ formatFen(summary.withdrawnFen).slice(1) }}</span>
           </p>
         </UCard>
 
@@ -132,8 +129,10 @@ onMounted(async () => {
                 <p class="text-highlighted">
                   {{ e.typeText }}
                 </p>
-                <p class="text-sm text-muted">
-                  订单 …{{ e.sourceLineRef.slice(-4) }} · {{ e.createdAt }} · {{ e.statusText }}
+                <p class="flex flex-wrap gap-x-3 text-sm text-muted">
+                  <span>订单尾号 {{ e.sourceLineRef.slice(-4) }}</span>
+                  <span>{{ e.createdAt }}</span>
+                  <span>{{ e.statusText }}</span>
                 </p>
               </div>
               <b class="tabular-nums" :class="e.amountFen < 0 ? 'text-muted' : 'text-highlighted'">{{ signed(e) }}</b>
@@ -149,12 +148,11 @@ onMounted(async () => {
                 <p class="text-highlighted">
                   {{ w.payeeMasked }}
                 </p>
-                <p class="text-sm text-muted">
-                  {{ w.createdAt }} · {{ w.statusText }}<template v-if="w.paidAt">
-                    · {{ w.paidAt }} 已打款
-                  </template><template v-if="w.note">
-                    · {{ w.note }}
-                  </template>
+                <p class="flex flex-wrap gap-x-3 text-sm text-muted">
+                  <span>{{ w.createdAt }}</span>
+                  <span>{{ w.statusText }}</span>
+                  <span v-if="w.paidAt">{{ w.paidAt }} 已打款</span>
+                  <span v-if="w.note">{{ w.note }}</span>
                 </p>
               </div>
               <b class="tabular-nums text-highlighted">{{ formatFen(w.amountFen).slice(1) }}</b>
@@ -186,6 +184,6 @@ onMounted(async () => {
           </template>
         </UModal>
       </template>
-    </UContainer>
+    </AccountPanel>
   </div>
 </template>

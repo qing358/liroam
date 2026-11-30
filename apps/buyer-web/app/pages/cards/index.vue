@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { listCards, type CardView } from '~/services/cards'
 import { notifications } from '~/services/account'
-import { CARD_GROUPS, cardGroup, expiryNotices, type CardGroup } from '~/utils/cards'
+import { cardGroup, cardTabs, cardWarning, expiryNotices, firstCardGroup, type CardGroup } from '~/utils/cards'
 
-// 我的卡（稿 09）：按使用中 / 待安装 / 配送中 / 已结束分组；顶部到期提醒取站内消息
-definePageMeta({ middleware: 'auth' })
+// 我的卡（稿 09）：入壳；状态页签带数量；低流量与到期提醒合成顶部一条，点击定位到卡
+definePageMeta({ middleware: 'auth', account: true, accountTitle: '我的卡' })
 useHead({ title: '我的卡' })
 
 const { $buyerApi } = useNuxtApp()
@@ -12,25 +12,26 @@ const cards = ref<CardView[] | null>(null)
 const error = ref('')
 const notices = ref<ReturnType<typeof expiryNotices>>([])
 const active = ref<CardGroup>('active')
+const located = ref<number>()
 
-const grouped = computed(() => {
-  const map = new Map<CardGroup, CardView[]>(CARD_GROUPS.map((g) => [g.key, []]))
-  for (const c of cards.value ?? []) map.get(cardGroup(c))!.push(c)
-  return map
-})
-const tabs = computed(() => CARD_GROUPS.map((g) => {
-  const n = grouped.value.get(g.key)!.length
-  return { value: g.key, label: n && g.key !== 'ended' ? `${g.label} ${n}` : g.label }
-}))
-const shown = computed(() => grouped.value.get(active.value) ?? [])
-const cardName = (id: number | null) => cards.value?.find((c) => c.id === id)?.productName
+const tabs = computed(() => cardTabs(cards.value ?? []))
+const shown = computed(() => (cards.value ?? []).filter((c) => cardGroup(c) === active.value))
+const warning = computed(() => cardWarning(cards.value ?? [], notices.value))
+
+async function locate() {
+  const card = cards.value?.find((c) => c.id === warning.value?.cardIds[0])
+  if (!card) return
+  active.value = cardGroup(card)
+  located.value = card.id
+  await nextTick()
+  document.getElementById(`card-${card.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 
 async function load() {
   error.value = ''
   try {
     cards.value = await listCards($buyerApi)
-    const first = CARD_GROUPS.find((g) => grouped.value.get(g.key)!.length)
-    if (first) active.value = first.key
+    active.value = firstCardGroup(cards.value)
   }
   catch (e) {
     error.value = (e as Error).message
@@ -42,8 +43,8 @@ onMounted(load)
 </script>
 
 <template>
-  <UContainer class="py-6 md:py-10 space-y-4">
-    <div class="flex items-center justify-between gap-3">
+  <AccountPanel>
+    <div class="flex items-center justify-between gap-3 md:hidden">
       <h1 class="text-2xl font-semibold text-highlighted">
         我的卡
       </h1>
@@ -51,17 +52,17 @@ onMounted(load)
     </div>
 
     <UAlert
-      v-for="n in notices"
-      :key="n.id"
-      icon="i-lucide-bell"
+      v-if="warning"
+      icon="i-lucide-triangle-alert"
       color="neutral"
       variant="subtle"
-      :title="cardName(n.cardAssetId) ? `${cardName(n.cardAssetId)}：${n.text}` : n.text"
-      :actions="n.cardAssetId ? [{ label: '去加包', to: `/cards/${n.cardAssetId}/topup`, variant: 'link' }] : []"
+      class="bg-(--lr-accent-light-9) text-(--lr-accent-text)"
+      :title="warning.title"
+      :actions="[{ label: '查看', variant: 'link', onClick: locate }]"
     />
 
-    <div v-if="cards === null && !error" class="grid gap-4 md:grid-cols-2">
-      <USkeleton v-for="i in 4" :key="i" class="h-40" />
+    <div v-if="cards === null && !error" class="grid gap-4 sm:grid-cols-2">
+      <USkeleton v-for="i in 4" :key="i" class="h-44" />
     </div>
 
     <UEmpty v-else-if="error" icon="i-lucide-globe" title="网络不太稳定" :description="error" :actions="[{ label: '重试', variant: 'outline', onClick: load }]" />
@@ -76,12 +77,12 @@ onMounted(load)
 
     <template v-else>
       <UTabs v-model="active" :items="tabs" :content="false" variant="link" />
-      <div class="grid gap-4 md:grid-cols-2">
-        <SimCard v-for="c in shown" :key="c.id" :card="c" />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <SimCard v-for="c in shown" :key="c.id" :card="c" :highlight="c.id === located" />
       </div>
       <p v-if="!shown.length" class="py-10 text-center text-sm text-muted">
         这里还没有卡
       </p>
     </template>
-  </UContainer>
+  </AccountPanel>
 </template>

@@ -56,13 +56,13 @@ onMounted(async () => {
       <template v-else>
         <UCard>
           <p class="font-semibold text-highlighted">
-            为 {{ card.productName }} 加包
+            为 {{ card.displayName }} 加包
           </p>
           <p class="text-sm text-muted">
             <template v-if="card.iccidLast4">
-              卡号尾号 {{ card.iccidLast4 }} ·
+              卡号尾号 {{ card.iccidLast4 }}，
             </template>剩余 {{ card.remainingText }}<template v-if="card.expiresText !== '—'">
-              · {{ card.expiresText }} 到期
+              ，{{ card.expiresText }} 到期
             </template>
           </p>
         </UCard>

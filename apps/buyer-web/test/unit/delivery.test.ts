@@ -10,7 +10,7 @@ const esimOrder = (over: Partial<OrderBrief> = {}): OrderBrief => ({
   items: [{ goodsName: '日本 eSIM 7 天 5GB', num: 2 }],
   ...over,
 })
-const card = (id: number, status: string): CardBrief => ({ id, productName: '日本 eSIM 7 天 5GB', status })
+const card = (id: number, status: string): CardBrief => ({ id, displayName: '日本 eSIM 7 天 5GB', status })
 const states = (p: ReturnType<typeof deliveryProgress>) => p.steps.map((s) => `${s.label}:${s.state}`)
 
 describe('支付结果：只按订单状态（K4 合入前）', () => {

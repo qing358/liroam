@@ -14,10 +14,12 @@ defineProps<{ card: CardView }>()
       </span>
       <span v-if="card.daysLeftText" class="text-muted">{{ card.daysLeftText }}</span>
     </div>
-    <UProgress v-if="card.remainingPercent !== null" :model-value="card.remainingPercent" size="sm" :color="card.lowData ? 'neutral' : 'primary'" />
-    <p v-if="card.voiceRemainingText || card.smsRemainingText" class="text-xs text-muted">
+    <UProgress v-if="card.remainingPercent !== null" :model-value="card.remainingPercent" size="sm" :ui="{ indicator: card.lowData ? 'bg-(--lr-accent)' : '' }" />
+    <p v-if="card.lowData" class="text-xs text-(--lr-accent-text)">
+      流量不多了
+    </p>
+    <p v-if="card.voiceRemainingText || card.smsRemainingText" class="flex flex-wrap gap-x-3 text-xs text-muted">
       <span v-if="card.voiceRemainingText">语音剩余 {{ card.voiceRemainingText }}</span>
-      <span v-if="card.voiceRemainingText && card.smsRemainingText"> · </span>
       <span v-if="card.smsRemainingText">短信剩余 {{ card.smsRemainingText }}</span>
     </p>
   </div>

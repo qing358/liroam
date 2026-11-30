@@ -16,6 +16,8 @@ export interface OrderSummary {
   createTime: string
   orderStatus: string
   payStatus: string
+  /** 壳 OrderTypeEnum：NORMAL 实物（实体卡）、VIRTUAL 虚拟（eSIM / 软卡） */
+  orderType?: string
   orderItems: OrderItem[]
 }
 

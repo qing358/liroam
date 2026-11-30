@@ -2,11 +2,12 @@
 import { claimChannelOrder } from '~/services/account'
 import { claimInputError } from '~/utils/account'
 
-// 认领渠道订单（稿 19）：在其他平台买的卡，用订单号 + 下单手机号认领到本账号
-definePageMeta({ middleware: 'auth', hideTabs: true })
+// 认领渠道订单（稿 19）：入壳；在其他平台买的卡，用订单号和下单手机号认领到本账号，成功后刷新左菜单的卡数
+definePageMeta({ middleware: 'auth', hideTabs: true, account: true, accountTitle: '认领渠道订单' })
 useHead({ title: '认领渠道订单' })
 
 const { $buyerApi } = useNuxtApp()
+const overview = useAccountOverview()
 const orderNo = ref('')
 const phone = ref('')
 const error = ref('')
@@ -19,6 +20,7 @@ async function submit() {
   submitting.value = true
   try {
     claimed.value = await claimChannelOrder($buyerApi, orderNo.value, phone.value)
+    await overview.refresh()
   }
   catch (e) {
     error.value = (e as Error).message
@@ -32,10 +34,7 @@ async function submit() {
 <template>
   <div>
     <BackBar title="认领渠道订单" fallback="/account" />
-    <UContainer class="max-w-lg py-6 md:py-10 space-y-4">
-      <h1 class="text-2xl font-semibold text-highlighted max-md:hidden">
-        认领渠道订单
-      </h1>
+    <AccountPanel class="md:max-w-lg">
       <p class="text-sm text-muted">
         认领后可在我的卡查看用量与加包。
       </p>
@@ -68,6 +67,6 @@ async function submit() {
           </p>
         </form>
       </UCard>
-    </UContainer>
+    </AccountPanel>
   </div>
 </template>

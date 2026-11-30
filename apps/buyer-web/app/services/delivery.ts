@@ -12,7 +12,7 @@ export interface OrderBrief {
   items: { goodsName: string, num: number }[]
 }
 
-export type CardBrief = Pick<CardView, 'id' | 'productName' | 'status'>
+export type CardBrief = Pick<CardView, 'id' | 'displayName' | 'status'>
 
 export type StepState = 'done' | 'now' | 'todo'
 
@@ -84,7 +84,7 @@ export function deliveryProgress(order: OrderBrief, cards: CardBrief[] | null): 
   const rows: DeliveryCard[] = Array.from({ length: total }, (_, i) => {
     const c = cards[i]
     return c
-      ? { index: i + 1, name: c.productName, cardId: c.id, ready: READY.has(c.status) }
+      ? { index: i + 1, name: c.displayName, cardId: c.id, ready: READY.has(c.status) }
       : { index: i + 1, name, ready: false }
   })
   const ready = rows.filter((r) => r.ready).length

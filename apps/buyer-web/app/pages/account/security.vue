@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { canInitPassword, initPassword, modifyPassword } from '~/services/account'
 
 // 账号与安全：手机号只读；验证码注册还没设过密码的直接设置，否则用旧密码改
-definePageMeta({ middleware: 'auth', hideTabs: true })
+definePageMeta({ middleware: 'auth', hideTabs: true, account: true, accountTitle: '账号与安全' })
 useHead({ title: '账号与安全' })
 
 const { $buyerApi } = useNuxtApp()
@@ -46,18 +46,15 @@ onMounted(async () => {
 <template>
   <div>
     <BackBar title="账号与安全" fallback="/account" />
-    <UContainer class="max-w-2xl py-6 md:py-10 space-y-4">
-      <h1 class="text-2xl font-semibold text-highlighted max-md:hidden">
-        账号与安全
-      </h1>
+    <AccountPanel class="md:max-w-2xl">
       <UCard>
         <dl class="grid grid-cols-[5rem_1fr] gap-y-2 text-sm">
           <dt class="text-muted">
             手机号
-          </dt><dd>{{ member?.mobile || '—' }}</dd>
+          </dt><dd>{{ member?.mobile || '-' }}</dd>
           <dt class="text-muted">
             用户名
-          </dt><dd>{{ member?.username || '—' }}</dd>
+          </dt><dd>{{ member?.username || '-' }}</dd>
         </dl>
       </UCard>
       <UCard>
@@ -69,12 +66,12 @@ onMounted(async () => {
         <USkeleton v-if="initial === undefined" class="h-40" />
         <UForm v-else :schema="schema" :state="form" class="space-y-3" @submit="save">
           <p v-if="initial" class="text-sm text-muted">
-            你用验证码登录，还没有设过密码；设置后也可以用手机号 + 密码登录。
+            你用验证码登录，还没有设过密码；设置后也可以用手机号和密码登录。
           </p>
           <UFormField v-else label="原密码" name="oldPassword">
             <UInput v-model="form.oldPassword" type="password" autocomplete="current-password" class="w-full" />
           </UFormField>
-          <UFormField label="新密码" name="newPassword" hint="6–20 位">
+          <UFormField label="新密码" name="newPassword" hint="6 到 20 位">
             <UInput v-model="form.newPassword" type="password" autocomplete="new-password" class="w-full" />
           </UFormField>
           <UFormField label="确认新密码" name="confirm">
@@ -83,6 +80,6 @@ onMounted(async () => {
           <UButton type="submit" :loading="saving" :label="initial ? '设置密码' : '修改密码'" />
         </UForm>
       </UCard>
-    </UContainer>
+    </AccountPanel>
   </div>
 </template>

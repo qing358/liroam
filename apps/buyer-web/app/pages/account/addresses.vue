@@ -1,19 +1,16 @@
 <script setup lang="ts">
 // 收货地址：实体卡寄送用；与收银台同一个地址组件
-definePageMeta({ middleware: 'auth', hideTabs: true })
+definePageMeta({ middleware: 'auth', hideTabs: true, account: true, accountTitle: '收货地址' })
 useHead({ title: '收货地址' })
 </script>
 
 <template>
   <div>
     <BackBar title="收货地址" fallback="/account" />
-    <UContainer class="max-w-2xl py-6 md:py-10 space-y-4">
-      <h1 class="text-2xl font-semibold text-highlighted max-md:hidden">
-        收货地址
-      </h1>
+    <AccountPanel class="md:max-w-2xl">
       <UCard>
         <AddressPicker manage />
       </UCard>
-    </UContainer>
+    </AccountPanel>
   </div>
 </template>

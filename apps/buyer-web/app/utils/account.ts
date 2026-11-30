@@ -1,5 +1,10 @@
-// 账户页纯函数：认领渠道订单与提现的输入检查（最终以后端为准）、推广链接
+// 账户页纯函数：认领渠道订单与提现的输入检查（最终以后端为准）、推广链接、页签数量标签
 import { formatFen } from './money'
+
+/** 页签名后跟数量，没有才只写名字 */
+export function countLabel(label: string, count: number | undefined): string {
+  return count ? `${label} ${count}` : label
+}
 
 /** 与后端 Phones.normalize 同口径：去空格、横线、括号与 +86 */
 export function normalizePhone(raw: string): string {

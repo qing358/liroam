@@ -63,11 +63,11 @@ onMounted(() => load().catch((e) => { error.value = (e as Error).message }))
       <template v-else>
         <UCard>
           <p class="font-semibold text-highlighted">
-            {{ card.productName }}
+            {{ card.displayName }}
           </p>
           <p class="text-sm text-muted">
             {{ card.statusText }}<template v-if="card.iccidLast4">
-              · 卡号尾号 {{ card.iccidLast4 }}
+              ，卡号尾号 {{ card.iccidLast4 }}
             </template>
           </p>
         </UCard>

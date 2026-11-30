@@ -26,16 +26,16 @@
 | 06 | 确认订单 | `/checkout` | 客户端 | 立即购买 + 数量；实名须知（`kycRequired`）；地址（实体卡）；按终端列支付方式 |
 | 07 | 支付 | `/pay/[sn]` | 客户端 | 壳收银台；PC 微信扫码、手机从支付应用返回的等待态，轮询支付状态 |
 | 08 | 支付结果 | `/pay/result` | 客户端 | 轮询 `/buyer/liroam/cards` 交码进度 |
-| 09 | 我的卡 | `/cards` | 客户端 | 卡投影列表、到期提醒（notifications）；使用中 / 待安装 / 配送中 / 已结束 |
+| 09 | 我的卡 | `/cards` | 客户端 | 卡投影列表（卡名取展示名）、到期提醒（notifications）；使用中 / 待安装 / 配送中 / 已结束，页签带数量；低流量与到期合成一条预警 |
 | 10 | 卡详情与安装 | `/cards/[id]` | 客户端 | 二维码与 SM-DP+ / 激活码、iPhone / 安卓分步、用量、套餐记录；实名、物流、软卡写卡按卡型替换安装区 |
 | 11 | 加包 | `/cards/[id]/topup` | 客户端 | 只列这张卡可用的加包 SKU（选卡意图） |
 | 12 | 申请退款与进度 | `/cards/[id]/refund` | 客户端 | 整卡或单个加包；状态含「退款中」（K6）；渠道卡不出整卡退款 |
-| 13 | 我的订单 | `/orders` | 客户端 | buyer-api 订单 |
+| 13 | 我的订单 | `/orders` | 客户端 | buyer-api 订单；页签带数量并写在地址；取消订单先确认 |
 | 14 | 订单详情 | `/orders/[sn]` | 客户端 | 订单 + 卡区块（K4 `cards?orderSn=`） |
 | 15 | 帮助中心 | `/help` | SSR | 壳文章分类与文章；客服方式为运营配置 |
 | 16 | 设备兼容 | `/help/devices` | SSR | 壳文章（机型清单由运营维护） |
 | 17 | 帮助文章 | `/help/[id]` | SSR | 壳文章 |
-| 18 | 我的 | `/account` | 客户端 | 只有手机用：计数加菜单列表；PC（768 起）直接进 `/cards`。我的佣金只对分销员显示 |
+| 18 | 我的 | `/account` | 客户端 | 只有手机用：计数加菜单列表；PC（768 起）直接进 `/cards`。我的佣金只对分销员显示；不含消息面板 |
 | 19 | 认领渠道订单 | `/account/claim` | 客户端 | 渠道认领接口 |
 | 20 | 我的佣金 | `/account/commission` | 客户端 | 佣金台账、提现申请与记录、推广链接 |
 | 21 | 空态、异常与抽屉 | — | — | 无卡、搜不到、404、功能未开放（K1）、网络异常、加载骨架、筛选抽屉 |
@@ -44,7 +44,7 @@
 
 ## 用户中心外壳
 
-`/cards`、`/orders`、`/account/*` 在 PC（768 起）共用左菜单加右内容的外壳（稿 09、10、13、14、19、20 已带外壳；`kit.js` 的 `data-shell` 注入），URL 不变。壳是 `app/components/AccountShell.vue`，放在 `layouts/default.vue` 里，页面用 `definePageMeta({ middleware: 'auth', account: true, accountTitle: '标题' })` 入壳；菜单项与高亮来自 `app/utils/account-nav.ts`（手机 `/account` 列表同源）。手机不显示左菜单，也不做抽屉。流程页（加包、退款、结算、支付、登录）不入壳。
+`/cards`、`/orders`、`/account/*` 在 PC（768 起）共用左菜单加右内容的外壳（稿 09、10、13、14、19、20 已带外壳；`kit.js` 的 `data-shell` 注入），URL 不变。壳是 `app/components/AccountShell.vue`，放在 `layouts/default.vue` 里，页面用 `definePageMeta({ middleware: 'auth', account: true, accountTitle: '标题' })` 入壳；菜单项与高亮来自 `app/utils/account-nav.ts`（手机 `/account` 列表同源）。手机不显示左菜单，也不做抽屉。流程页（加包、退款、结算、支付、登录）不入壳。入壳页的内容容器是 `app/components/AccountPanel.vue`（手机留页边距，PC 贴右侧面板），页面不再自带 `UContainer` 与 PC 标题，手机仍用 `BackBar`。
 
 ## 反馈与过渡
 
