@@ -14,6 +14,7 @@ import { buildConfig, parseEnv } from './lib/config.mjs';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const portsPath = path.join(rootDir, 'deploy/ports.env');
 const secretsPath = path.join(rootDir, '.env');
+const experienceEnvPath = path.join(rootDir, '.env.experience.local');
 const composeFile = path.join(rootDir, 'deploy/compose.yaml');
 const GB_BYTES = 1024 * 1024 * 1024;
 
@@ -21,10 +22,25 @@ const DEFAULT_USERNAME = 'liroam_demo';
 const DEFAULT_MOBILE = '13800138800';
 const DEFAULT_PASSWORD_FALLBACK = ['Liroam', '2026'].join('');
 
-export function parseExperienceArgs(argv) {
-  let username = process.env.LIROAM_EXPERIENCE_USERNAME || DEFAULT_USERNAME;
-  let mobile = process.env.LIROAM_EXPERIENCE_MOBILE || DEFAULT_MOBILE;
-  let password = process.env.LIROAM_EXPERIENCE_PASSWORD || DEFAULT_PASSWORD_FALLBACK;
+export function persistLocalExperienceEnv(filePath, { username, mobile, password }) {
+  const lines = [
+    '# 本机固定体验账号凭证（由 scripts/seed-experience-user.mjs 自动写入，已加入 .gitignore，禁止入库）',
+    `LIROAM_EXPERIENCE_USERNAME=${username}`,
+    `LIROAM_EXPERIENCE_MOBILE=${mobile}`,
+    `LIROAM_EXPERIENCE_PASSWORD=${password}`,
+    '',
+  ].join('\n');
+  fs.writeFileSync(filePath, lines, { encoding: 'utf8', mode: 0o600 });
+  fs.chmodSync(filePath, 0o600);
+}
+
+export function parseExperienceArgs(argv, envFilePath = experienceEnvPath) {
+  const saved = (envFilePath && fs.existsSync(envFilePath))
+    ? parseEnv(fs.readFileSync(envFilePath, 'utf8'))
+    : {};
+  let username = process.env.LIROAM_EXPERIENCE_USERNAME || saved.LIROAM_EXPERIENCE_USERNAME || DEFAULT_USERNAME;
+  let mobile = process.env.LIROAM_EXPERIENCE_MOBILE || saved.LIROAM_EXPERIENCE_MOBILE || DEFAULT_MOBILE;
+  let password = process.env.LIROAM_EXPERIENCE_PASSWORD || saved.LIROAM_EXPERIENCE_PASSWORD || DEFAULT_PASSWORD_FALLBACK;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -490,6 +506,7 @@ async function ensureChannelsReady(mgrApi, jdSkuId, xhsSkuId) {
 
 export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
   const opts = parseExperienceArgs(argv);
+  persistLocalExperienceEnv(experienceEnvPath, opts);
   const config = buildConfig(loadEnv());
   const mgrApi = createManagerClient(config.managerApiUrl);
   await mgrApi.login();
@@ -545,6 +562,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
 
     const idempotentReport = {
       idempotentSkipped: true,
+      credentialsEnvFile: '.env.experience.local',
       username: opts.username,
       mobile: opts.mobile,
       memberId: mainUser.member.id,
@@ -867,6 +885,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
 
   const report = {
     idempotentSkipped: false,
+    credentialsEnvFile: '.env.experience.local',
     username: opts.username,
     mobile: opts.mobile,
     memberId: mainUser.member.id,

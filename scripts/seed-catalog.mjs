@@ -326,8 +326,12 @@ async function ensureSuppliersAndTariffs(mgrApi, supplierCode) {
       const form = new FormData();
       form.append('file', new Blob([fs.readFileSync(xlsxPath)]), path.basename(TARIFF_XLSX));
       const report = await mgrApi.post(`/manager/liroam/tariff-sheets?supplierId=${sup.id}`, form);
-      await mgrApi.post(`/manager/liroam/tariff-sheets/${report.sheetId}/activate`);
-      console.log(`- 供应商 ${sup.code} 已导入并激活资费表 #${report.sheetId}`);
+      if (report.status === 'DRAFT') {
+        await mgrApi.post(`/manager/liroam/tariff-sheets/${report.sheetId}/activate`);
+        console.log(`- 供应商 ${sup.code} 已导入并激活资费表 #${report.sheetId}`);
+      } else {
+        console.log(`- 供应商 ${sup.code} 资费表 #${report.sheetId} 已处于 ${report.status}（已同步回填区域大洲）`);
+      }
     }
   }
   return {

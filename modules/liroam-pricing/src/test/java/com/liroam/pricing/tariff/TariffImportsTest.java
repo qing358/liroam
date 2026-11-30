@@ -235,4 +235,18 @@ class TariffImportsTest {
                 .isInstanceOf(UserFacingException.class);
         assertThat(f.count("SELECT COUNT(*) FROM lr_tariff_sheet")).isZero();
     }
+
+    @Test
+    void reimportingAlreadyActiveSameHashSheetBackfillsBlankContinent() {
+        byte[] xlsx = new TestRateSheet().data("R1", false, row("欧洲", "爱尔兰", "Eir", "6")).build();
+        long sheetId = f.tariffs.importXlsx(supplier, "ie.xlsx", new ByteArrayInputStream(xlsx), "manager:ops");
+        f.tariffs.activate(sheetId, "manager:ops");
+        f.jdbc.update("UPDATE lr_usage_region SET continent = NULL WHERE code = 'IE'");
+
+        long again = f.tariffs.importXlsx(supplier, "ie.xlsx", new ByteArrayInputStream(xlsx), "manager:ops");
+
+        assertThat(again).isEqualTo(sheetId);
+        assertThat(f.jdbc.queryForObject("SELECT continent FROM lr_usage_region WHERE code = 'IE'", String.class))
+                .isEqualTo("欧洲");
+    }
 }

@@ -85,6 +85,7 @@ public class TariffImports {
         Optional<Long> existing = jdbc.sql("SELECT id FROM lr_tariff_sheet WHERE supplier_id = ? AND file_sha256 = ?")
                 .params(supplierId, sha256).query(Long.class).optional();
         if (existing.isPresent()) {
+            backfillContinentFromSheet(existing.get());
             return existing.get();
         }
         RateSheet sheet = RateSheetParser.parse(bytes);
@@ -241,7 +242,7 @@ public class TariffImports {
         return report(sheetId);
     }
 
-    private void applySheet(long sheetId, SheetHead head) {
+    private void backfillContinentFromSheet(long sheetId) {
         jdbc.sql("""
                 UPDATE lr_usage_region r
                   JOIN (SELECT region_id, MAX(NULLIF(TRIM(continent_raw), '')) AS continent
@@ -250,6 +251,10 @@ public class TariffImports {
                    SET r.continent = l.continent
                  WHERE (r.continent IS NULL OR TRIM(r.continent) = '') AND l.continent IS NOT NULL
                 """).param(sheetId).update();
+    }
+
+    private void applySheet(long sheetId, SheetHead head) {
+        backfillContinentFromSheet(sheetId);
         List<String> resources = jdbc.sql("SELECT resource_code FROM lr_tariff_line WHERE sheet_id = ? AND kind <> 'CARD_FEE' "
                 + "GROUP BY resource_code ORDER BY MIN(id)").param(sheetId).query(String.class).list();
         List<String> cardItems = jdbc.sql("SELECT item_raw FROM lr_tariff_line WHERE sheet_id = ? AND kind = 'CARD_FEE'")

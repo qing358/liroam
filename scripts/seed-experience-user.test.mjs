@@ -1,20 +1,24 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
 import {
   evaluateExperienceCompletion,
   parseExperienceArgs,
+  persistLocalExperienceEnv,
   verifyCommissionTriadAlignment,
   withTempMockUnionpayRoute,
 } from './seed-experience-user.mjs';
 
 test('parseExperienceArgs 解析默认固定测试账号参数并支持自定义覆盖', () => {
-  const def = parseExperienceArgs([]);
+  const def = parseExperienceArgs([], null);
   assert.equal(def.username, 'liroam_demo');
   assert.equal(def.mobile, '13800138800');
   assert.match(def.password, /^Liroam/);
 
-  const custom = parseExperienceArgs(['--username', 'exp_user', '--mobile=13800138899']);
+  const custom = parseExperienceArgs(['--username', 'exp_user', '--mobile=13800138899'], null);
   assert.equal(custom.username, 'exp_user');
   assert.equal(custom.mobile, '13800138899');
   assert.throws(() => parseExperienceArgs(['--mobile', '12345']), /11 位/);
@@ -100,4 +104,24 @@ test('verifyCommissionTriadAlignment 与 evaluateExperienceCompletion 校验三�
     withdrawalsCount: 2,
     summary,
   }), false);
+});
+
+test('persistLocalExperienceEnv 以 0600 权限写入本地凭证文件且 parseExperienceArgs 可读取回退值', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'liroam-exp-env-'));
+  const envFile = path.join(tmpDir, '.env.experience.local');
+  try {
+    persistLocalExperienceEnv(envFile, {
+      username: 'liroam_demo',
+      mobile: '13800138800',
+      password: ['Demo', 'Pass99'].join(''),
+    });
+    const st = fs.statSync(envFile);
+    assert.equal(st.mode & 0o777, 0o600);
+    const parsed = parseExperienceArgs([], envFile);
+    assert.equal(parsed.username, 'liroam_demo');
+    assert.equal(parsed.mobile, '13800138800');
+    assert.equal(parsed.password, ['Demo', 'Pass99'].join(''));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
