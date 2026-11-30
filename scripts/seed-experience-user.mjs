@@ -456,7 +456,7 @@ async function ensurePrimaryAgent(mgrApi, buyerClient) {
 async function ensureSubAgent(mgrApi, subAgentBuyerClient, subAgentMobile, inviterMobile) {
   let dist = await subAgentBuyerClient.get('/buyer/distribution/distribution').catch(() => null);
   if (!dist || !dist.id) {
-    const grades = queryReadOnlyTsv('SELECT id FROM li_distribution_grade WHERE delete_flag = 0 ORDER BY level ASC LIMIT 1;');
+    const grades = queryReadOnlyTsv('SELECT id FROM li_distribution_grade WHERE delete_flag = 0 ORDER BY id ASC LIMIT 1;');
     const gradeId = grades[0]?.id;
     if (!gradeId) throw new Error('未找到默认分销员等级 li_distribution_grade');
     const created = await mgrApi.post('/manager/distribution/distribution/member', {
