@@ -21,7 +21,7 @@
 | 01 | 首页 | `/` | SSR + 短时缓存 | K3 目的地列表（`hot`、`kind`、`fromPriceFen`） |
 | 02 | 全部目的地与搜索 | `/esim` | SSR | K3 `?q=`（中文、拼音、英文别名；搜国家同时列出覆盖它的多国套餐） |
 | 03 | 目的地页 | `/esim/[code]` | SSR + 短时缓存 | K3 `destinations/{code}/plans`（天数分段、形态与能力筛选） |
-| 04 | 套餐详情 | `/esim/[code]/[skuId]` | SSR | K3 套餐字段 + 使用区域说明接口 |
+| 04 | 套餐详情 | `/esim/[code]/[skuId]` | SSR | K3 套餐字段（同目的地同形态的规格切换取同一份）+ 使用区域说明接口；左封面右购买框，下方套餐说明 / 使用须知 / 售后三个分区（PC 页签，手机手风琴），购买前确认提示条并入购买框一行字 |
 | 05 | 登录 | `/login` | 客户端 | buyer-api 短信 / 密码登录；微信内授权登录由开关打开 |
 | 06 | 确认订单 | `/checkout` | 客户端 | 立即购买 + 数量；实名须知（`kycRequired`）；地址（实体卡）；按终端列支付方式 |
 | 07 | 支付 | `/pay/[sn]` | 客户端 | 壳收银台；PC 微信扫码、手机从支付应用返回的等待态，轮询支付状态 |
@@ -59,6 +59,7 @@
 | 天数分段、tabs | `UTabs` |
 | 筛选 chip | `UButton` 的 `variant` 切换；手机筛选为 `UDrawer`，PC 为 `UModal` |
 | 套餐卡片、目的地块、卡片 | `UCard` + 自有组件 `PlanCard`、`DestinationTile`、`SimCard` |
+| 套餐详情的规格切换、说明分区 | 自有组件 `PlanSwitcher`（链接组）、`PlanSections`（页签加手风琴，内容全在 HTML 里，只靠样式显隐） |
 | 状态徽标、标签 | `UBadge` |
 | 剩余量 | `UProgress` |
 | 安装步骤、退款 / 交码进度 | `UStepper` 或 `UTimeline` |

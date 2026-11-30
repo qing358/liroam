@@ -2,6 +2,7 @@
 import { destinationPlans, planDataText, planDetailBadges, usageRegion } from '~/services/destinations'
 import { destinationCover } from '~/utils/destination-cover'
 import { formatPrice } from '~/utils/money'
+import { AFTERSALE_HELP, AFTERSALE_LINES, INSTALL_STEPS, planNotes, planScopeText, planSiblings, usageLines } from '~/utils/plan-detail'
 import { absoluteUrl, planJsonLd, planPath } from '~/utils/seo'
 import { SITE } from '~/utils/site'
 
@@ -19,7 +20,7 @@ const { data, error } = await useAsyncData(`plan:${code.toUpperCase()}:${skuId}`
     usageRegion($buyerApi, skuId).catch(() => null),
   ])
   const plan = plans.find((p) => p.skuId === skuId)
-  return plan ? { destination, plan, usage } : null
+  return plan ? { destination, plan, plans, usage } : null
 }))
 if (error.value) throw error.value
 if (!data.value) throw createError({ statusCode: 404, statusMessage: '这款套餐已下架或不存在', fatal: true })
@@ -27,8 +28,10 @@ if (!data.value) throw createError({ statusCode: 404, statusMessage: '这款套�
 const destination = computed(() => data.value!.destination)
 const plan = computed(() => data.value!.plan)
 const name = computed(() => `${destination.value.nameZh} ${plan.value.form === 'PHYSICAL' ? '实体卡' : 'eSIM'} ${plan.value.days} 天 ${planDataText(plan.value)}`)
-const usageText = computed(() => data.value!.usage?.fullText || plan.value.usageRegionNote)
-const scope = computed(() => [destination.value.kind === 'COUNTRY' ? `${destination.value.nameZh}全境` : destination.value.nameZh, ...plan.value.networks].join(' · '))
+const usage = computed(() => usageLines(data.value!.usage?.fullText || plan.value.usageRegionNote))
+const scope = computed(() => planScopeText(destination.value, plan.value.networks))
+const options = computed(() => planSiblings(data.value!.plans, plan.value, code))
+const notes = computed(() => planNotes(plan.value))
 
 const num = ref(1)
 const total = computed(() => formatPrice(plan.value.priceFen * num.value))
@@ -52,12 +55,6 @@ usePageSeo({
     plan: plan.value,
   }),
 })
-
-const install = [
-  { title: '付款后获取激活码', text: '在支付结果页或我的卡查看二维码' },
-  { title: '扫码或手动添加 eSIM', text: 'iPhone 与安卓手机均有分步指引' },
-  { title: '落地开启数据漫游', text: '在我的卡随时查看剩余流量与到期时间' },
-]
 </script>
 
 <template>
@@ -67,85 +64,94 @@ const install = [
       <nav class="mb-3 text-sm text-muted max-md:hidden" aria-label="位置">
         <NuxtLink to="/">首页</NuxtLink> / <NuxtLink :to="`/esim/${code}`">{{ destination.nameZh }}</NuxtLink> / {{ plan.days }} 天 {{ planDataText(plan) }}
       </nav>
-      <div class="mb-4 overflow-hidden border border-muted">
-        <img :src="cover" :alt="destination.nameZh" class="h-28 w-full object-cover md:h-36" decoding="async">
-      </div>
-      <div class="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div class="min-w-0 space-y-4">
+      <div class="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <img
+          :src="cover"
+          :alt="destination.nameZh"
+          width="400"
+          height="300"
+          decoding="async"
+          class="aspect-[4/3] w-full border border-muted object-cover lg:col-start-1 lg:row-start-1"
+        >
+
+        <aside class="lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
           <UCard>
-            <div class="flex items-center gap-3">
-              <DestinationCode :code="destination.code" :kind="destination.kind" />
-              <div class="min-w-0">
-                <h1 class="text-xl font-semibold text-highlighted">
-                  {{ name }}
-                </h1>
-                <p class="text-sm text-muted">
-                  {{ scope }}
-                </p>
-              </div>
-            </div>
+            <h1 class="text-xl font-semibold text-highlighted">
+              {{ name }}
+            </h1>
+            <p class="mt-1 text-sm text-muted">
+              {{ scope }}
+            </p>
             <div class="mt-3 flex flex-wrap gap-1.5">
               <UBadge v-for="(b, i) in planDetailBadges(plan)" :key="b" :label="b" :color="i === 0 ? 'primary' : 'neutral'" variant="soft" />
             </div>
-            <div class="mt-4 grid grid-cols-3 text-center">
-              <div>
-                <p class="text-[22px] font-semibold text-highlighted">
+
+            <p class="mt-4 border-t border-muted pt-4 text-[32px] font-semibold leading-none text-(--lr-accent-text)">
+              {{ formatPrice(plan.priceFen) }}
+            </p>
+            <div class="mt-3 grid grid-cols-2 divide-x divide-muted border border-muted text-center">
+              <div class="py-2">
+                <p class="text-lg font-semibold text-highlighted">
                   {{ planDataText(plan) }}
                 </p>
                 <p class="text-sm text-muted">
                   高速流量
                 </p>
               </div>
-              <div>
-                <p class="text-[22px] font-semibold text-highlighted">
+              <div class="py-2">
+                <p class="text-lg font-semibold text-highlighted">
                   {{ plan.days }} 天
                 </p>
                 <p class="text-sm text-muted">
                   有效天数
                 </p>
               </div>
-              <div>
-                <p class="text-[22px] font-semibold text-(--lr-accent-text)">
-                  {{ formatPrice(plan.priceFen) }}
-                </p>
-                <p class="text-sm text-muted">
-                  售价
-                </p>
-              </div>
             </div>
-          </UCard>
 
-          <UCard>
-            <h2 class="mb-2 text-lg font-semibold text-highlighted">
-              使用区域说明
-            </h2>
-            <p class="whitespace-pre-line text-sm text-toned">
-              {{ usageText }}
+            <div v-if="options.length > 1" class="mt-5">
+              <h2 class="mb-2 text-sm font-medium text-highlighted">
+                选择规格
+              </h2>
+              <PlanSwitcher :options="options" />
+            </div>
+
+            <div class="mt-5 space-y-3 max-lg:hidden">
+              <div class="flex items-center justify-between">
+                <span class="text-toned">数量</span>
+                <UInputNumber v-model="num" :min="1" :max="99" class="w-32" />
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-toned">合计</span>
+                <span class="text-[26px] font-semibold text-(--lr-accent-text)">{{ total }}</span>
+              </div>
+              <UButton block size="xl" :to="buy" label="立即购买" />
+              <p class="text-center text-sm text-muted">
+                付款后在线发码
+              </p>
+            </div>
+
+            <p v-if="plan.form !== 'PHYSICAL'" class="mt-4 flex items-start gap-2 text-sm text-toned">
+              <UIcon name="i-lucide-smartphone" class="mt-0.5 size-4 flex-none text-muted" />
+              <span>手机需支持 eSIM 且未锁网。<NuxtLink to="/help/devices" class="text-primary underline">查看支持的机型</NuxtLink></span>
             </p>
           </UCard>
+        </aside>
 
-          <UCard>
-            <h2 class="mb-3 text-lg font-semibold text-highlighted">
-              购买前确认
+        <PlanSections class="lg:col-start-1 lg:row-start-2">
+          <template #intro>
+            <h2 class="mb-2 font-semibold text-highlighted">
+              使用区域说明
             </h2>
-            <div class="space-y-2 text-sm">
-              <p v-if="plan.form !== 'PHYSICAL'" class="flex gap-2.5  bg-(--lr-mist) px-3.5 py-3 text-(--lr-primary-active)">
-                <UIcon name="i-lucide-smartphone" class="mt-0.5 size-4 flex-none" />
-                <span>手机需支持 eSIM 且未锁网。<NuxtLink to="/help/devices" class="underline">查看支持的机型</NuxtLink></span>
-              </p>
-              <p class="flex gap-2.5  bg-(--lr-accent-light-9) px-3.5 py-3">
-                <UIcon name="i-lucide-info" class="mt-0.5 size-4 flex-none text-(--lr-accent-text)" />
-                <span>出发前连上 Wi-Fi 安装，到达后开启这张卡的数据漫游即可上网。</span>
-              </p>
-            </div>
-          </UCard>
+            <ul class="space-y-1.5 text-sm text-toned">
+              <li v-for="l in usage" :key="l">
+                {{ l }}
+              </li>
+            </ul>
+          </template>
 
-          <UCard>
-            <h2 class="mb-3 text-lg font-semibold text-highlighted">
-              安装与使用
-            </h2>
+          <template #notice>
             <ol class="space-y-3">
-              <li v-for="(s, i) in install" :key="s.title" class="flex gap-3">
+              <li v-for="(s, i) in INSTALL_STEPS" :key="s.title" class="flex gap-3">
                 <span class="flex size-6 flex-none items-center justify-center rounded-full bg-(--lr-mist) text-xs font-semibold text-primary">{{ i + 1 }}</span>
                 <div>
                   <h3 class="font-medium text-highlighted">
@@ -157,28 +163,22 @@ const install = [
                 </div>
               </li>
             </ol>
-          </UCard>
-        </div>
-
-        <aside class="max-lg:hidden lg:sticky lg:top-20 lg:self-start">
-          <UCard>
-            <h3 class="font-semibold text-highlighted">
-              {{ name }}
-            </h3>
-            <div class="mt-4 flex items-center justify-between">
-              <span class="text-toned">数量</span>
-              <UInputNumber v-model="num" :min="1" :max="99" class="w-32" />
-            </div>
-            <div class="mt-3 flex items-center justify-between">
-              <span class="text-toned">合计</span>
-              <span class="text-[26px] font-semibold text-(--lr-accent-text)">{{ total }}</span>
-            </div>
-            <UButton class="mt-4" block size="xl" :to="buy" label="立即购买" />
-            <p class="mt-2 text-center text-sm text-muted">
-              付款后在线发码
+            <p v-for="n in notes" :key="n" class="mt-4 text-sm text-toned">
+              {{ n }}
             </p>
-          </UCard>
-        </aside>
+          </template>
+
+          <template #after>
+            <ul class="space-y-1.5 text-sm text-toned">
+              <li v-for="l in AFTERSALE_LINES" :key="l">
+                {{ l }}
+              </li>
+            </ul>
+            <NuxtLink :to="AFTERSALE_HELP.to" class="mt-3 inline-block text-sm text-primary underline">
+              {{ AFTERSALE_HELP.label }}
+            </NuxtLink>
+          </template>
+        </PlanSections>
       </div>
     </UContainer>
 

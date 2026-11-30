@@ -206,6 +206,35 @@ main { padding: 16px 0 96px; }
   .plans-m-list .plan .tags { order: 3; width: 100%; }
 }
 
+/* 套餐详情：左封面右购买框，下方说明分区（PC 页签，手机手风琴） */
+.cover43 { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--line-soft); }
+.detail { display: grid; gap: 24px 32px; }
+@media (min-width: 1024px) {
+  .detail { grid-template-columns: minmax(0, 1fr) 400px; }
+  .detail .cover43 { grid-column: 1; grid-row: 1; }
+  .detail .buybox { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+  .detail .sections { grid-column: 1; grid-row: 2; }
+}
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); text-align: center; border: 1px solid var(--line-soft); }
+.stats > * { padding: 8px 0; }
+.stats > * + * { border-left: 1px solid var(--line-soft); }
+.specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.spec { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line-soft); background: white; color: var(--text-2); font-size: 14px; transition: border-color 150ms ease; }
+.spec:hover { border-color: var(--lr-primary); }
+.spec.on { border-color: var(--lr-primary); background: var(--lr-mist); color: var(--text); }
+.acc { border-bottom: 1px solid var(--line-soft); }
+.acc summary { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; font-weight: 600; cursor: pointer; list-style: none; }
+.acc summary::-webkit-details-marker { display: none; }
+.acc summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--text-3); border-bottom: 2px solid var(--text-3); transform: rotate(45deg); transition: transform 150ms ease; }
+.acc[open] summary::after { transform: rotate(-135deg); }
+.acc-body { padding-bottom: 16px; }
+@media (min-width: 1024px) {
+  .acc { border-bottom: 0; }
+  .acc summary { display: none; }
+  .acc:not(.on) { display: none; }
+  .acc-body { padding: 20px 0 0; }
+}
+
 /* 列表 / 键值 */
 .list { background: white; border-radius: var(--radius); border: 1px solid var(--line-soft); }
 .list > a, .list > div { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: var(--text); }
