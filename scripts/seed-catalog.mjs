@@ -145,15 +145,15 @@ export function deterministicRequestKey(prefix, supplierCode, cardProductId, tar
   return `${prefix}-${supplierCode}-${cardProductId}-${form}-${hash}`.slice(0, 64);
 }
 
-const PLAN_TEMPLATES = [
+export const PLAN_TEMPLATES = [
   { key: 'D3_3G', name: '3 天 3GB', dataGb: 3, voiceMinutes: null, smsCount: null, validityDays: 3 },
   { key: 'D5_5G', name: '5 天 5GB', dataGb: 5, voiceMinutes: null, smsCount: null, validityDays: 5 },
   { key: 'D7_5G', name: '7 天 5GB', dataGb: 5, voiceMinutes: null, smsCount: null, validityDays: 7 },
   { key: 'D10_10G', name: '10 天 10GB', dataGb: 10, voiceMinutes: null, smsCount: null, validityDays: 10 },
   { key: 'D15_15G', name: '15 天 15GB', dataGb: 15, voiceMinutes: null, smsCount: null, validityDays: 15 },
   { key: 'D30_20G', name: '30 天 20GB', dataGb: 20, voiceMinutes: null, smsCount: null, validityDays: 30 },
-  { key: 'V3_3G', name: '3 天 3GB + 60 分钟 + 30 条', dataGb: 3, voiceMinutes: 60, smsCount: 30, validityDays: 3 },
-  { key: 'V7_5G', name: '7 天 5GB + 100 分钟 + 50 条', dataGb: 5, voiceMinutes: 100, smsCount: 50, validityDays: 7 },
+  { key: 'V3_3G', name: '3 天 3GB 含 60 分钟通话 30 条短信', dataGb: 3, voiceMinutes: 60, smsCount: 30, validityDays: 3 },
+  { key: 'V7_5G', name: '7 天 5GB 含 100 分钟通话 50 条短信', dataGb: 5, voiceMinutes: 100, smsCount: 50, validityDays: 7 },
   { key: 'TOP_1D_1G', name: '1 天 1GB 加油包', dataGb: 1, voiceMinutes: null, smsCount: null, validityDays: 1 },
   { key: 'TOP_3D_3G', name: '3 天 3GB 加油包', dataGb: 3, voiceMinutes: null, smsCount: null, validityDays: 3 },
   { key: 'TOP_7D_5G', name: '7 天 5GB 加油包', dataGb: 5, voiceMinutes: null, smsCount: null, validityDays: 7 },
@@ -420,7 +420,7 @@ async function ensureRegionGroupsAndHot(mgrApi, regionsByProduct) {
       code: 'OCEANIA2',
       nameZh: '澳新 2 国通用',
       kind: 'REGION_GROUP',
-      nameEn: 'Australia & New Zealand',
+      nameEn: 'Australia and New Zealand',
       aliases: ['澳大利亚新西兰', '澳新通用'],
       continent: '大洋洲',
       productName: '45412_H',
@@ -480,7 +480,7 @@ async function ensureRegionGroupsAndHot(mgrApi, regionsByProduct) {
     } else {
       const sameMembers = existing.regionCodes.length === spec.regionCodes.length
         && existing.regionCodes.every((c) => spec.regionCodes.includes(c));
-      if (!sameMembers || existing.nameZh !== spec.nameZh) {
+      if (!sameMembers || existing.nameZh !== spec.nameZh || existing.nameEn !== spec.nameEn) {
         saved = await mgrApi.put(`/manager/liroam/destinations/groups/${existing.id}`, payload);
       } else {
         saved = existing;
@@ -857,6 +857,14 @@ export async function runSeedCatalog(argv = process.argv.slice(2)) {
     }
     publishedGoods += 1;
     publishedSkus += (listed.skus || []).length;
+  }
+
+  // 幂等下架早期名称带 HTML 实体转义（如 &#43;）的残留 SKU
+  const allSkus = await mgrApi.get('/manager/liroam/catalog/skus');
+  for (const s of allSkus || []) {
+    if (s.listingState === 'LISTED' && /&#\d+;|&amp;/.test(String(s.planName || ''))) {
+      await mgrApi.post(`/manager/liroam/catalog/skus/${s.id}/delist`);
+    }
   }
 
   flushGoodsRedisCache();

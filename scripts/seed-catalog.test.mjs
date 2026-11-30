@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  PLAN_TEMPLATES,
   applyRounding,
   assertWhiteLabelText,
   buildGoodsCopy,
@@ -92,4 +93,8 @@ test('filterUnboundPlans 与 deterministicRequestKey 保证重跑幂等不重复
   const k2 = deterministicRequestKey('seed-cat', 'SUP_B', 7, 'R:JP', 'ESIM', 'BASE', [102, 101]);
   assert.equal(k1, k2);
   assert.ok(k1.length <= 64);
+
+  for (const tpl of PLAN_TEMPLATES) {
+    assert.doesNotMatch(tpl.name, /[+&<>]/, `套餐名 ${tpl.name} 不得含易被壳 XSS 过滤转义的符号`);
+  }
 });
