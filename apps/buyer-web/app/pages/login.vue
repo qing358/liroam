@@ -3,6 +3,7 @@ import { md5 } from 'js-md5'
 import { z } from 'zod'
 import type { TabsItem } from '@nuxt/ui'
 import { passwordLogin, sendLoginSms, smsLogin } from '~/services/passport'
+import { resolveLoginTab } from '~/utils/account'
 import { shellClientType } from '~/utils/terminal'
 
 useHead({ title: '登录' })
@@ -16,7 +17,10 @@ const tabs: TabsItem[] = [
   { label: '验证码登录', value: 'sms', slot: 'sms' },
   { label: '密码登录', value: 'password', slot: 'password' },
 ]
-const mode = ref('sms')
+const mode = ref<'sms' | 'password'>(resolveLoginTab(route.query.tab))
+watch(() => route.query.tab, (tab) => {
+  mode.value = resolveLoginTab(tab)
+})
 
 const mobile = z.string().regex(/^1\d{10}$/, '请输入 11 位手机号')
 const smsSchema = z.object({ mobile, code: z.array(z.string()).transform((c) => c.join('')).pipe(z.string().regex(/^\d{6}$/, '请输入 6 位短信验证码')) })

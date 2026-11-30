@@ -46,7 +46,7 @@
 - 卡型：纯流量 / 语音短信（投影出分钟、条数，无能力为空）/ 实名（`KycGateMode` NONE·PROMPT·BLOCK_DELIVERY；买家自报或后台核验后自动交付）/ 实体卡（后台录物流 = SHIPMENT 交码，同一 `CredentialDelivered`）。含号码 SKU 受全局开关 `sell.numbered_sku_enabled` 控制（默认关）。
 - 壳发货分流 `ShellShipping`：纯 eSIM/软卡 → 无物流发货；实体卡同一运单 → 壳 `WHOLE` 发货；多运单按开关 `shipping.multi_waybill_mode`（默认 MANUAL 转人工，SPLIT 按运单分包发货）；缺物流、含非旅行卡商品 → 人工待办。
 - 后台「商品 › 旅行卡配置」（接口 `/manager/liroam/catalog`）分三页：「旅行卡上架」（上架向导 + SKU 绑定、售价、实名/号码闸、上下架）、「套餐模板与映射」、「卡产品与资费」（卡产品含号码 / 开卖软卡 + 资费表导入与使用区域）；绑定形状由映射推导，形态须与壳商品类型一致。
-- 旅行卡上架向导（「旅行卡上架」页首个 Tab，`/manager/liroam/catalog/listing`）：一个壳商品 = 卡产品 × 使用区域 × 形态，每个所选套餐映射一个 SKU 规格。选供应商 → 卡产品与形态 → 使用区域（当前生效资费表）→ 套餐与售价 → 标题、分类、图文、运费模板（实体卡必填）→ 保存；一次提交在同一事务里以自营店身份（`SelfStoreOperator`，店 id 只在配置 `listing.self_store_id`）建壳商品与 SKU、写 `lr_sku_binding`、激活手动售价版本，可选立即上架，任一步失败整单回滚；同一 `requestKey` 重复提交返回首次结果（`lr_listing_request`）。首购与加包分开上架；同一套餐同一形态只能有一个商品。自营商品须免审（壳商品设置），否则拒绝保存。平台商品列表里自营店商品的「编辑」跳该页「SKU 绑定」。
+- 旅行卡上架向导（「旅行卡上架」页首个 Tab，`/manager/liroam/catalog/listing`）：一个壳商品 = 卡产品 ×（单国使用区域 `regionId` 或跨国/全球区域组 `regionGroupId`）× 形态，每个所选套餐映射一个 SKU 规格。选供应商 → 卡产品与形态 → 使用区域或区域组（当前生效资费表）→ 套餐与售价 → 标题、分类、图文、运费模板（实体卡必填）→ 保存；一次提交在同一事务里以自营店身份（`SelfStoreOperator`，店 id 只在配置 `listing.self_store_id`）建壳商品与 SKU、写 `lr_sku_binding`、激活手动售价版本，可选立即上架，任一步失败整单回滚；同一 `requestKey` 重复提交返回首次结果（`lr_listing_request`）。首购与加包分开上架；同一套餐同一形态只能有一个商品。自营商品须免审（壳商品设置），否则拒绝保存。平台商品列表里自营店商品的「编辑」跳该页「SKU 绑定」。
 - 生产基线：运营告警 `/manager/liroam/ops/alerts`（各模块 `OpsAlertSource`，阈值 `alert.*`，worker 进程每 5 分钟 WARN 日志）；版本迁移只增不改（`AdditiveMigrationsTest`）；`dev.mjs backup` / `restore-drill`。支付不改壳：本机余额支付，真沙箱待商户号（上线清单）。
 
 ## 渠道（P5 已落地，mock 渠道）

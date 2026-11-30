@@ -252,3 +252,13 @@ test('dev-seed 引用的变量都由 devSeedVars 提供，滑块素材文件都�
 test('sqlSetVars 生成会话变量并转义引号与反斜杠', () => {
   assert.equal(sqlSetVars({ a: "x'y", b: 'c\\d' }), "SET @a := 'x''y';\nSET @b := 'c\\\\d';\n");
 });
+
+test('dev-seed 幂等清洗壳分销海报、邀请卡与招募协议中的上游占位内容', () => {
+  const sql = fs.readFileSync(path.join(repoRoot, 'deploy/dev-seed.sql'), 'utf8');
+  for (const key of ['DISTRIBUTION_PROMOTION_POSTER_SETTING', 'DISTRIBUTION_INVITE_CARD_SETTING', 'DISTRIBUTION_RECRUIT_SETTING']) {
+    assert.match(sql, new RegExp(`'${key}'`), `dev-seed 须清洗 ${key}`);
+  }
+  assert.match(sql, /轻游推广伙伴合作协议/, 'dev-seed 须写入正式推广伙伴协议');
+  assert.doesNotMatch(sql, /JSON_SET\([^\n]*lilishop-oss/, '不得把上游图床写进设置值');
+});
+

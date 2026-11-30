@@ -34,7 +34,12 @@ public class CatalogAdmin {
     }
 
     /** @param kind BASE / TOP_UP */
-    public record NewOffering(long supplierId, long cardProductId, long regionId, long planTemplateId, String kind, String upstreamPackageCode) {
+    public record NewOffering(long supplierId, long cardProductId, Long regionId, Long regionGroupId, long planTemplateId, String kind,
+            String upstreamPackageCode) {
+
+        public NewOffering(long supplierId, long cardProductId, long regionId, long planTemplateId, String kind, String upstreamPackageCode) {
+            this(supplierId, cardProductId, regionId, null, planTemplateId, kind, upstreamPackageCode);
+        }
     }
 
     /** @param kycGateMode null = 区域需实名则 PROMPT，否则 NONE；@param numberedGate null = 跟卡产品「含号码」 */
@@ -50,7 +55,7 @@ public class CatalogAdmin {
     }
 
     public record OfferingRow(long id, long supplierId, String supplierCode, long cardProductId, String cardProductName, Long regionId,
-            String regionName, long planTemplateId, String planName, String kind, String upstreamPackageCode, boolean enabled) {
+            Long regionGroupId, String regionName, long planTemplateId, String planName, String kind, String upstreamPackageCode, boolean enabled) {
     }
 
     public record SkuRow(long id, String shellSkuId, String shellGoodsId, String skuKind, String supplierCode, String cardProductName,
@@ -58,8 +63,11 @@ public class CatalogAdmin {
             Long priceFen) {
     }
 
-    private record Offering(long id, long supplierId, long cardProductId, Long regionId, long planTemplateId, String kind, String allowedForms,
-            boolean hasNumber, Boolean kycRequired, String regionName, String restrictionNote) {
+    private record Offering(long id, long supplierId, long cardProductId, Long regionId, Long regionGroupId, long planTemplateId, String kind,
+            String allowedForms, boolean hasNumber, Boolean kycRequired, String regionName, String restrictionNote) {
+    }
+
+    private record GroupMemberRule(String regionName, boolean kycRequired, String restrictionNote) {
     }
 
     private final JdbcClient jdbc;
@@ -160,12 +168,14 @@ public class CatalogAdmin {
     public List<OfferingRow> offerings() {
         return jdbc.sql("""
                 SELECT o.id, o.supplier_id, s.code AS supplier_code, o.card_product_id, p.name AS card_product_name, o.region_id,
-                       r.name_zh AS region_name, o.plan_template_id, t.name AS plan_name, o.kind, o.upstream_package_code, o.enabled
+                       o.region_group_id, COALESCE(r.name_zh, g.name_zh) AS region_name, o.plan_template_id, t.name AS plan_name, o.kind,
+                       o.upstream_package_code, o.enabled
                   FROM lr_supplier_offering o
                   JOIN lr_supplier s ON s.id = o.supplier_id
                   JOIN lr_card_product p ON p.id = o.card_product_id
                   JOIN lr_plan_template t ON t.id = o.plan_template_id
                   LEFT JOIN lr_usage_region r ON r.id = o.region_id
+                  LEFT JOIN lr_region_group g ON g.id = o.region_group_id
                  ORDER BY o.id DESC
                 """).query(OfferingRow.class).list();
     }
@@ -177,23 +187,42 @@ public class CatalogAdmin {
         if (!"BASE".equals(o.kind()) && !"TOP_UP".equals(o.kind())) {
             throw new UserFacingException("套餐类别只能是首购或加包");
         }
+        if ((o.regionId() == null) == (o.regionGroupId() == null)) {
+            throw new UserFacingException("使用区域与区域组须二选一");
+        }
         Long productSupplier = jdbc.sql("SELECT supplier_id FROM lr_card_product WHERE id = ?").param(o.cardProductId()).query(Long.class).optional()
                 .orElseThrow(() -> new UserFacingException("卡产品不存在"));
         if (productSupplier != o.supplierId()) {
             throw new UserFacingException("卡产品不属于该供应商");
         }
-        if (jdbc.sql("SELECT COUNT(*) FROM lr_card_product_region WHERE card_product_id = ? AND region_id = ? AND active = 1")
-                .params(o.cardProductId(), o.regionId()).query(Integer.class).single() == 0) {
-            throw new UserFacingException("该卡产品当前资费不覆盖这个使用区域");
+        if (o.regionId() != null) {
+            if (jdbc.sql("SELECT COUNT(*) FROM lr_card_product_region WHERE card_product_id = ? AND region_id = ? AND active = 1")
+                    .params(o.cardProductId(), o.regionId()).query(Integer.class).single() == 0) {
+                throw new UserFacingException("该卡产品当前资费不覆盖这个使用区域");
+            }
+        } else {
+            List<Long> members = jdbc.sql("""
+                    SELECT m.region_id FROM lr_region_group g JOIN lr_region_group_member m ON m.group_id = g.id WHERE g.id = ?
+                    """).param(o.regionGroupId()).query(Long.class).list();
+            if (members.isEmpty()) {
+                throw new UserFacingException("区域组不存在或未配置成员国家/地区");
+            }
+            int covered = jdbc.sql("""
+                    SELECT COUNT(*) FROM lr_card_product_region WHERE card_product_id = :product AND region_id IN (:members) AND active = 1
+                    """).param("product", o.cardProductId()).param("members", members).query(Integer.class).single();
+            if (covered < members.size()) {
+                throw new UserFacingException("该卡产品当前资费不覆盖区域组内的全部国家/地区");
+            }
         }
         if (jdbc.sql("SELECT COUNT(*) FROM lr_plan_template WHERE id = ?").param(o.planTemplateId()).query(Integer.class).single() == 0) {
             throw new UserFacingException("套餐模板不存在");
         }
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("""
-                INSERT INTO lr_supplier_offering (supplier_id, card_product_id, region_id, plan_template_id, kind, upstream_package_code)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """).params(o.supplierId(), o.cardProductId(), o.regionId(), o.planTemplateId(), o.kind(), o.upstreamPackageCode().trim()).update(keys);
+                INSERT INTO lr_supplier_offering (supplier_id, card_product_id, region_id, region_group_id, plan_template_id, kind, upstream_package_code)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """).params(o.supplierId(), o.cardProductId(), o.regionId(), o.regionGroupId(), o.planTemplateId(), o.kind(),
+                o.upstreamPackageCode().trim()).update(keys);
         long id = keys.getKey().longValue();
         audit.record(actor, "OFFERING_CREATE", "OFFERING", Long.toString(id), null, null);
         return id;
@@ -221,16 +250,34 @@ public class CatalogAdmin {
         }
         String skuId = n.shellSkuId().trim();
         Offering o = jdbc.sql("""
-                SELECT o.id, o.supplier_id, o.card_product_id, o.region_id, o.plan_template_id, o.kind, p.allowed_forms, p.has_number,
-                       cpr.kyc_required, r.name_zh AS region_name, cpr.restriction_note
+                SELECT o.id, o.supplier_id, o.card_product_id, o.region_id, o.region_group_id, o.plan_template_id, o.kind, p.allowed_forms, p.has_number,
+                       cpr.kyc_required, COALESCE(r.name_zh, g.name_zh) AS region_name, cpr.restriction_note
                   FROM lr_supplier_offering o
                   JOIN lr_card_product p ON p.id = o.card_product_id
                   LEFT JOIN lr_usage_region r ON r.id = o.region_id
+                  LEFT JOIN lr_region_group g ON g.id = o.region_group_id
                   LEFT JOIN lr_card_product_region cpr ON cpr.card_product_id = o.card_product_id AND cpr.region_id = o.region_id AND cpr.active = 1
                  WHERE o.id = ? AND o.enabled = 1
                 """).param(n.offeringId()).query(Offering.class).optional().orElseThrow(() -> new UserFacingException("套餐映射不存在或已停用"));
         CardForm form = form(n.form(), o.allowedForms());
-        if (form == CardForm.SOFT && CardForms.softUnsupported(o.restrictionNote())) {
+        boolean kycRequired = Boolean.TRUE.equals(o.kycRequired());
+        if (o.regionGroupId() != null) {
+            List<GroupMemberRule> groupRules = jdbc.sql("""
+                    SELECT r.name_zh AS region_name, COALESCE(cpr.kyc_required, FALSE) AS kyc_required, cpr.restriction_note
+                      FROM lr_region_group_member m
+                      JOIN lr_usage_region r ON r.id = m.region_id
+                      LEFT JOIN lr_card_product_region cpr ON cpr.card_product_id = ? AND cpr.region_id = m.region_id AND cpr.active = 1
+                     WHERE m.group_id = ?
+                    """).params(o.cardProductId(), o.regionGroupId()).query(GroupMemberRule.class).list();
+            if (form == CardForm.SOFT) {
+                for (GroupMemberRule mr : groupRules) {
+                    if (CardForms.softUnsupported(mr.restrictionNote())) {
+                        throw new UserFacingException("「" + mr.regionName() + "」不支持纯软卡（资费表注明），请改用 eSIM 或实体卡");
+                    }
+                }
+            }
+            kycRequired = groupRules.stream().anyMatch(GroupMemberRule::kycRequired);
+        } else if (form == CardForm.SOFT && CardForms.softUnsupported(o.restrictionNote())) {
             throw new UserFacingException("「" + o.regionName() + "」不支持纯软卡（资费表注明），请改用 eSIM 或实体卡");
         }
         boolean topUp = "TOP_UP".equals(o.kind());
@@ -245,15 +292,15 @@ public class CatalogAdmin {
         if (bindings.findByShellSkuId(skuId).isPresent()) {
             throw new UserFacingException("这个壳 SKU 已绑定旅行卡");
         }
-        KycGateMode kyc = n.kycGateMode() != null ? n.kycGateMode() : Boolean.TRUE.equals(o.kycRequired()) ? KycGateMode.PROMPT : KycGateMode.NONE;
+        KycGateMode kyc = n.kycGateMode() != null ? n.kycGateMode() : kycRequired ? KycGateMode.PROMPT : KycGateMode.NONE;
         boolean numbered = n.numberedGate() != null ? n.numberedGate() : o.hasNumber();
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("""
-                INSERT INTO lr_sku_binding (li_goods_sku_id, li_goods_id, sku_kind, supplier_id, card_product_id, region_id, form, plan_template_id,
-                                            offering_id, kyc_gate_mode, numbered_gate, listing_state)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT')
-                """).params(skuId, goods.goodsId(), topUp ? "TOP_UP" : "NEW_CARD", o.supplierId(), o.cardProductId(), o.regionId(), form.name(),
-                o.planTemplateId(), o.id(), kyc.name(), numbered).update(keys);
+                INSERT INTO lr_sku_binding (li_goods_sku_id, li_goods_id, sku_kind, supplier_id, card_product_id, region_id, region_group_id, form,
+                                            plan_template_id, offering_id, kyc_gate_mode, numbered_gate, listing_state)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT')
+                """).params(skuId, goods.goodsId(), topUp ? "TOP_UP" : "NEW_CARD", o.supplierId(), o.cardProductId(), o.regionId(),
+                o.regionGroupId(), form.name(), o.planTemplateId(), o.id(), kyc.name(), numbered).update(keys);
         long id = keys.getKey().longValue();
         audit.record(actor, "SKU_BINDING_CREATE", "SKU_BINDING", Long.toString(id), null,
                 "{\"sku\":\"" + skuId.replace("\"", "") + "\",\"offering\":" + o.id() + ",\"form\":\"" + form + "\"}");

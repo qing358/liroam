@@ -132,4 +132,30 @@ class ExpiryRemindersTest {
         f.h.clock.advance(Duration.ofHours(30));
         assertThat(reminders.runOnce()).isZero();
     }
+
+    @Test
+    void devOpsTriggerRunsExpiryRemindersOverHttp() throws Exception {
+        long card = f.deliveredCard("O-E-HTTP", "m1");
+        f.inUseUntil(card, f.now().plus(Duration.ofHours(20)));
+        com.liroam.common.web.CurrentActor operatorActor = new com.liroam.common.web.CurrentActor() {
+            @Override
+            public String requireMemberId() {
+                throw new com.liroam.common.web.UserFacingException("请先登录");
+            }
+
+            @Override
+            public String requireOperator() {
+                return OpsFixture.OP;
+            }
+        };
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+                .standaloneSetup(new com.liroam.ops.mock.MockOpsController(operatorActor, reminders))
+                .setControllerAdvice(new com.liroam.common.web.LiroamApiExceptionHandler()).build();
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/manager/liroam/dev/ops/expiry-reminders/run"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.success").value(true))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.result").value(1));
+        assertThat(inbox.mine("m1").unread()).isEqualTo(1);
+    }
 }

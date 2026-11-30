@@ -190,4 +190,33 @@ class CatalogAdminTest {
 
         assertThat(f.bindings.findById(sku)).isEmpty();
     }
+
+    @Test
+    void regionGroupOfferingAndSkuValidateAllMembersAndDeriveGates() {
+        long plan = voicePlan();
+        long validGroup = f.regionGroup("JP_HK", "JP", "HK");
+        f.jdbc.update("INSERT INTO lr_usage_region (code, name_zh, continent) VALUES ('ZZ', '测试国', '亚洲')");
+        long uncoveredGroup = f.regionGroup("JP_ZZ", "JP", "ZZ");
+
+        assertThatThrownBy(() -> admin.createOffering(new NewOffering(c.supplier, c.product, null, null, plan, "BASE", "P1"), "op1"))
+                .isInstanceOf(UserFacingException.class).hasMessage("使用区域与区域组须二选一");
+        assertThatThrownBy(() -> admin.createOffering(new NewOffering(c.supplier, c.product, f.regionId("JP"), validGroup, plan, "BASE", "P1"), "op1"))
+                .isInstanceOf(UserFacingException.class).hasMessage("使用区域与区域组须二选一");
+        assertThatThrownBy(() -> admin.createOffering(new NewOffering(c.supplier, c.product, null, uncoveredGroup, plan, "BASE", "P1"), "op1"))
+                .isInstanceOf(UserFacingException.class).hasMessage("该卡产品当前资费不覆盖区域组内的全部国家/地区");
+
+        long groupOffering = admin.createOffering(new NewOffering(c.supplier, c.product, null, validGroup, plan, "BASE", "3GB-30D-GROUP"), "op1");
+        assertThat(admin.offerings()).filteredOn(o -> o.id() == groupOffering).singleElement().satisfies(o -> {
+            assertThat(o.regionId()).isNull();
+            assertThat(o.regionGroupId()).isEqualTo(validGroup);
+            assertThat(o.regionName()).isEqualTo("JP_HK");
+        });
+
+        shell.put("G3-GROUP", new ShellSku("G3-GROUP", "G3", "亚太双地卡", ShellSkuDirectory.VIRTUAL_GOODS));
+        long groupSku = admin.createSku(new NewSku("G3-GROUP", groupOffering, "ESIM", null, null), "op1");
+        SkuBinding bound = f.bindings.findById(groupSku).orElseThrow();
+        assertThat(bound.regionId()).isNull();
+        assertThat(bound.regionGroupId()).isEqualTo(validGroup);
+        assertThat(bound.kycGateMode()).as("组内含香港需实名，默认提示").isEqualTo(KycGateMode.PROMPT);
+    }
 }

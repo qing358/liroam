@@ -96,6 +96,18 @@ class TariffImportsTest {
     }
 
     @Test
+    void fillsBlankOrMissingContinentOnExistingRegionsDuringImportAndActivate() {
+        long sheet = importSample();
+        f.jdbc.update("UPDATE lr_usage_region SET continent = NULL WHERE code = 'IE'");
+        f.jdbc.update("UPDATE lr_usage_region SET continent = '   ' WHERE code = 'GB'");
+
+        f.tariffs.activate(sheet, "manager:ops");
+
+        assertThat(f.jdbc.queryForObject("SELECT continent FROM lr_usage_region WHERE code = 'IE'", String.class)).isEqualTo("欧洲");
+        assertThat(f.jdbc.queryForObject("SELECT continent FROM lr_usage_region WHERE code = 'GB'", String.class)).isEqualTo("欧洲");
+    }
+
+    @Test
     void unmatchedCountriesAreReportedAndKeptRaw() {
         byte[] xlsx = new TestRateSheet().data("R1", false,
                 row("亚洲", "日本", "KDDI", "5"),

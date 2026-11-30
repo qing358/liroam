@@ -157,9 +157,10 @@ public class CatalogManagerController {
     }
 
     @GetMapping("/listing/plans")
-    public ApiResult<List<PlanOption>> listingPlans(@RequestParam long cardProductId, @RequestParam long regionId, @RequestParam String form) {
+    public ApiResult<List<PlanOption>> listingPlans(@RequestParam long cardProductId, @RequestParam(required = false) Long regionId,
+            @RequestParam(required = false) Long regionGroupId, @RequestParam String form) {
         actor.requireOperator();
-        return ApiResult.ok(wizard.plans(cardProductId, regionId, form));
+        return ApiResult.ok(wizard.plans(cardProductId, regionId, regionGroupId, form));
     }
 
     @PostMapping("/listing")

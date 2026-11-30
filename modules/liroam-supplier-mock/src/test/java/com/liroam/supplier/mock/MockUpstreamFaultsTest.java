@@ -51,4 +51,25 @@ class MockUpstreamFaultsTest {
         assertThatThrownBy(() -> controller.injectFaults(new FaultBody(MockShapeAAdapter.ADAPTER_KEY, "PROVISION", "SERVER_ERROR", 51)))
                 .isInstanceOf(UserFacingException.class);
     }
+
+    @Test
+    void expiresProvisionedCardThroughController() throws Exception {
+        MockShapeAAdapter adapter = new MockShapeAAdapter(faults, java.time.Clock.systemUTC());
+        var outcome = adapter.provision(new com.liroam.supplier.spi.ProvisionCommand("PROVISION-99-0-1", 99L, MockUpstreamFixture.freshIccid(), "3GB-7D", null));
+        var provisioned = ((com.liroam.supplier.spi.Outcome.Ok<com.liroam.supplier.spi.ProvisionResult>) outcome).value();
+        var cardRef = new com.liroam.supplier.spi.CardRef(99L, provisioned.iccid(), provisioned.upstreamRef());
+        MockUpstreamConsole console = new MockUpstreamConsole(List.of(adapter));
+        MockUpstreamController ctrl = new MockUpstreamController(console, faults);
+
+        assertThat(MockUpstreamController.class.getMethod("expire", MockUpstreamController.ExpireBody.class)
+                .getAnnotation(org.springframework.web.bind.annotation.PostMapping.class).value()).containsExactly("/expire");
+        var res = ctrl.expire(new MockUpstreamController.ExpireBody(MockShapeAAdapter.ADAPTER_KEY, provisioned.upstreamRef()));
+        assertThat(res.success()).isTrue();
+        var snapshot = ((com.liroam.supplier.spi.Outcome.Ok<com.liroam.supplier.spi.UsageSnapshot>) adapter.queryUsage(cardRef)).value();
+        assertThat(snapshot.status()).isEqualTo(com.liroam.supplier.spi.UsageSnapshot.CardStatus.EXPIRED);
+        assertThatThrownBy(() -> ctrl.expire(new MockUpstreamController.ExpireBody(null, provisioned.upstreamRef())))
+                .isInstanceOf(UserFacingException.class);
+        assertThatThrownBy(() -> ctrl.expire(new MockUpstreamController.ExpireBody("unknown", provisioned.upstreamRef())))
+                .isInstanceOf(UserFacingException.class);
+    }
 }

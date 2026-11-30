@@ -85,6 +85,29 @@ class UsageRegionDescriberTest {
     }
 
     @Test
+    void chineseNamedSupplierStillScrubsKnownUpstreamVendorTerms() {
+        PricingFixture g = PricingFixture.create("pricing_describer_cn_supplier");
+        long supplier = g.supplier("SUP_CN");
+        g.jdbc.update("UPDATE lr_supplier SET name = '演示池卡供应商' WHERE id = ?", supplier);
+        long sheet = g.tariffs.importXlsx(supplier, "sample.xlsx", new ByteArrayInputStream(PricingFixture.sampleSheet()), "manager:ops");
+        g.tariffs.activate(sheet, "manager:ops");
+        long product = g.cardProduct(supplier, "45412_C");
+        long plan = g.planGb("3GB", 3);
+        long cnSku = g.sku("CN-S1", supplier, product, "CN", "ESIM", plan);
+        long twSku = g.sku("TW-S1", supplier, product, "TW", "ESIM", plan);
+
+        for (long sku : new long[] {cnSku, twSku}) {
+            UsageRegionView view = g.describer.describe(sku);
+            assertThat(view.fullText()).doesNotContainIgnoringCase("quadcell").contains("本站");
+            assertThat(view.regions()).allSatisfy(r -> {
+                if (r.note() != null) {
+                    assertThat(r.note()).doesNotContainIgnoringCase("quadcell");
+                }
+            });
+        }
+    }
+
+    @Test
     void kycRegionsAreFlaggedInHeadlineAndText() {
         UsageRegionView view = f.describer.describe(hk);
 

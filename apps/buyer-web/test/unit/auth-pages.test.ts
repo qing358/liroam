@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { resolveLoginTab } from '../../app/utils/account'
 
 const pagesDir = join(import.meta.dirname, '../../app/pages')
 
@@ -66,5 +67,22 @@ describe('用户中心页面入壳', () => {
     expect(src).not.toMatch(/max-md:hidden|md:grid-cols/)
     expect(src).toContain('useAccountOverview')
     expect(src).toContain('<AccountMenu')
+  })
+})
+
+describe('登录页 ?tab=password 查询参数支持', () => {
+  it('resolveLoginTab 仅在 tab=password 时返回 password，其余默认 sms', () => {
+    expect(resolveLoginTab('password')).toBe('password')
+    expect(resolveLoginTab('sms')).toBe('sms')
+    expect(resolveLoginTab(undefined)).toBe('sms')
+    expect(resolveLoginTab(null)).toBe('sms')
+    expect(resolveLoginTab('magic')).toBe('sms')
+    expect(resolveLoginTab(['password'])).toBe('sms')
+  })
+
+  it('login.vue 使用 resolveLoginTab(route.query.tab) 初始化并监听参数切换', () => {
+    const src = readFileSync(join(pagesDir, 'login.vue'), 'utf8')
+    expect(src).toContain('resolveLoginTab(route.query.tab)')
+    expect(src).toMatch(/watch\(\s*\(\)\s*=>\s*route\.query\.tab/)
   })
 })

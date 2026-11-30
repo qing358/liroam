@@ -52,3 +52,9 @@ export function withdrawFormError(form: WithdrawForm, summary: { availableFen: n
 export function promotionLink(siteOrigin: string, distributionId: string): string {
   return `${siteOrigin.replace(/\/$/, '')}/?distributionId=${encodeURIComponent(distributionId)}`
 }
+
+/** 登录页初始页签：仅 ?tab=password 切到密码登录，其余一律默认验证码登录 */
+export function resolveLoginTab(tab: unknown): 'sms' | 'password' {
+  return tab === 'password' ? 'password' : 'sms'
+}
+

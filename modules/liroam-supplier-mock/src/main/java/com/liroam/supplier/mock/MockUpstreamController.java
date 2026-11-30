@@ -99,4 +99,19 @@ public class MockUpstreamController {
             throw new UserFacingException(e.getMessage());
         }
     }
+
+    public record ExpireBody(String adapterKey, String upstreamRef) {
+    }
+
+    @PostMapping("/expire")
+    public ApiResult<MockUpstreamConsole.BasePlan> expire(@RequestBody ExpireBody body) {
+        if (body == null || body.adapterKey() == null || body.upstreamRef() == null) {
+            throw new UserFacingException("请填写模拟供应商与上游引用");
+        }
+        try {
+            return ApiResult.ok(console.expire(body.adapterKey(), body.upstreamRef()));
+        } catch (IllegalArgumentException e) {
+            throw new UserFacingException(e.getMessage());
+        }
+    }
 }

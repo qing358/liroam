@@ -1,1 +1,2 @@
 com.liroam.ops.config.LiroamOpsAutoConfiguration
+com.liroam.ops.mock.MockOpsAutoConfiguration

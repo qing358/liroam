@@ -151,3 +151,34 @@ UPDATE li_setting SET setting_value = JSON_SET(setting_value, '$.callbackUrl', @
 WHERE id IN ('CONNECT_SETTING', 'ALIPAY_PAYMENT') AND JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.callbackUrl')) IN ('', 'https://buyer-api.pickmall.cn');
 UPDATE li_setting SET setting_value = JSON_SET(setting_value, '$.pc', @liroam_buyer_pc)
 WHERE id = 'CONNECT_SETTING' AND JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.pc')) IN ('', 'https://pc-b2b2c.pickmall.cn');
+
+-- 清洗壳分销海报、邀请卡与招募设置中的上游 OSS 示例图及占位协议（运营在本机改过的不动）。
+UPDATE li_setting SET setting_value = JSON_SET(setting_value, '$.backgroundImage', CONCAT(@liroam_dev_assets, '/verification/bg-1.jpg'))
+WHERE id = 'DISTRIBUTION_PROMOTION_POSTER_SETTING'
+  AND (JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.backgroundImage')) = ''
+    OR JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.backgroundImage')) LIKE 'https://lilishop-oss.oss-cn-beijing.aliyuncs.com/%');
+UPDATE li_setting SET setting_value = JSON_SET(setting_value, '$.slogan', '出境上网选轻游，邀好友共享便捷漫游')
+WHERE id = 'DISTRIBUTION_PROMOTION_POSTER_SETTING'
+  AND JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.slogan')) IN ('', '发现好物，邀请你一起逛逛');
+
+UPDATE li_setting SET setting_value = JSON_SET(setting_value, '$.backgroundImage', CONCAT(@liroam_dev_assets, '/verification/bg-2.jpg'))
+WHERE id = 'DISTRIBUTION_INVITE_CARD_SETTING'
+  AND (JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.backgroundImage')) = ''
+    OR JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.backgroundImage')) LIKE 'https://lilishop-oss.oss-cn-beijing.aliyuncs.com/%');
+UPDATE li_setting SET setting_value = JSON_SET(setting_value, '$.slogan', '诚邀加入轻游推广伙伴计划')
+WHERE id = 'DISTRIBUTION_INVITE_CARD_SETTING'
+  AND JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.slogan')) IN ('', '邀请您成为我的下级分销员');
+
+UPDATE li_setting SET setting_value = JSON_SET(setting_value, '$.posterBackground', CONCAT(@liroam_dev_assets, '/verification/bg-1.jpg'))
+WHERE id = 'DISTRIBUTION_RECRUIT_SETTING'
+  AND (JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.posterBackground')) = ''
+    OR JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.posterBackground')) LIKE 'https://lilishop-oss.oss-cn-beijing.aliyuncs.com/%');
+UPDATE li_setting SET setting_value = JSON_SET(
+  setting_value,
+  '$.agreementContent',
+  '<h3>轻游推广伙伴合作协议</h3><p>欢迎申请加入由想象智能（济南）有限公司运营的轻游（Liroam）推广伙伴计划。提交申请即表示您已阅读并同意遵守以下合作条款：</p><ol><li><strong>合规推广义务</strong>：推广伙伴应如实介绍轻游旅行通信卡的覆盖国家或地区、流量额度、有效天数、实名要求及终端兼容性，不得夸大宣传、虚假承诺或冒用官方客服名义开展经营活动。</li><li><strong>佣金计算与结算</strong>：推广佣金以平台公示并生效的佣金策略为准，按被推荐买家的有效履约实付金额核算；处于结算观察期内的佣金计入待结算余额，期满无售后争议后自动转为可提现余额。</li><li><strong>退款冲回规则</strong>：若被推荐订单在履约前后发生全额或部分退款，对应已计提或待结算的推广佣金将按退款比例自动生成冲正流水并扣减余额。</li><li><strong>提现与合规</strong>：推广伙伴达到最低起提金额后可提交提现申请，经平台审核通过后打款至本人实名收款账户；如有恶意刷单、套取佣金或损害轻游品牌声誉的行为，平台有权清退资格并追回违规收益。</li></ol>'
+)
+WHERE id = 'DISTRIBUTION_RECRUIT_SETTING'
+  AND (JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.agreementContent')) = ''
+    OR INSTR(JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.agreementContent')), '我是协议') > 0);
+

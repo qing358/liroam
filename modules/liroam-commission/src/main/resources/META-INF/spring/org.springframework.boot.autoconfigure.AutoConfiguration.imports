@@ -1,1 +1,2 @@
 com.liroam.commission.config.LiroamCommissionAutoConfiguration
+com.liroam.commission.mock.MockCommissionAutoConfiguration

@@ -139,4 +139,16 @@ class CommissionControllersTest {
         refused(buyer.perform(get("/buyer/liroam/agent/entries")), "分销员");
         refused(json(manager, "/manager/liroam/commission/withdrawals/999/reject", "{\"note\":\"\"}"), "原因");
     }
+
+    @Test
+    void devCommissionTriggerAccruesAndSettlesOnDemand() throws Exception {
+        MockMvc devMvc = MockMvcBuilders.standaloneSetup(new com.liroam.commission.mock.MockCommissionController(actor, f.accruals, f.ledger))
+                .setControllerAdvice(new LiroamApiExceptionHandler()).build();
+        f.paidRate("0.10", "0.8", "0.2", 0);
+        f.deliveredCard("O-DEV-1", 10_000, new AgentChain(CommissionFixture.A1, null));
+
+        ok(devMvc.perform(post("/manager/liroam/dev/commission/accrue"))).andExpect(jsonPath("$.result").value(1));
+        ok(devMvc.perform(post("/manager/liroam/dev/commission/settle"))).andExpect(jsonPath("$.result").value(0));
+        ok(buyer.perform(get("/buyer/liroam/agent/summary"))).andExpect(jsonPath("$.result.availableFen").value(800));
+    }
 }

@@ -235,6 +235,28 @@ class ListingWizardTest {
                 .andExpect(jsonPath("$.success").value(false)).andExpect(jsonPath("$.message").value("「2GB」已有 eSIM 商品，请到旅行卡商品里管理"));
     }
 
+    @Test
+    void publishesRegionGroupGoodsOverJavaAndHttp() throws Exception {
+        long group = f.regionGroup("ASIA_DUO", "JP", "HK");
+        long g2gb = admin.createOffering(new NewOffering(c.supplier, c.product, null, group, c.plan2gb, "BASE", "2GB-7D"), "op1");
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new CatalogManagerController(OPERATOR, admin, wizard))
+                .setControllerAdvice(new LiroamApiExceptionHandler()).build();
+
+        mvc.perform(get("/manager/liroam/catalog/listing/plans").param("cardProductId", String.valueOf(c.product))
+                .param("regionGroupId", String.valueOf(group)).param("form", "ESIM")).andExpect(jsonPath("$.result", hasSize(1)));
+        String body = """
+                {"requestKey":"kg1","supplierId":%d,"cardProductId":%d,"regionGroupId":%d,"form":"ESIM","plans":[{"offeringId":%d,"priceFen":3990}],
+                 "goodsName":"亚洲两地 eSIM","categoryPath":"C1","sellingPoint":"多国通用","intro":"","images":[],"freightTemplateId":null,"listNow":true}
+                """.formatted(c.supplier, c.product, group, g2gb);
+        mvc.perform(post("/manager/liroam/catalog/listing").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(jsonPath("$.success").value(true)).andExpect(jsonPath("$.result.skus[0].listingState").value("LISTED"));
+        SkuBinding b = f.bindings.findById(wizard.publish(new NewListing("kg1", c.supplier, c.product, null, group, "ESIM",
+                List.of(new PlanChoice(g2gb, 3990)), "亚洲两地 eSIM", "C1", "多国通用", "", List.of(), null, true), "op1")
+                .skus().get(0).skuBindingId()).orElseThrow();
+        assertThat(b.regionId()).isNull();
+        assertThat(b.regionGroupId()).isEqualTo(group);
+    }
+
     /** 壳的替身：发布与查 SKU 都落同库测试表，随向导事务一起提交或回滚。 */
     private final class FakeShell implements ShellGoodsPublisher, ShellSkuDirectory {
 

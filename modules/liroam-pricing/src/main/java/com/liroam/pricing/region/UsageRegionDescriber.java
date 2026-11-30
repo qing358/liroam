@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.ServiceLoader;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,6 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import com.liroam.catalog.SkuBinding;
 import com.liroam.catalog.SkuBindings;
 import com.liroam.common.web.UserFacingException;
+import com.liroam.supplier.spi.SupplierBrandTerms;
 
 /**
  * SKU 详情页「使用区域说明」的唯一生成器（§7.6）：区域与实名、限制说明全部来自资费表导出的可用区域
@@ -24,6 +26,11 @@ public class UsageRegionDescriber {
     private static final String THIS_CARD = "本卡";
     private static final String THIS_SITE = "本站";
     private static final String CODE_LIST_SEPARATOR = "\\s*(?:[/、,，]|或|和|及)\\s*";
+    private static final List<String> DISCOVERED_UPSTREAM_BRANDS = ServiceLoader.load(SupplierBrandTerms.class).stream()
+            .map(ServiceLoader.Provider::get)
+            .flatMap(provider -> provider.terms().stream())
+            .distinct()
+            .toList();
 
     private final JdbcClient jdbc;
     private final SkuBindings bindings;
@@ -81,7 +88,11 @@ public class UsageRegionDescriber {
             String code = "(?<![A-Za-z0-9_])(?:" + codes + ")(?![A-Za-z0-9_])";
             out = Pattern.compile(code + "(?:" + CODE_LIST_SEPARATOR + code + ")*").matcher(out).replaceAll(Matcher.quoteReplacement(THIS_CARD));
         }
-        String suppliers = alternation(supplierTerms.stream().filter(t -> t != null && t.strip().length() >= 2).toList());
+        List<String> mergedSuppliers = new ArrayList<>(DISCOVERED_UPSTREAM_BRANDS);
+        if (supplierTerms != null) {
+            mergedSuppliers.addAll(supplierTerms);
+        }
+        String suppliers = alternation(mergedSuppliers.stream().filter(t -> t != null && t.strip().length() >= 2).toList());
         if (suppliers != null) {
             out = Pattern.compile("(?<![A-Za-z0-9_])(?:" + suppliers + ")(?![A-Za-z0-9_])", Pattern.CASE_INSENSITIVE).matcher(out)
                     .replaceAll(Matcher.quoteReplacement(THIS_SITE));

@@ -124,8 +124,8 @@ public class TariffImports {
 
     private long ensureRegion(KnownRegion region, String continent) {
         jdbc.sql("""
-                INSERT INTO lr_usage_region (code, name_zh, continent) VALUES (?, ?, ?)
-                ON DUPLICATE KEY UPDATE continent = COALESCE(continent, VALUES(continent))
+                INSERT INTO lr_usage_region (code, name_zh, continent) VALUES (?, ?, NULLIF(TRIM(?), ''))
+                ON DUPLICATE KEY UPDATE continent = COALESCE(NULLIF(TRIM(continent), ''), VALUES(continent))
                 """).params(region.code(), region.name(), continent).update();
         return jdbc.sql("SELECT id FROM lr_usage_region WHERE code = ?").param(region.code()).query(Long.class).single();
     }
@@ -242,6 +242,14 @@ public class TariffImports {
     }
 
     private void applySheet(long sheetId, SheetHead head) {
+        jdbc.sql("""
+                UPDATE lr_usage_region r
+                  JOIN (SELECT region_id, MAX(NULLIF(TRIM(continent_raw), '')) AS continent
+                          FROM lr_tariff_line WHERE sheet_id = ? AND region_id IS NOT NULL GROUP BY region_id) l
+                    ON l.region_id = r.id
+                   SET r.continent = l.continent
+                 WHERE (r.continent IS NULL OR TRIM(r.continent) = '') AND l.continent IS NOT NULL
+                """).param(sheetId).update();
         List<String> resources = jdbc.sql("SELECT resource_code FROM lr_tariff_line WHERE sheet_id = ? AND kind <> 'CARD_FEE' "
                 + "GROUP BY resource_code ORDER BY MIN(id)").param(sheetId).query(String.class).list();
         List<String> cardItems = jdbc.sql("SELECT item_raw FROM lr_tariff_line WHERE sheet_id = ? AND kind = 'CARD_FEE'")

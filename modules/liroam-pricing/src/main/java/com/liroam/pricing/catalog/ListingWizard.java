@@ -2,6 +2,7 @@ package com.liroam.pricing.catalog;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,8 +36,16 @@ public class ListingWizard {
     public record PlanChoice(long offeringId, long priceFen) {
     }
 
-    public record NewListing(String requestKey, long supplierId, long cardProductId, long regionId, String form, List<PlanChoice> plans, String goodsName,
-            String categoryPath, String sellingPoint, String intro, List<String> images, String freightTemplateId, boolean listNow) {
+    public record NewListing(String requestKey, long supplierId, long cardProductId, Long regionId, Long regionGroupId, String form,
+            List<PlanChoice> plans, String goodsName, String categoryPath, String sellingPoint, String intro, List<String> images,
+            String freightTemplateId, boolean listNow) {
+
+        public NewListing(String requestKey, long supplierId, long cardProductId, long regionId, String form, List<PlanChoice> plans,
+                String goodsName, String categoryPath, String sellingPoint, String intro, List<String> images, String freightTemplateId,
+                boolean listNow) {
+            this(requestKey, supplierId, cardProductId, regionId, null, form, plans, goodsName, categoryPath, sellingPoint, intro, images,
+                    freightTemplateId, listNow);
+        }
     }
 
     public record ListedSku(long offeringId, String shellSkuId, long skuBindingId, String listingState) {
@@ -111,14 +120,23 @@ public class ListingWizard {
 
     /** 该卡产品在该区域已启用的套餐映射；已有该形态绑定的标 bound（向导不再选）。 */
     public List<PlanOption> plans(long cardProductId, long regionId, String form) {
+        return plans(cardProductId, regionId, null, form);
+    }
+
+    public List<PlanOption> plans(long cardProductId, Long regionId, Long regionGroupId, String form) {
+        if ((regionId == null) == (regionGroupId == null)) {
+            throw new UserFacingException("使用区域与区域组须二选一");
+        }
         String f = form(form).name();
+        String targetColumn = regionId != null ? "o.region_id" : "o.region_group_id";
+        long targetId = regionId != null ? regionId : regionGroupId;
         return jdbc.sql("""
                 SELECT o.id AS offering_id, t.id AS plan_template_id, t.name AS plan_name, o.kind, t.data_quota_bytes, t.voice_seconds, t.sms_count,
                        t.validity_days, EXISTS (SELECT 1 FROM lr_sku_binding b WHERE b.offering_id = o.id AND b.form = ?) AS bound
                   FROM lr_supplier_offering o JOIN lr_plan_template t ON t.id = o.plan_template_id
-                 WHERE o.card_product_id = ? AND o.region_id = ? AND o.enabled = 1
+                 WHERE o.card_product_id = ? AND %s = ? AND o.enabled = 1
                  ORDER BY o.kind, t.validity_days, t.data_quota_bytes, o.id
-                """).params(f, cardProductId, regionId).query(PlanOption.class).list();
+                """.formatted(targetColumn)).params(f, cardProductId, targetId).query(PlanOption.class).list();
     }
 
     public ListingResult publish(NewListing n, String actor) {
@@ -167,8 +185,17 @@ public class ListingWizard {
                 listed.add(new ListedSku(offeringId, skuId, bindingId, n.listNow() ? "LISTED" : "DRAFT"));
             }
             jdbc.sql("UPDATE lr_listing_request SET li_goods_id = ? WHERE request_key = ?").params(published.goodsId(), n.requestKey().trim()).update();
-            audit.record(actor, "LISTING_PUBLISH", "SHELL_GOODS", published.goodsId(), null, Json.write(Map.of("cardProductId", n.cardProductId(),
-                    "regionId", n.regionId(), "form", form.name(), "offerings", listed.stream().map(ListedSku::offeringId).toList(), "listNow", n.listNow())));
+            Map<String, Object> auditPayload = new LinkedHashMap<>();
+            auditPayload.put("cardProductId", n.cardProductId());
+            if (n.regionId() != null) {
+                auditPayload.put("regionId", n.regionId());
+            } else {
+                auditPayload.put("regionGroupId", n.regionGroupId());
+            }
+            auditPayload.put("form", form.name());
+            auditPayload.put("offerings", listed.stream().map(ListedSku::offeringId).toList());
+            auditPayload.put("listNow", n.listNow());
+            audit.record(actor, "LISTING_PUBLISH", "SHELL_GOODS", published.goodsId(), null, Json.write(auditPayload));
             return new ListingResult(published.goodsId(), listed);
         });
     }
@@ -176,6 +203,9 @@ public class ListingWizard {
     private static void validate(NewListing n) {
         if (n == null || n.requestKey() == null || n.requestKey().isBlank() || n.requestKey().trim().length() > 64) {
             throw new UserFacingException("请刷新页面后重新提交");
+        }
+        if ((n.regionId() == null) == (n.regionGroupId() == null)) {
+            throw new UserFacingException("使用区域与区域组须二选一");
         }
         if (n.plans() == null || n.plans().isEmpty()) {
             throw new UserFacingException("请至少选择一个套餐");
@@ -200,11 +230,13 @@ public class ListingWizard {
     /** 按提交顺序取回所选套餐映射；任一不属于该卡产品与区域或已停用即拒绝。 */
     private List<Offering> offerings(NewListing n) {
         List<Long> ids = n.plans().stream().map(PlanChoice::offeringId).toList();
+        String targetColumn = n.regionId() != null ? "o.region_id" : "o.region_group_id";
+        long targetId = n.regionId() != null ? n.regionId() : n.regionGroupId();
         Map<Long, Offering> found = jdbc.sql("""
                 SELECT o.id, o.kind, t.name AS plan_name FROM lr_supplier_offering o JOIN lr_plan_template t ON t.id = o.plan_template_id
-                 WHERE o.id IN (:ids) AND o.supplier_id = :supplier AND o.card_product_id = :product AND o.region_id = :region AND o.enabled = 1
-                """).param("ids", ids).param("supplier", n.supplierId()).param("product", n.cardProductId()).param("region", n.regionId())
-                .query(Offering.class).list().stream().collect(Collectors.toMap(Offering::id, o -> o));
+                 WHERE o.id IN (:ids) AND o.supplier_id = :supplier AND o.card_product_id = :product AND %s = :target AND o.enabled = 1
+                """.formatted(targetColumn)).param("ids", ids).param("supplier", n.supplierId()).param("product", n.cardProductId())
+                .param("target", targetId).query(Offering.class).list().stream().collect(Collectors.toMap(Offering::id, o -> o));
         if (found.size() != ids.size()) {
             throw new UserFacingException("所选套餐不属于这个卡产品与使用区域，或已停用");
         }
