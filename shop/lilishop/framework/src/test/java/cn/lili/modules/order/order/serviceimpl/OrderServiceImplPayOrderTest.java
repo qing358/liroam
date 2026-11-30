@@ -3,6 +3,7 @@ package cn.lili.modules.order.order.serviceimpl;
 import cn.lili.common.event.TransactionCommitSendMQEvent;
 import cn.lili.common.exception.ServiceException;
 import cn.lili.common.properties.RocketmqCustomProperties;
+import cn.lili.common.security.OperationalJudgment;
 import cn.lili.modules.distribution.event.DistributionPaymentRewardsEvent;
 import cn.lili.modules.order.order.entity.dos.Order;
 import cn.lili.modules.order.order.entity.dos.OrderItem;
@@ -16,6 +17,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import cn.lili.modules.order.trade.entity.dos.OrderLog;
 import cn.lili.modules.order.trade.service.OrderLogService;
 import cn.lili.modules.payment.entity.enums.PaymentMethodEnum;
+import cn.lili.modules.payment.kit.PaymentRoutingDelegate;
 import cn.lili.rocketmq.tags.OrderTagsEnum;
 import cn.lili.modules.order.order.mapper.OrderMapper;
 import cn.lili.modules.order.order.support.OrderLifecycleSupport;
@@ -33,11 +35,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -219,6 +223,41 @@ class OrderServiceImplPayOrderTest {
         assertThat(event).isInstanceOf(TransactionCommitSendMQEvent.class);
         TransactionCommitSendMQEvent mqEvent = (TransactionCommitSendMQEvent) event;
         assertThat(mqEvent.getTag()).isEqualTo(OrderTagsEnum.STATUS_CHANGE.name());
+    }
+
+    @Test
+    void cancelUnpaidOrderClosesOpenPaymentAttemptsBeforeMarkingCancelled() {
+        Order order = unpaidOrder("O005");
+        doReturn(order).when(orderService).getBySn("O005");
+        PaymentRoutingDelegate delegate = mock(PaymentRoutingDelegate.class);
+        when(delegate.checkAndCloseBeforeCancel(order)).thenReturn(Optional.of(false));
+        orderService.getOrderStatusSupport().setRoutingDelegate(delegate);
+
+        try (MockedStatic<OperationalJudgment> judged = org.mockito.Mockito.mockStatic(OperationalJudgment.class)) {
+            judged.when(() -> OperationalJudgment.judgment(order)).thenReturn(order);
+            orderService.cancel("O005", "买家主动取消");
+        }
+
+        verify(delegate).checkAndCloseBeforeCancel(order);
+        assertThat(order.getOrderStatus()).isEqualTo(OrderStatusEnum.CANCELLED.name());
+    }
+
+    @Test
+    void cancelUnpaidOrderRejectsCancellationWhenChannelAlreadyPaidAndCompensated() {
+        Order order = unpaidOrder("O006");
+        doReturn(order).when(orderService).getBySn("O006");
+        PaymentRoutingDelegate delegate = mock(PaymentRoutingDelegate.class);
+        when(delegate.checkAndCloseBeforeCancel(order)).thenReturn(Optional.of(true));
+        orderService.getOrderStatusSupport().setRoutingDelegate(delegate);
+
+        try (MockedStatic<OperationalJudgment> judged = org.mockito.Mockito.mockStatic(OperationalJudgment.class)) {
+            judged.when(() -> OperationalJudgment.judgment(order)).thenReturn(order);
+            assertThatThrownBy(() -> orderService.cancel("O006", "买家主动取消"))
+                    .isInstanceOf(ServiceException.class);
+        }
+
+        verify(delegate).checkAndCloseBeforeCancel(order);
+        verify(orderService, never()).updateById(order);
     }
 
     /**

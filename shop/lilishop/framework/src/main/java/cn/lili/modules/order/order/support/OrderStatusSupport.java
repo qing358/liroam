@@ -81,6 +81,12 @@ public class OrderStatusSupport {
 
     private final OrderPaymentSupport orderPaymentSupport;
 
+    private volatile cn.lili.modules.payment.kit.PaymentRoutingDelegate routingDelegate;
+
+    public void setRoutingDelegate(cn.lili.modules.payment.kit.PaymentRoutingDelegate routingDelegate) {
+        this.routingDelegate = routingDelegate;
+    }
+
     /**
      * 买家或商户主动取消订单
      * <p>
@@ -109,6 +115,16 @@ public class OrderStatusSupport {
                 OrderStatusEnum.STAY_PICKED_UP.name(),
                 OrderStatusEnum.PAID.name(),
                 OrderStatusEnum.TAKE.name())) {
+
+            if (OrderStatusEnum.UNPAID.name().equals(order.getOrderStatus())) {
+                var delegateOpt = cn.lili.modules.payment.kit.PaymentRoutingDelegate.lookup(this.routingDelegate);
+                if (delegateOpt.isPresent()) {
+                    var attemptOutcome = delegateOpt.get().checkAndCloseBeforeCancel(order);
+                    if (attemptOutcome.isPresent() && Boolean.TRUE.equals(attemptOutcome.get())) {
+                        throw new ServiceException(ResultCode.ORDER_CAN_NOT_CANCEL);
+                    }
+                }
+            }
 
             order.setOrderStatus(OrderStatusEnum.CANCELLED.name());
             order.setCancelReason(reason);
