@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { cashierDetail, orderSnList, paid } from '~/services/cashier'
+import {
+  cashierDetail,
+  clearPaySession,
+  loadPaySession,
+  loadRecentPaySession,
+  orderSnList,
+  verifyTradePayment,
+} from '~/services/cashier'
 import { cardsOfOrder } from '~/services/cards'
 import { deliveryProgress, toOrderBrief, type DeliveryProgress } from '~/services/delivery'
 import { orderDetail } from '~/services/orders'
-import { shellClientType } from '~/utils/terminal'
 
-// 支付结果：/pay/result?sn=<交易单号>。先确认已付款，再轮询交付进度：壳订单状态，开关 cardsByOrder 打开后加按订单号取的卡（K4）逐张显示。
-// 支付宝电脑网站支付付款后回跳 BASE_SETTING.staticPageAddress + /payDone（壳约定路径，切新站归 WS14）；没有交易单号时只给去向
+// 支付结果：/pay/result?sn=<交易单号>[&attemptNo=<尝试单号>]（兼容 /payDone 回跳别名）。
+// 优先按 attemptNo 轮询触发服务端原通道实时主动查单与入账补单，必要时回退整单 result，确认已付后衔接开卡交付进度。
 definePageMeta({ alias: ['/payDone'], middleware: 'auth', hideTabs: true })
 useHead({ title: '支付结果' })
 
@@ -14,14 +20,21 @@ const { $buyerApi, $terminal } = useNuxtApp()
 const config = useRuntimeConfig()
 const route = useRoute()
 
-const sn = String(route.query.sn ?? '')
-const clientType = shellClientType($terminal)
+const initialSn = typeof route.query.sn === 'string' ? route.query.sn : ''
+const initialAttemptNo = typeof route.query.attemptNo === 'string' ? route.query.attemptNo : ''
+
+const resolvedSn = ref(initialSn)
+const resolvedAttemptNo = ref(initialAttemptNo)
 const byCard = Boolean(config.public.cardsByOrder)
 
-const state = ref<'checking' | 'unpaid' | 'paid'>(sn ? 'checking' : 'paid')
+const state = ref<'checking' | 'unpaid' | 'paid'>(initialSn ? 'checking' : 'paid')
+const rechecking = ref(false)
 const progress = ref<DeliveryProgress | null>(null)
 const slow = ref(false)
 const error = ref('')
+
+let unmounted = false
+let timer: ReturnType<typeof setTimeout> | undefined
 
 async function loadProgress(orderSn: string) {
   const [order, cards] = await Promise.all([
@@ -33,15 +46,15 @@ async function loadProgress(orderSn: string) {
 
 const POLL_MS = 3000
 const SLOW_AFTER = 60
-let timer: ReturnType<typeof setTimeout> | undefined
 async function poll(orderSn: string, tries = 0) {
+  if (unmounted) return
   try {
     await loadProgress(orderSn)
   }
   catch (e) {
     error.value = (e as Error).message
   }
-  if (progress.value?.done) return
+  if (progress.value?.done || unmounted) return
   if (tries >= SLOW_AFTER) {
     slow.value = true
     return
@@ -51,29 +64,73 @@ async function poll(orderSn: string, tries = 0) {
   timer = setTimeout(() => poll(orderSn, tries + 1), POLL_MS)
 }
 
-async function waitPaid(tries = 0): Promise<boolean> {
-  if (await paid($buyerApi, sn, clientType).catch(() => false)) return true
-  if (tries >= 10) return false
-  await new Promise((r) => { timer = setTimeout(r, POLL_MS) })
-  return waitPaid(tries + 1)
-}
-
-onMounted(async () => {
+async function runVerification() {
+  const sn = resolvedSn.value
   if (!sn) return
+  state.value = 'checking'
+  error.value = ''
   try {
-    if (!(await waitPaid())) {
+    const verification = await verifyTradePayment({
+      api: $buyerApi,
+      sn,
+      attemptNo: resolvedAttemptNo.value,
+      terminal: $terminal,
+      maxRounds: 6,
+      intervalMs: 2000,
+      isCancelled: () => unmounted,
+    })
+    if (unmounted) return
+    if (!verification.paid) {
       state.value = 'unpaid'
       return
     }
+    clearPaySession(sn)
     state.value = 'paid'
-    const [orderSn] = orderSnList((await cashierDetail($buyerApi, sn, clientType)).orderSns)
+    const firstFromAttempt = verification.orderSns?.[0]
+    const [orderSn] = firstFromAttempt
+      ? [firstFromAttempt]
+      : orderSnList((await cashierDetail($buyerApi, sn, $terminal)).orderSns)
     if (orderSn) await poll(orderSn)
   }
   catch (e) {
     error.value = (e as Error).message
+    state.value = 'unpaid'
   }
+}
+
+async function recheck() {
+  rechecking.value = true
+  try {
+    await runVerification()
+  }
+  finally {
+    rechecking.value = false
+  }
+}
+
+onMounted(async () => {
+  if (!resolvedSn.value) {
+    const recent = loadRecentPaySession()
+    if (recent?.sn) {
+      resolvedSn.value = recent.sn
+      resolvedAttemptNo.value = recent.attemptNo
+    }
+  }
+  else if (!resolvedAttemptNo.value) {
+    const saved = loadPaySession(resolvedSn.value)
+    if (saved?.attemptNo) {
+      resolvedAttemptNo.value = saved.attemptNo
+    }
+  }
+
+  if (!resolvedSn.value) return
+  await runVerification()
 })
-onBeforeUnmount(() => clearTimeout(timer))
+
+onBeforeUnmount(() => {
+  unmounted = true
+  clearTimeout(timer)
+})
 </script>
 
 <template>
@@ -88,11 +145,13 @@ onBeforeUnmount(() => clearTimeout(timer))
             还没有收到支付结果
           </h1>
           <p class="text-toned">
-            已在支付应用完成付款的请稍候，或返回重新支付。
+            已在支付应用完成付款的请点击下方按钮重新核实，或返回收银台继续支付。
           </p>
-          <div class="flex justify-center gap-3">
-            <UButton :to="`/pay/${encodeURIComponent(sn)}`" label="返回支付" />
-            <UButton to="/orders" variant="outline" color="neutral" label="查看订单" />
+          <UAlert v-if="error" color="warning" variant="subtle" :title="error" />
+          <div class="flex flex-wrap justify-center gap-3">
+            <UButton :loading="rechecking" label="再次核实支付状态" @click="recheck" />
+            <UButton :to="`/pay/${encodeURIComponent(resolvedSn)}`" variant="outline" label="返回支付" />
+            <UButton to="/orders" variant="ghost" color="neutral" label="查看订单" />
           </div>
         </div>
       </UCard>

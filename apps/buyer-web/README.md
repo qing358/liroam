@@ -32,7 +32,7 @@ npm run lint && npm run typecheck && npm test && npm run build && npm run test:s
 | 会话键（accessToken / refreshToken / uuid / 推广来源 distributionId） | `app/utils/session.ts` |
 | 订单详情、按订单取卡 | `app/services/orders.ts` 的 `orderDetail`、`app/services/cards.ts` 的 `cardsOfOrder`（支付结果页、订单详情共用） |
 | 卡分组（使用中 / 待安装 / 配送中 / 已结束）、iOS 一键安装链接、退款进度步骤 | `app/utils/cards.ts`；用量条、剩余天数、流量不足由后端卡投影给出 |
-| 终端类型、壳 clientType、每种支付方式的调起方式 | `app/utils/terminal.ts` |
+| 终端类型、clientType 与收银终端映射、前台支付方式字典 | `app/utils/terminal.ts`；动态收银动作解析与尝试单状态轮询见 `app/services/cashier.ts` |
 | 请求、拆包、续期 | `app/utils/buyer-api.ts`；接口按领域放 `app/services/` |
 | 渲染方式 | `nuxt.config.ts` 的 `routeRules`：首页、`/esim/**`、`/help/**` SSR + swr；登录、结算、支付、我的卡、订单、账户纯客户端 |
 | 站点对外地址（canonical、Open Graph、站点地图） | 运行时 `NUXT_SITE_URL`（`nuxt-site-config`；未配时取请求 Host） |

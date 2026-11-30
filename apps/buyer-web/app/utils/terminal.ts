@@ -1,32 +1,45 @@
-// 终端类型与支付方式的唯一定义处（K7）：买家所在终端决定登录 / 收银台的 clientType 与每种支付方式的调起方式。
+// 终端类型与前台支付方式的唯一定义处：买家终端标识传给后端收银路由，具体通道与调起动作完全由后端动态路由决定。
 
 export type Terminal = 'PC' | 'H5' | 'WECHAT'
 
-/** 壳 `ClientTypeEnum`：微信内置浏览器也按移动端（H5）计 */
+/** 壳 `ClientTypeEnum`（登录与建交易接口仅认 PC / H5，微信内置浏览器归入 H5） */
 export type ShellClientType = 'PC' | 'H5'
 
-/** 壳 `PaymentMethodEnum` 中新站会用到的三种 */
-export type PaymentMethod = 'ALIPAY' | 'WECHAT' | 'WALLET'
+/** 动态收银路由终端枚举（与后端 `PaymentTerminal` 对齐） */
+export type CashierTerminal = 'PC' | 'H5' | 'WECHAT_H5'
 
-/** 壳 `PaymentClientEnum`（`PC` 为本仓新增的电脑网站支付，见 docs/upstream.md） */
-export type PaymentClient = 'PC' | 'NATIVE' | 'H5' | 'JSAPI'
+/** 前台支付方式枚举（与后端 `PaymentMethod` 对齐，严禁掺入底层收单通道标识） */
+export type PaymentMethod = 'WECHAT' | 'ALIPAY' | 'UNIONPAY' | 'WALLET'
 
-/**
- * 收银台拿到结果后怎么做：
- * redirect 结果是渠道收银台地址，整页跳转；qrcode 结果是扫码串；form 壳直接回渠道表单 HTML（支付宝手机网站支付）；
- * jsapi 结果是公众号内调起参数；direct 余额支付，结果即已付款。
- */
-export type PaymentAction = 'redirect' | 'qrcode' | 'form' | 'jsapi' | 'direct'
+/** 动态收银返回动作类型（与后端 `PaymentActionType` 对齐） */
+export type PaymentAction = 'qrcode' | 'redirect' | 'form' | 'jsapi' | 'direct'
 
-export interface PaymentOption {
-  method: PaymentMethod
-  client: PaymentClient
-  action: PaymentAction
+export interface CashierMethodOption {
+  method: string
+  label?: string
+  sortOrder?: number
 }
 
-export interface PaymentFlags {
-  /** 微信内 JSAPI 支付需要公众号网页授权拿 openid，材料到位前关闭 */
-  wechatJsapiEnabled: boolean
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  WECHAT: '微信支付',
+  ALIPAY: '支付宝',
+  UNIONPAY: '云闪付',
+  WALLET: '账户余额',
+}
+
+export const PAYMENT_LABELS = PAYMENT_METHOD_LABEL
+
+export const PAYMENT_MARKS: Record<PaymentMethod, string> = {
+  WECHAT: '微',
+  ALIPAY: '支',
+  UNIONPAY: '云',
+  WALLET: '余',
+}
+
+export const PAYMENT_QR_HINTS: Record<Exclude<PaymentMethod, 'WALLET'>, string> = {
+  WECHAT: '打开微信扫一扫，扫码完成支付',
+  ALIPAY: '请使用支付宝扫一扫完成支付',
+  UNIONPAY: '请使用云闪付 App 扫一扫完成支付',
 }
 
 export function detectTerminal(userAgent: string | undefined): Terminal {
@@ -40,46 +53,57 @@ export function shellClientType(terminal: Terminal): ShellClientType {
   return terminal === 'PC' ? 'PC' : 'H5'
 }
 
-const OPTIONS: Record<Terminal, PaymentOption[]> = {
-  PC: [
-    { method: 'WECHAT', client: 'NATIVE', action: 'qrcode' },
-    { method: 'ALIPAY', client: 'PC', action: 'redirect' },
-    { method: 'WALLET', client: 'NATIVE', action: 'direct' },
-  ],
-  H5: [
-    { method: 'ALIPAY', client: 'H5', action: 'form' },
-    { method: 'WECHAT', client: 'H5', action: 'redirect' },
-    { method: 'WALLET', client: 'H5', action: 'direct' },
-  ],
-  // 微信内打不开支付宝；微信 H5 支付在微信内不可用，只能走 JSAPI
-  WECHAT: [
-    { method: 'WECHAT', client: 'JSAPI', action: 'jsapi' },
-    { method: 'WALLET', client: 'H5', action: 'direct' },
-  ],
+export function cashierTerminal(terminal: Terminal): CashierTerminal {
+  if (terminal === 'PC') return 'PC'
+  if (terminal === 'WECHAT') return 'WECHAT_H5'
+  return 'H5'
 }
 
-/** 确认订单页（交易还没建、拿不到壳 support）按终端列出的支付方式 */
-export function paymentChoices(terminal: Terminal, flags: PaymentFlags): PaymentOption[] {
-  return OPTIONS[terminal].filter((o) => o.client !== 'JSAPI' || flags.wechatJsapiEnabled)
+export function isKnownPaymentMethod(value: string): value is PaymentMethod {
+  return Object.hasOwn(PAYMENT_METHOD_LABEL, value)
 }
 
-/** 收银台可用支付方式：终端支持且壳后台对该终端开启（tradeDetail.support） */
-export function paymentOptions(terminal: Terminal, support: readonly string[], flags: PaymentFlags): PaymentOption[] {
-  return paymentChoices(terminal, flags).filter((o) => support.includes(o.method))
+/** 按后端 `tradeDetail` 下发的可用列表与排序渲染前台支付方式，过滤未知项并去重 */
+export function visibleMethods(
+  support: readonly string[],
+  _terminal?: Terminal,
+  methods?: readonly CashierMethodOption[],
+): PaymentMethod[] {
+  const rawList = methods && methods.length > 0
+    ? [...methods]
+        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+        .map(item => item.method)
+    : support
+
+  const seen = new Set<PaymentMethod>()
+  const result: PaymentMethod[] = []
+  for (const item of rawList) {
+    if (isKnownPaymentMethod(item) && !seen.has(item)) {
+      seen.add(item)
+      result.push(item)
+    }
+  }
+  return result
 }
 
-/** 确认订单页预选的方式在收银台可用时直接调起，否则让买家重选 */
-export function preferredOption(options: readonly PaymentOption[], method: string | undefined): PaymentOption | null {
-  return options.find((o) => o.method === method) ?? null
+const CHECKOUT_CHOICES: Record<Terminal, PaymentMethod[]> = {
+  PC: ['WECHAT', 'ALIPAY', 'UNIONPAY', 'WALLET'],
+  H5: ['WECHAT', 'ALIPAY', 'UNIONPAY', 'WALLET'],
+  WECHAT: ['WECHAT', 'UNIONPAY', 'WALLET'],
+}
+
+/** 确认订单页（建交易前尚无交易单号）的预选方式；最终可用列表以收银台 `tradeDetail.support` 为准 */
+export function paymentChoices(terminal: Terminal): PaymentMethod[] {
+  return [...CHECKOUT_CHOICES[terminal]]
+}
+
+export function preferredMethod(available: readonly PaymentMethod[], candidate: string | undefined): PaymentMethod | null {
+  if (!candidate || !isKnownPaymentMethod(candidate)) return null
+  return available.includes(candidate) ? candidate : null
 }
 
 export function paymentHint(terminal: Terminal, method: PaymentMethod): string | undefined {
-  if (method !== 'WECHAT') return undefined
-  return terminal === 'PC' ? '扫码支付' : '在微信内打开可直接支付'
-}
-
-export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-  WECHAT: '微信支付',
-  ALIPAY: '支付宝',
-  WALLET: '账户余额',
+  if (method === 'WECHAT') return terminal === 'PC' ? '支持微信扫码完成付款' : '调起微信完成付款'
+  if (method === 'UNIONPAY') return terminal === 'PC' ? '支持云闪付 App 扫码付款' : '支持云闪付 App 或银联在线付款'
+  return undefined
 }

@@ -1,97 +1,150 @@
 <script setup lang="ts">
 import { renderSVG } from 'uqr'
-import { cashierDetail, orderSnList, paid, pay, payCountdown, type CashierDetail } from '~/services/cashier'
-import { PAYMENT_METHOD_LABEL, paymentOptions, preferredOption, shellClientType, type PaymentOption } from '~/utils/terminal'
+import {
+  attemptStatus,
+  cashierDetail,
+  clearPaySession,
+  createAttemptPoller,
+  extractSafeFormSpec,
+  invokeWechatJsapi,
+  launchPayment,
+  loadPaySession,
+  orderSnList,
+  payCountdown,
+  payResult,
+  savePaySession,
+  submitSafeForm,
+  type CashierDetail,
+} from '~/services/cashier'
+import {
+  PAYMENT_MARKS,
+  PAYMENT_METHOD_LABEL,
+  PAYMENT_QR_HINTS,
+  preferredMethod,
+  visibleMethods,
+  type PaymentMethod,
+} from '~/utils/terminal'
 import { formatYuan } from '~/utils/money'
 
-// 收银台：/pay/<交易单号>[?method=确认订单页预选的方式]。可用方式 = 当前终端能调起 ∩ 壳后台对该终端开启。
-// 预选方式只自动调起一次（记在本标签页 sessionStorage）：从支付应用返回本页时显示等待态，不再重复调起。
+// 收银台：/pay/<交易单号>[?method=确认订单页预选的方式]。
+// 可用支付方式与排序完全以服务端动态路由下发的 tradeDetail.support / methods 为准，发起支付后按返回 action 动态分发并按 attemptNo 轮询状态。
 definePageMeta({ middleware: 'auth', hideTabs: true })
 useHead({ title: '支付' })
 
 const { $buyerApi, $terminal } = useNuxtApp()
-const config = useRuntimeConfig()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 
 const sn = String(route.params.sn ?? '')
-const clientType = shellClientType($terminal)
-const invokedKey = `liroam.pay.${sn}`
 const detail = ref<CashierDetail | null>(null)
 const error = ref('')
-const active = ref<PaymentOption | null>(null)
+const activeMethod = ref<PaymentMethod | null>(null)
+const activeAttemptNo = ref('')
 const invoking = ref(false)
-const qrcode = ref('')
+const checkingPaid = ref(false)
+const qrSvgDataUrl = ref('')
+const attemptNotice = ref('')
 const now = ref(Date.now())
 
-const options = computed(() => detail.value
-  ? paymentOptions($terminal, detail.value.support ?? [], { wechatJsapiEnabled: Boolean(config.public.wechatJsapiEnabled) })
+const methods = computed(() => detail.value
+  ? visibleMethods(detail.value.support ?? [], $terminal, detail.value.methods)
   : [])
 const countdown = computed(() => payCountdown(detail.value?.autoCancel, now.value))
 const orderSns = computed(() => orderSnList(detail.value?.orderSns).join('、'))
+const walletEnough = computed(() => Boolean(detail.value && detail.value.walletValue >= detail.value.price))
+const walletShortfall = computed(() => detail.value ? Math.max(0, detail.value.price - detail.value.walletValue) : 0)
+const qrHint = computed(() => (activeMethod.value && activeMethod.value !== 'WALLET')
+  ? PAYMENT_QR_HINTS[activeMethod.value]
+  : '')
 
-const toResult = () => navigateTo({ path: '/pay/result', query: { sn } }, { replace: true })
-
-let poller: ReturnType<typeof setInterval> | undefined
-function startPolling() {
-  stopPolling()
-  let tries = 0
-  poller = setInterval(async () => {
-    tries += 1
-    if (await paid($buyerApi, sn, clientType).catch(() => false)) {
-      stopPolling()
-      await toResult()
-    }
-    else if (tries >= 200) stopPolling()
-  }, 3000)
-}
-function stopPolling() {
-  if (poller) clearInterval(poller)
-  poller = undefined
+function toResult(attemptNo = activeAttemptNo.value) {
+  const query: Record<string, string> = { sn }
+  if (attemptNo) query.attemptNo = attemptNo
+  return navigateTo({ path: '/pay/result', query }, { replace: true })
 }
 
-function submitForm(html: string) {
-  const host = document.createElement('div')
-  host.hidden = true
-  host.innerHTML = html
-  document.body.appendChild(host)
-  host.querySelector('form')?.submit()
+const poller = createAttemptPoller({
+  api: $buyerApi,
+  intervalMs: 2000,
+  onPaid: async (resolvedAttemptNo) => {
+    await toResult(resolvedAttemptNo || activeAttemptNo.value)
+  },
+  onTerminalUnpaid: (_status, message) => {
+    qrSvgDataUrl.value = ''
+    attemptNotice.value = message
+  },
+  onTimeout: () => {
+    qrSvgDataUrl.value = ''
+    attemptNotice.value = '等待支付结果超时，若已完成付款请点击下方按钮核实，或重新发起支付'
+  },
+})
+
+function markClass(m: PaymentMethod): string {
+  if (m === 'WECHAT') return 'bg-(--lr-mist) text-(--lr-primary-active)'
+  if (m === 'ALIPAY') return 'bg-primary text-inverted'
+  if (m === 'UNIONPAY') return 'border border-(--lr-primary-active) bg-(--lr-mist) text-(--lr-primary-active)'
+  return 'bg-elevated text-toned'
 }
 
-async function choose(option: PaymentOption) {
-  if (option.method === 'WALLET' && detail.value && detail.value.walletValue < detail.value.price) {
+async function choose(method: PaymentMethod) {
+  if (method === 'WALLET' && !walletEnough.value) {
     toast.add({ title: '账户余额不足，请选择其他支付方式', color: 'warning' })
     return
   }
-  active.value = option
+  poller.stop()
+  activeMethod.value = method
   invoking.value = true
-  qrcode.value = ''
-  sessionStorage.setItem(invokedKey, option.method)
+  qrSvgDataUrl.value = ''
+  attemptNotice.value = ''
   try {
-    const result = await pay($buyerApi, option, sn, clientType)
-    startPolling()
-    switch (option.action) {
+    const origin = window.location.origin
+    const returnUrl = `${origin}/pay/result`
+    const action = await launchPayment($buyerApi, {
+      sn,
+      method,
+      terminal: $terminal,
+      returnUrl,
+    }, origin)
+
+    activeAttemptNo.value = action.attemptNo
+    savePaySession(sn, { method, attemptNo: action.attemptNo })
+
+    switch (action.kind) {
       case 'direct':
-        await toResult()
+        await toResult(action.attemptNo)
         return
       case 'qrcode':
-        qrcode.value = renderSVG(String(result))
+        qrSvgDataUrl.value = `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(action.codeUrl))}`
+        poller.start({ sn, attemptNo: action.attemptNo, terminal: $terminal })
         break
       case 'redirect':
-        window.location.href = String(result)
+        window.location.href = action.url
         break
       case 'form':
-        submitForm(String(result))
+        submitSafeForm(extractSafeFormSpec(action.formHtml, origin))
         break
-      case 'jsapi':
-        invokeWechatPay(result as Record<string, string>)
+      case 'jsapi': {
+        poller.start({ sn, attemptNo: action.attemptNo, terminal: $terminal })
+        const outcome = await invokeWechatJsapi(action.params)
+        if (outcome === 'ok') {
+          poller.stop()
+          await toResult(action.attemptNo)
+          return
+        }
+        poller.stop()
+        attemptNotice.value = outcome === 'cancel'
+          ? '已取消微信支付，可重新发起或更换其他支付方式'
+          : '调起微信支付失败，请重试或更换其他支付方式'
         break
+      }
     }
   }
   catch (e) {
-    active.value = null
-    sessionStorage.removeItem(invokedKey)
+    poller.stop()
+    activeMethod.value = null
+    activeAttemptNo.value = ''
+    clearPaySession(sn)
     toast.add({ title: (e as Error).message, color: 'error' })
   }
   finally {
@@ -99,22 +152,36 @@ async function choose(option: PaymentOption) {
   }
 }
 
-// 微信内置浏览器的 JSAPI 调起；开关打开前不会走到这里
-function invokeWechatPay(params: Record<string, string>) {
-  const bridge = (window as unknown as { WeixinJSBridge?: { invoke: (name: string, p: unknown, cb: () => void) => void } }).WeixinJSBridge
-  bridge?.invoke('getBrandWCPayRequest', params, () => undefined)
-}
-
 async function confirmPaid() {
-  if (await paid($buyerApi, sn, clientType).catch(() => false)) await toResult()
-  else toast.add({ title: '还没有收到支付结果，请稍候或重新打开支付', color: 'warning' })
+  checkingPaid.value = true
+  try {
+    if (activeAttemptNo.value) {
+      const st = await attemptStatus($buyerApi, activeAttemptNo.value).catch(() => null)
+      if (st && (st.paid || st.status === 'SUCCEEDED')) {
+        poller.stop()
+        await toResult(activeAttemptNo.value)
+        return
+      }
+    }
+    if ((await payResult($buyerApi, sn, $terminal).catch(() => false)) === true) {
+      poller.stop()
+      await toResult(activeAttemptNo.value)
+      return
+    }
+    toast.add({ title: '还没有收到支付结果，请稍候或重新打开支付', color: 'warning' })
+  }
+  finally {
+    checkingPaid.value = false
+  }
 }
 
 function change() {
-  stopPolling()
-  active.value = null
-  qrcode.value = ''
-  sessionStorage.removeItem(invokedKey)
+  poller.stop()
+  activeMethod.value = null
+  activeAttemptNo.value = ''
+  qrSvgDataUrl.value = ''
+  attemptNotice.value = ''
+  clearPaySession(sn)
 }
 
 let ticker: ReturnType<typeof setInterval> | undefined
@@ -125,26 +192,45 @@ onMounted(async () => {
     return
   }
   try {
-    detail.value = await cashierDetail($buyerApi, sn, clientType)
-    if (await paid($buyerApi, sn, clientType).catch(() => false)) return toResult()
-    const invoked = preferredOption(options.value, sessionStorage.getItem(invokedKey) ?? undefined)
-    if (invoked) {
-      active.value = invoked
-      startPolling()
+    detail.value = await cashierDetail($buyerApi, sn, $terminal)
+    if ((await payResult($buyerApi, sn, $terminal).catch(() => false)) === true) {
+      await toResult('')
       return
     }
-    const preferred = preferredOption(options.value, route.query.method as string | undefined)
-    if (preferred) {
+
+    const saved = loadPaySession(sn)
+    const restored = preferredMethod(methods.value, saved?.method)
+    if (restored && saved?.attemptNo) {
+      activeMethod.value = restored
+      activeAttemptNo.value = saved.attemptNo
+      poller.start({ sn, attemptNo: saved.attemptNo, terminal: $terminal })
+      return
+    }
+
+    const rawPreferred = typeof route.query.method === 'string' ? route.query.method : undefined
+    if (rawPreferred) {
       await router.replace({ query: {} })
-      await choose(preferred)
+      const preferred = preferredMethod(methods.value, rawPreferred)
+      if (preferred && (preferred !== 'WALLET' || walletEnough.value)) {
+        await choose(preferred)
+      }
+      else {
+        toast.add({
+          title: preferred === 'WALLET'
+            ? '账户余额不足，请选择其他支付方式'
+            : '所选支付方式当前暂未开放，请选择以下可用方式',
+          color: 'warning',
+        })
+      }
     }
   }
   catch (e) {
     error.value = (e as Error).message
   }
 })
+
 onBeforeUnmount(() => {
-  stopPolling()
+  poller.stop()
   clearInterval(ticker)
 })
 </script>
@@ -170,44 +256,95 @@ onBeforeUnmount(() => {
             </p>
           </div>
 
-          <div v-if="qrcode" class="flex flex-col items-center gap-2">
-            <!-- eslint-disable-next-line vue/no-v-html -- uqr 本地生成的二维码 SVG -->
-            <div class="size-52" v-html="qrcode" />
+          <div v-if="qrSvgDataUrl && activeMethod" class="flex flex-col items-center gap-2.5">
+            <img
+              :src="qrSvgDataUrl"
+              :alt="`${PAYMENT_METHOD_LABEL[activeMethod]}收款二维码`"
+              class="size-52 border border-muted bg-default p-2"
+            >
             <p class="text-toned">
-              打开微信扫一扫，扫码完成支付
+              {{ qrHint }}
             </p>
             <p class="text-sm text-muted">
               支付完成后页面自动跳转
             </p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <UButton
+                size="sm"
+                variant="outline"
+                color="neutral"
+                icon="i-lucide-refresh-cw"
+                :loading="invoking"
+                label="刷新二维码"
+                @click="choose(activeMethod)"
+              />
+              <UButton
+                size="sm"
+                variant="ghost"
+                color="neutral"
+                :loading="checkingPaid"
+                label="我已完成支付"
+                @click="confirmPaid"
+              />
+            </div>
           </div>
 
-          <div v-else-if="active" class="space-y-3 text-left">
-            <p class="flex gap-2.5  bg-(--lr-mist) px-3.5 py-3 text-sm text-(--lr-primary-active)">
-              <UIcon name="i-lucide-clock" class="mt-0.5 size-4 flex-none" />
-              <span>正在等待支付结果，已在支付应用完成付款的请稍候</span>
-            </p>
-            <UButton block size="xl" :loading="invoking" label="重新打开支付" @click="choose(active)" />
-            <UButton block size="lg" variant="outline" color="neutral" label="我已完成支付" @click="confirmPaid" />
-          </div>
-
-          <div v-else class="space-y-2 text-left">
-            <p v-if="!options.length" class="text-sm text-muted">
-              当前环境暂无可用的支付方式，请换用手机浏览器或电脑打开本页
-            </p>
+          <div v-else-if="attemptNotice && activeMethod" class="space-y-3 text-left">
+            <UAlert color="warning" variant="subtle" :title="attemptNotice" />
             <UButton
-              v-for="o in options"
-              :key="o.method"
-              size="xl"
               block
+              size="xl"
+              :loading="invoking"
+              :label="`重新发起${PAYMENT_METHOD_LABEL[activeMethod]}`"
+              @click="choose(activeMethod)"
+            />
+            <UButton
+              block
+              size="lg"
               variant="outline"
               color="neutral"
-              :loading="invoking"
-              :label="o.method === 'WALLET' ? `${PAYMENT_METHOD_LABEL[o.method]}（可用 ${formatYuan(detail.walletValue)}）` : PAYMENT_METHOD_LABEL[o.method]"
-              @click="choose(o)"
+              :loading="checkingPaid"
+              label="我已完成支付"
+              @click="confirmPaid"
             />
           </div>
 
-          <UButton v-if="active" variant="link" color="neutral" label="更换支付方式" @click="change" />
+          <div v-else-if="activeMethod" class="space-y-3 text-left">
+            <p class="flex gap-2.5 rounded-(--lr-radius-tip) bg-(--lr-mist) px-3.5 py-3 text-sm text-(--lr-primary-active)">
+              <UIcon name="i-lucide-clock" class="mt-0.5 size-4 flex-none" />
+              <span>正在等待支付结果，已在支付应用完成付款的请稍候</span>
+            </p>
+            <UButton block size="xl" :loading="invoking" label="重新打开支付" @click="choose(activeMethod)" />
+            <UButton block size="lg" variant="outline" color="neutral" :loading="checkingPaid" label="我已完成支付" @click="confirmPaid" />
+          </div>
+
+          <div v-else class="space-y-2.5 text-left">
+            <p v-if="!methods.length" class="text-sm text-muted">
+              当前环境暂无可用的支付方式，请换用手机浏览器或电脑打开本页
+            </p>
+            <button
+              v-for="m in methods"
+              :key="m"
+              type="button"
+              :disabled="invoking || (m === 'WALLET' && !walletEnough)"
+              class="flex w-full items-center justify-between border border-muted bg-default px-4 py-3.5 text-left transition hover:border-(--lr-primary-active) disabled:cursor-not-allowed disabled:opacity-60"
+              @click="choose(m)"
+            >
+              <span class="flex items-center gap-3">
+                <span
+                  class="inline-flex size-6 shrink-0 items-center justify-center rounded-(--lr-radius-tip) text-xs font-semibold"
+                  :class="markClass(m)"
+                >{{ PAYMENT_MARKS[m] }}</span>
+                <span class="font-medium text-highlighted">{{ PAYMENT_METHOD_LABEL[m] }}</span>
+              </span>
+              <span v-if="m === 'WALLET'" class="text-sm tabular-nums" :class="walletEnough ? 'text-muted' : 'text-(--lr-accent-text)'">
+                {{ walletEnough ? `可用 ${formatYuan(detail.walletValue)}` : `可用 ${formatYuan(detail.walletValue)}，还差 ${formatYuan(walletShortfall)}` }}
+              </span>
+              <UIcon v-else name="i-lucide-chevron-right" class="size-4 text-muted" />
+            </button>
+          </div>
+
+          <UButton v-if="activeMethod" variant="link" color="neutral" label="更换支付方式" @click="change" />
         </div>
       </UCard>
     </UContainer>

@@ -10,7 +10,6 @@ definePageMeta({ middleware: 'auth', hideTabs: true })
 useHead({ title: '确认订单' })
 
 const { $buyerApi, $terminal } = useNuxtApp()
-const config = useRuntimeConfig()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
@@ -28,8 +27,8 @@ const reloading = ref(false)
 const agreed = ref(false)
 const shipping = computed(() => (data.value ? needsShipping(data.value) : false))
 
-const choices = computed(() => paymentChoices($terminal, { wechatJsapiEnabled: Boolean(config.public.wechatJsapiEnabled) }))
-const method = ref<PaymentMethod | undefined>(choices.value[0]?.method)
+const choices = computed(() => paymentChoices($terminal))
+const method = ref<PaymentMethod | undefined>(choices.value[0])
 
 async function refresh() {
   await buyNow($buyerApi, skuId, num.value)
@@ -160,7 +159,7 @@ onMounted(load)
               v-else
               v-model="method"
               variant="table"
-              :items="choices.map((o) => ({ value: o.method, label: PAYMENT_METHOD_LABEL[o.method], description: paymentHint($terminal, o.method) }))"
+              :items="choices.map(m => ({ value: m, label: PAYMENT_METHOD_LABEL[m], description: paymentHint($terminal, m) }))"
             />
           </UCard>
         </div>
