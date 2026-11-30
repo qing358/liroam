@@ -725,8 +725,8 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     }
 
     // 7. 实体 SIM 卡顺丰已发货物流单
-    if (!hasCard((c) => c.form === 'PHYSICAL' && Boolean(c.logisticsNo))) {
-      let targetPhysical = existingDetails.find((c) => c.form === 'PHYSICAL' && !c.logisticsNo);
+    if (!hasCard((c) => c.form === 'PHYSICAL' && c.status === 'DELIVERED')) {
+      let targetPhysical = existingDetails.find((c) => c.form === 'PHYSICAL' && c.status !== 'DELIVERED');
       let targetOrderSn = targetPhysical?.orderSn;
       if (!targetPhysical) {
         const ord7 = await buyAndPay(mainUser.client, skuUsPhysical.shell_sku_id, { shippingAddressId: defaultAddr.id });
