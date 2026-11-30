@@ -47,15 +47,15 @@ CREATE TEMPORARY TABLE demo_sku (
     goods_type   VARCHAR(32)  NOT NULL
 ) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci;
 INSERT INTO demo_sku VALUES
-    (9100000000000000001, 9100000000000001001, '日本 eSIM 7 天 5GB（演示 A）', 'SUP_A', 'JP', 9100001, '5GB-7D', 'NEW_CARD', 39.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
-    (9100000000000000002, 9100000000000001002, '中国内地 eSIM 7 天 5GB（演示 A）', 'SUP_A', 'CN', 9100001, '5GB-7D', 'NEW_CARD', 29.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
-    (9100000000000000003, 9100000000000001003, '日本 eSIM 7 天 3GB（演示 B）', 'SUP_B', 'JP', 9100002, '3GB-7D', 'NEW_CARD', 25.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
-    (9100000000000000004, 9100000000000001004, '日本 1 天 1GB 加油包（演示 A）', 'SUP_A', 'JP', 9100003, '1GB-1D', 'TOP_UP', 9.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
-    (9100000000000000005, 9100000000000001005, '日本 1 天 1GB 加油包（演示 B）', 'SUP_B', 'JP', 9100003, '1GB-1D', 'TOP_UP', 8.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
-    (9100000000000000006, 9100000000000001006, '日本 eSIM 7 天 3GB + 100 分钟通话 + 50 条短信（演示 B）', 'SUP_B', 'JP', 9100004, '3GB-7D-100MIN-50SMS', 'NEW_CARD', 49.90, '45407', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
-    (9100000000000000007, 9100000000000001007, '香港 eSIM 7 天 3GB（演示 B · 需实名）', 'SUP_B', 'HK', 9100002, '3GB-7D', 'NEW_CARD', 29.90, '45412_C', 'ESIM', 'BLOCK_DELIVERY', 'VIRTUAL_GOODS'),
-    (9100000000000000008, 9100000000000001008, '日本 实体 SIM 卡 7 天 5GB（演示 B · 寄送）', 'SUP_B', 'JP', 9100001, '5GB-7D', 'NEW_CARD', 45.90, '45412_C', 'PHYSICAL', 'NONE', 'PHYSICAL_GOODS'),
-    (9100000000000000009, 9100000000000001009, '日本 纯软卡 7 天 3GB（演示 B · 写入软卡设备）', 'SUP_B', 'JP', 9100002, '3GB-7D', 'NEW_CARD', 19.90, '45412_C', 'SOFT', 'NONE', 'VIRTUAL_GOODS');
+    (9100000000000000001, 9100000000000001001, '日本 eSIM 7 天 5GB', 'SUP_A', 'JP', 9100001, '5GB-7D', 'NEW_CARD', 39.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
+    (9100000000000000002, 9100000000000001002, '中国内地 eSIM 7 天 5GB', 'SUP_A', 'CN', 9100001, '5GB-7D', 'NEW_CARD', 29.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
+    (9100000000000000003, 9100000000000001003, '日本 eSIM 7 天 3GB', 'SUP_B', 'JP', 9100002, '3GB-7D', 'NEW_CARD', 25.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
+    (9100000000000000004, 9100000000000001004, '日本 1 天 1GB 加油包', 'SUP_A', 'JP', 9100003, '1GB-1D', 'TOP_UP', 9.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
+    (9100000000000000005, 9100000000000001005, '日本 1 天 1GB 加油包', 'SUP_B', 'JP', 9100003, '1GB-1D', 'TOP_UP', 8.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
+    (9100000000000000006, 9100000000000001006, '日本 eSIM 7 天 3GB + 100 分钟通话 + 50 条短信', 'SUP_B', 'JP', 9100004, '3GB-7D-100MIN-50SMS', 'NEW_CARD', 49.90, '45407', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
+    (9100000000000000007, 9100000000000001007, '香港 eSIM 7 天 3GB（需实名）', 'SUP_B', 'HK', 9100002, '3GB-7D', 'NEW_CARD', 29.90, '45412_C', 'ESIM', 'BLOCK_DELIVERY', 'VIRTUAL_GOODS'),
+    (9100000000000000008, 9100000000000001008, '日本 实体 SIM 卡 7 天 5GB', 'SUP_B', 'JP', 9100001, '5GB-7D', 'NEW_CARD', 45.90, '45412_C', 'PHYSICAL', 'NONE', 'PHYSICAL_GOODS'),
+    (9100000000000000009, 9100000000000001009, '日本 纯软卡 7 天 3GB', 'SUP_B', 'JP', 9100002, '3GB-7D', 'NEW_CARD', 19.90, '45412_C', 'SOFT', 'NONE', 'VIRTUAL_GOODS');
 
 -- 多国 / 全球新卡（绑 region_group_id；国家页 regionPlans 按组投影）。
 DROP TEMPORARY TABLE IF EXISTS demo_group_sku;
@@ -75,8 +75,8 @@ CREATE TEMPORARY TABLE demo_group_sku (
     goods_type   VARCHAR(32)  NOT NULL
 ) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci;
 INSERT INTO demo_group_sku VALUES
-    (9100000000000000010, 9100000000000001010, '亚洲两地 eSIM 7 天 5GB（演示 A）', 'SUP_A', 'ASIA2', 9100001, '5GB-7D-ASIA2', 'NEW_CARD', 69.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
-    (9100000000000000011, 9100000000000001011, '全球 eSIM 7 天 5GB（演示 A）', 'SUP_A', 'WORLD', 9100001, '5GB-7D-WORLD', 'NEW_CARD', 99.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS');
+    (9100000000000000010, 9100000000000001010, '亚洲两地 eSIM 7 天 5GB', 'SUP_A', 'ASIA2', 9100001, '5GB-7D-ASIA2', 'NEW_CARD', 69.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS'),
+    (9100000000000000011, 9100000000000001011, '全球 eSIM 7 天 5GB', 'SUP_A', 'WORLD', 9100001, '5GB-7D-WORLD', 'NEW_CARD', 99.90, '45412_C', 'ESIM', 'NONE', 'VIRTUAL_GOODS');
 
 -- 演示自营店与店主（商家端登录 liroam_demo_seller / 111111；口令哈希即上游演示账号同口令的哈希）、三级演示分类。
 -- 基线 SQL 不带任何店铺、会员、分类、商品，这里自建，不依赖上游样例数据。
@@ -144,10 +144,69 @@ SELECT d.sku_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, 0, @cate
        CONCAT('LRDEMO', d.sku_id % 10000), '{"images":[]}', 0, '', d.goods_type, 0
 FROM demo_group_sku d;
 
--- INSERT IGNORE 不覆盖已有介绍：演示号段 intro 按符号口径重写
+-- INSERT IGNORE 不覆盖已有介绍 / 标题：演示号段按口径重写（去「演示 A/B」等买家可见测试后缀）
 UPDATE li_goods SET intro = '<p>演示商品：使用区域与限制以页面使用区域说明为准。</p>'
 WHERE id BETWEEN 9100000000000000001 AND 9100000000000000011
   AND INSTR(intro, '「使用区域说明」') > 0;
+UPDATE li_goods g
+JOIN (
+    SELECT goods_id, goods_name, goods_type FROM demo_sku
+    UNION ALL
+    SELECT goods_id, goods_name, goods_type FROM demo_group_sku
+) d ON d.goods_id = g.id
+SET g.goods_name = d.goods_name, g.goods_type = d.goods_type, g.update_time = @lr_demo_ts
+WHERE g.goods_name <> d.goods_name OR IFNULL(g.goods_type, '') <> d.goods_type;
+UPDATE li_goods_sku s
+JOIN (
+    SELECT sku_id, goods_name, goods_type FROM demo_sku
+    UNION ALL
+    SELECT sku_id, goods_name, goods_type FROM demo_group_sku
+) d ON d.sku_id = s.id
+SET s.goods_name = d.goods_name, s.goods_type = d.goods_type, s.update_time = @lr_demo_ts
+WHERE s.goods_name <> d.goods_name OR IFNULL(s.goods_type, '') <> d.goods_type;
+UPDATE li_order_item i
+JOIN (
+    SELECT CAST(sku_id AS CHAR) AS sku_id, goods_name FROM demo_sku
+    UNION ALL
+    SELECT CAST(sku_id AS CHAR), goods_name FROM demo_group_sku
+) d ON d.sku_id = i.sku_id
+SET i.goods_name = d.goods_name
+WHERE i.goods_name <> d.goods_name;
+
+-- 清本机验收残留：标题含 WS/回归/验收/quantity 的脏商品与其订单；以及已发货的虚拟商品单
+-- （旅行卡履约要求 order_type=NORMAL，不能改 VIRTUAL；已发货虚拟单在买家站会误出「查看物流」，故软删）
+UPDATE li_goods
+SET delete_flag = b'1', market_enable = 'DOWN', update_time = NOW(6)
+WHERE IFNULL(delete_flag, b'0') = b'0'
+  AND goods_name REGEXP 'WS[0-9]|回归|验收|quantity';
+UPDATE li_goods_sku
+SET delete_flag = b'1', market_enable = 'DOWN', update_time = NOW(6)
+WHERE IFNULL(delete_flag, b'0') = b'0'
+  AND goods_name REGEXP 'WS[0-9]|回归|验收|quantity';
+UPDATE li_order o
+JOIN li_order_item i ON i.order_sn = o.sn
+SET o.delete_flag = b'1', o.update_time = NOW(6)
+WHERE IFNULL(o.delete_flag, b'0') = b'0'
+  AND i.goods_name REGEXP 'WS[0-9]|回归|验收|quantity';
+UPDATE li_order_item i
+JOIN li_order o ON o.sn = i.order_sn
+SET i.delete_flag = b'1', i.update_time = NOW(6)
+WHERE IFNULL(i.delete_flag, b'0') = b'0'
+  AND i.goods_name REGEXP 'WS[0-9]|回归|验收|quantity';
+UPDATE li_order o
+JOIN li_order_item i ON i.order_sn = o.sn
+JOIN li_goods g ON g.id = i.goods_id
+SET o.delete_flag = b'1', o.update_time = NOW(6)
+WHERE IFNULL(o.delete_flag, b'0') = b'0'
+  AND o.order_status = 'DELIVERED'
+  AND g.goods_type = 'VIRTUAL_GOODS';
+UPDATE li_order_item i
+JOIN li_order o ON o.sn = i.order_sn
+JOIN li_goods g ON g.id = i.goods_id
+SET i.delete_flag = b'1', i.update_time = NOW(6)
+WHERE IFNULL(i.delete_flag, b'0') = b'0'
+  AND o.order_status = 'DELIVERED'
+  AND g.goods_type = 'VIRTUAL_GOODS';
 
 -- 幂等：历史用 NOW() 写入的演示行对齐到种子日（保留时分秒）。
 UPDATE li_member SET create_time = IF(create_time IS NULL, @lr_demo_ts, TIMESTAMP(CONCAT(DATE(@lr_demo_ts), ' ', TIME(create_time))))
