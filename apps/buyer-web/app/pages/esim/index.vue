@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { continentGroups, coverHint, destinationFrom, destinationLine, listDestinations, type DestinationKind } from '~/services/destinations'
+import { continentGroups, coverHint, destinationFrom, listDestinations, type DestinationKind } from '~/services/destinations'
+import { multiScope } from '~/utils/home-floors'
 
 // 全部目的地与搜索：服务端渲染；关键词、分段与洲都在查询串里，刷新与分享保持同一视图
 usePageSeo({ title: '选择目的地', path: '/esim' })
@@ -12,11 +13,14 @@ const q = computed(() => String(route.query.q ?? '').trim())
 const tab = computed<DestinationKind>(() => (['REGION_GROUP', 'GLOBAL'].includes(String(route.query.tab)) ? route.query.tab as DestinationKind : 'COUNTRY'))
 const continent = computed(() => String(route.query.continent ?? ''))
 
-const { data: list, status } = await useAsyncData(
-  () => `destinations:${q.value}`,
-  () => listDestinations($buyerApi, q.value),
+// 全量列表与首页同一键（联想与浏览共用）；关键词结果走服务端搜索
+const { data: all } = await useAsyncData('destinations', () => listDestinations($buyerApi), { default: () => [] })
+const { data: found, status } = await useAsyncData(
+  () => `destinations:search:${q.value}`,
+  () => (q.value ? listDestinations($buyerApi, q.value) : Promise.resolve([])),
   { default: () => [], watch: [q] },
 )
+const list = computed(() => (q.value ? found.value : all.value))
 
 const hint = computed(() => coverHint(list.value))
 const ofTab = computed(() => list.value.filter((d) => d.kind === tab.value))
@@ -29,16 +33,7 @@ const tabs = [
   { kind: 'GLOBAL', label: '全球' },
 ] as const
 
-const keyword = ref(q.value)
-watch(q, (v) => { keyword.value = v })
-let typing: ReturnType<typeof setTimeout> | undefined
-function onInput() {
-  clearTimeout(typing)
-  typing = setTimeout(() => {
-    const next = keyword.value.trim()
-    router.replace({ query: next ? { q: next } : {} })
-  }, 300)
-}
+const search = (next: string) => router.push({ query: next ? { q: next } : {} })
 const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...query } })
 </script>
 
@@ -50,40 +45,17 @@ const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...q
         选择目的地
       </h1>
 
-      <form class="lr-search" role="search" action="/esim" @submit.prevent="onInput">
-        <UInput
-          v-model="keyword"
-          name="q"
-          size="xl"
-          icon="i-lucide-search"
-          placeholder="搜索国家或地区"
-          class="lr-search-input w-full"
-          :ui="{ root: 'rounded-none', base: 'rounded-none ring-0' }"
-          :loading="status === 'pending'"
-          aria-label="搜索目的地"
-          @update:model-value="onInput"
-        />
-      </form>
-      <p class="text-sm text-muted">
-        支持中文、拼音与英文搜索
-      </p>
+      <DestinationSearch :destinations="all" :initial="q" :loading="status === 'pending'" @search="search" />
 
       <template v-if="q">
-        <div v-if="list.length" class="divide-y divide-(--ui-border-muted) border border-muted bg-default">
-          <NuxtLink
+        <div v-if="list.length" class="grid gap-3 md:grid-cols-2">
+          <DestinationTile
             v-for="d in list"
             :key="d.code"
-            :to="`/esim/${d.code.toLowerCase()}`"
-            class="lr-press flex items-center gap-3 px-3 py-2.5 hover:bg-elevated"
-          >
-            <DestinationCover :destination="d" size="sm" :alt="d.nameZh" />
-            <DestinationCode :code="d.code" :kind="d.kind" />
-            <span class="min-w-0 flex-1">
-              <b class="font-semibold text-highlighted">{{ d.nameZh }}</b>
-              <span class="ml-1.5 text-sm text-muted">{{ d.kind === 'COUNTRY' ? d.nameEn : hint }}</span>
-            </span>
-            <span class="text-sm text-muted">{{ destinationFrom(d) }}</span>
-          </NuxtLink>
+            :destination="d"
+            :line="d.kind === 'COUNTRY' ? (d.nameEn ?? '') : (hint ?? '')"
+            :price="destinationFrom(d)"
+          />
         </div>
         <div v-else-if="status !== 'pending'" class="py-12 text-center">
           <p class="font-medium text-highlighted">
@@ -132,8 +104,16 @@ const pick = (query: Record<string, string>) => ({ query: { ...route.query, ...q
           <h2 v-if="groups.length > 1" class="mb-3 mt-2 font-semibold text-highlighted">
             {{ g.label }}
           </h2>
-          <div class="grid gap-3" :class="tab === 'COUNTRY' ? 'grid-cols-2 md:grid-cols-4' : 'md:grid-cols-3'">
-            <DestinationTile v-for="d in g.items" :key="d.code" :destination="d" :line="destinationLine(d)" :chevron="tab !== 'COUNTRY'" />
+          <div class="grid gap-3" :class="tab === 'COUNTRY' ? 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4' : 'md:grid-cols-3'">
+            <DestinationTile
+              v-for="d in g.items"
+              :key="d.code"
+              :destination="d"
+              :layout="tab === 'COUNTRY' ? 'cover' : 'row'"
+              :line="multiScope(d)"
+              :price="destinationFrom(d)"
+              :chevron="tab !== 'COUNTRY'"
+            />
           </div>
         </section>
 

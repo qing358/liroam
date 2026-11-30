@@ -64,3 +64,15 @@ export const usageRegion = {
   regions: [{ code: 'JP', name: '日本', continent: '亚洲', kycRequired: false, note: null }],
   fullText: '可在日本全境使用，包括北海道、冲绳等离岛。',
 }
+
+/** 多国通用套餐很多的国家页（只能直达 /esim/many，不在目的地列表里）：验证折叠 */
+export const manyPlans: DestinationPlans = {
+  destination: { code: 'MANY', nameZh: '多套餐国', nameEn: null, aliases: [], kind: 'COUNTRY', continent: '亚洲', fromPriceFen: 1000, planCount: 1, hot: false },
+  plans: [plan({ skuId: '4000', title: '多套餐国 eSIM 7 天 5GB', days: 7, priceFen: 1000 })],
+  regionPlans: [
+    {
+      code: 'AS14', nameZh: '亚洲多国', nameEn: 'Asia', kind: 'REGION_GROUP', regionCount: 14,
+      plans: [1, 2, 3, 4, 5].map((n) => plan({ skuId: `400${n}`, title: `亚洲多国 eSIM ${n} 天`, days: n, priceFen: 2000 + n * 100 })),
+    },
+  ],
+}

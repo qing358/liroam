@@ -57,8 +57,26 @@ describe('选卡页服务端渲染', () => {
 
   it('全部目的地：按洲分组，中东与非洲合一组', async () => {
     const { text } = await html('/esim')
-    for (const s of ['亚洲', '欧洲', '中东与非洲', '日本', '¥19 起 · 4 款', '埃及', '阿联酋']) expect(text).toContain(s)
+    for (const s of ['亚洲', '欧洲', '中东与非洲', '日本', '¥19 起', '4 款套餐', '埃及', '阿联酋']) expect(text).toContain(s)
     expect(text).not.toContain('欧洲多国')
+  })
+
+  it('全部目的地：搜索框带联想，没有操作说明句；格子是封面加名称，没有圆标；主体里没有分隔点与破折号', async () => {
+    const { text } = await html('/esim')
+    expect(text).toContain('placeholder="搜索国家或地区"')
+    expect(text).toContain('role="combobox"')
+    expect(text).not.toContain('支持中文、拼音与英文搜索')
+    expect(text).toContain('src="/decorate/goods-jp.svg"')
+    expect(text).not.toMatch(/aria-hidden="true"[^>]*>\s*(JP|KR|GB|EG|AE)\s*</)
+    const main = text.slice(text.indexOf('<main'), text.indexOf('</main>'))
+    expect(main).not.toContain('·')
+    expect(main).not.toContain('—')
+  })
+
+  it('全部目的地：大洲筛选条与 query 一致，选了洲只出该洲', async () => {
+    const { text } = await html('/esim?continent=%E6%AC%A7%E6%B4%B2')
+    expect(text).toContain('英国')
+    expect(text).not.toContain('日本')
   })
 
   it('搜索：拼音命中国家，多国与全球写「含」该国', async () => {
@@ -66,6 +84,8 @@ describe('选卡页服务端渲染', () => {
     expect(text).toContain('日本')
     expect(text).toContain('含日本')
     expect(text).toContain('全球通用')
+    expect(text).toContain('¥19 起')
+    expect(text.slice(text.indexOf('<main'), text.indexOf('</main>'))).not.toContain('·')
     const none = await html('/esim?q=zzz')
     expect(none.text).toContain('没有找到「zzz」')
   })
@@ -74,11 +94,72 @@ describe('选卡页服务端渲染', () => {
     const { status, text } = await html('/esim/jp')
     expect(status).toBe(200)
     expect(text).toContain('<title>日本 eSIM 与流量卡 | 轻游</title>')
-    expect(text).toContain('日本全境可用 · 4G / 5G · 4 款套餐 ¥19 起')
+    expect(text).toContain('日本全境可用，4G / 5G，4 款套餐 ¥19 起')
     for (const price of ['¥19', '¥39', '¥69', '¥99.50']) expect(text).toContain(price)
     expect(text).toContain('不限')
     expect(text).toContain('需实名')
     expect(text).toContain('href="/esim/jp/1002"')
+  })
+
+  it('目的地页：头部是小封面加标题加摘要，没有圆标；主体里没有分隔点与破折号，卡上没有选择按钮', async () => {
+    const { text } = await html('/esim/jp')
+    const main = text.slice(text.indexOf('<main'), text.indexOf('</main>'))
+    expect(main).toContain('src="/decorate/goods-jp.svg"')
+    expect(main).not.toMatch(/aria-hidden="true"[^>]*>\s*JP\s*</)
+    expect(main).not.toContain('·')
+    expect(main).not.toContain('—')
+    expect(main).not.toContain('>选择<')
+  })
+
+  it('目的地页：没有条件时共 N 款（本地加多国）、默认排序是接口顺序，筛选与排序控件在源码里', async () => {
+    const { text } = await html('/esim/jp')
+    expect(text).toMatch(/aria-live="polite"[^>]*>\s*共 7 款/)
+    expect(text.indexOf('href="/esim/jp/1001"')).toBeLessThan(text.indexOf('href="/esim/jp/1002"'))
+    expect(text.indexOf('href="/esim/jp/1002"')).toBeLessThan(text.indexOf('href="/esim/jp/1003"'))
+    for (const s of ['形态', '天数', '流量', '特性', '含通话短信', '免实名', '不限流量', '综合', '价格', '流量']) expect(text).toContain(s)
+    expect(text).not.toContain('已选条件')
+  })
+
+  it('目的地页：URL 里的条件决定首屏，已选条件可清除，共 N 款随之变化', async () => {
+    const { text } = await html('/esim/jp?form=physical')
+    expect(text).toContain('href="/esim/jp/1004"')
+    expect(text).not.toContain('href="/esim/jp/1001"')
+    expect(text).not.toContain('href="/esim/as14/2001"')
+    expect(text).toMatch(/aria-live="polite"[^>]*>\s*共 1 款/)
+    expect(text).toContain('已选条件')
+    expect(text).toContain('清除全部')
+    const none = await html('/esim/jp?days=90')
+    expect(none.text).toContain('没有符合条件的套餐')
+    expect(none.text).toMatch(/aria-live="polite"[^>]*>\s*共 0 款/)
+    expect(none.text).not.toContain('多国通用套餐')
+  })
+
+  it('目的地页：排序写在 query 里，服务端按它排', async () => {
+    const { text } = await html('/esim/jp?sort=price-desc&form=esim')
+    expect(text.indexOf('href="/esim/jp/1003"')).toBeLessThan(text.indexOf('href="/esim/jp/1002"'))
+    expect(text.indexOf('href="/esim/jp/1002"')).toBeLessThan(text.indexOf('href="/esim/jp/1001"'))
+    expect(text).not.toContain('href="/esim/jp/1004"')
+  })
+
+  it('目的地页：多国通用套餐超过 3 条时先展示前 3 条，其余折叠，写出总数', async () => {
+    const { text } = await html('/esim/many')
+    for (const id of ['4001', '4002', '4003']) expect(text).toContain(`href="/esim/as14/${id}"`)
+    for (const id of ['4004', '4005']) expect(text).not.toContain(`href="/esim/as14/${id}"`)
+    expect(text).toContain('查看全部 5 款')
+  })
+
+  it('目的地页：右栏只留手机是否支持 eSIM 的入口，常见问题三条各指向各自的帮助分类', async () => {
+    const { text } = await html('/esim/jp')
+    expect(text).toContain('href="/help/devices"')
+    const links = ['什么时候安装最合适？', '流量用完了怎么办？', '可以和国内手机号同时使用吗？'].map((q) => {
+      const m = text.match(new RegExp(`<a[^>]*href="([^"]+)"[^>]*>\\s*${q}`))
+      expect(m, q).not.toBeNull()
+      return m![1]
+    })
+    expect(new Set(links).size).toBe(3)
+    for (const l of links) expect(l).toMatch(/^\/help\?category=\d+$/)
+    expect(text).not.toContain('天数计算')
+    expect(text).not.toContain('使用范围')
   })
 
   it('目的地页：覆盖该国的多国通用套餐按组分块，组写覆盖数，套餐链到所在组的详情', async () => {
