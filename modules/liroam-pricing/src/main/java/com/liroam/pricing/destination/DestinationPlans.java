@@ -16,9 +16,10 @@ public record DestinationPlans(DestinationView destination, List<Plan> plans, Li
     }
 
     /** 覆盖当前国家 / 地区的一个区域组及其套餐；先区域组后全球，同类按覆盖地数从少到多。 */
-    public record RegionPlans(String code, String nameZh, String nameEn, Kind kind, int regionCount, List<Plan> plans) {
+    public record RegionPlans(String code, String nameZh, String nameEn, Kind kind, int regionCount, List<String> coveredRegions, List<Plan> plans) {
 
         public RegionPlans {
+            coveredRegions = coveredRegions == null ? List.of() : List.copyOf(coveredRegions);
             plans = List.copyOf(plans);
         }
     }

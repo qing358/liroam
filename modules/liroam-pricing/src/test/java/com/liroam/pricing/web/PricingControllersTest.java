@@ -58,8 +58,14 @@ class PricingControllersTest {
     @Test
     void buyerUsageRegion() throws Exception {
         f.sku("JP-1", c.supplier, c.product, "JP", "ESIM", c.plan2gb);
+        long sheetId = f.jdbc.queryForObject("SELECT id FROM lr_tariff_sheet WHERE supplier_id = ? AND status = 'ACTIVE'", Long.class, c.supplier);
+        String resourceCode = f.jdbc.queryForObject("SELECT card_type_code FROM lr_card_product WHERE id = ?", String.class, c.product);
+        f.jdbc.update("""
+                INSERT INTO lr_tariff_line (sheet_id, resource_code, kind, continent_raw, country_raw, region_id, carrier_raw, item_raw, unit, unit_price)
+                VALUES (?, ?, 'DATA', '亚洲', '日本', ?, 'SoftBank (& ALL)', 'Data', 'MB', 0.01)
+                """, sheetId, resourceCode, f.regionId("JP"));
 
-        mvc.perform(get("/buyer/goods/liroam/usage-region").param("skuId", "JP-1"))
+        String content = mvc.perform(get("/buyer/goods/liroam/usage-region").param("skuId", "JP-1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.code").value(200))
@@ -68,7 +74,10 @@ class PricingControllersTest {
                 .andExpect(jsonPath("$.result.regions[0].name").value("日本"))
                 .andExpect(jsonPath("$.result.regions[0].continent").value("亚洲"))
                 .andExpect(jsonPath("$.result.regions[0].kycRequired").value(false))
-                .andExpect(jsonPath("$.result.fullText", containsString("日本")));
+                .andExpect(jsonPath("$.result.regions[0].networks", org.hamcrest.Matchers.contains("KDDI", "SoftBank")))
+                .andExpect(jsonPath("$.result.fullText", containsString("日本")))
+                .andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(content).doesNotContainIgnoringCase("& ALL").doesNotContainIgnoringCase("&ALL");
         mvc.perform(get("/buyer/goods/liroam/usage-region").param("skuId", "NOT-BOUND"))
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.result").value(nullValue()));

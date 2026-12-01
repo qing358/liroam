@@ -65,6 +65,58 @@ export const usageRegion = {
   fullText: '可在日本全境使用，包括北海道、冲绳等离岛。',
 }
 
+/** 多国目的地夹具（模拟真实 ASIA12：名称带「通用」、含中文成员列表与未清洗/已清洗多国运营商） */
+export const asia12Destination: Destination = {
+  code: 'ASIA12',
+  nameZh: '亚洲 12 地通用',
+  nameEn: 'Asia 12',
+  aliases: ['亚洲通用'],
+  kind: 'REGION_GROUP',
+  continent: '亚洲',
+  fromPriceFen: 6490,
+  planCount: 2,
+  regionCount: 12,
+  hot: false,
+  coveredRegions: ['日本', '韩国', '泰国', '新加坡', '马来西亚', '越南', '印度尼西亚', '菲律宾', '香港', '澳门', '台湾', '柬埔寨'],
+}
+
+export const asia12Plans: DestinationPlans = {
+  destination: asia12Destination,
+  plans: [
+    plan({
+      skuId: '5001',
+      title: '亚洲 12 地通用 eSIM 5 天 5GB',
+      days: 5,
+      dataBytes: 5 * GB,
+      priceFen: 6490,
+      networks: ['CelcomDigi', 'China Mobile HK', 'Chunghwa', 'CTM', 'Globe', 'KDDI', 'LG Uplus', 'SingTel', 'SK Telecom', 'SoftBank', 'TRUE (DTAC)', 'Viettel', 'XL (Excelcom)'],
+      usageRegionNote: '适用于日本、韩国、泰国等（共 12 个国家/地区）；香港、台湾需实名认证',
+    }),
+    plan({
+      skuId: '5002',
+      title: '亚洲 12 地通用 eSIM 7 天 10GB',
+      days: 7,
+      dataBytes: 10 * GB,
+      priceFen: 8990,
+      networks: ['CelcomDigi', 'CTM', 'KDDI', 'LG Uplus', 'SingTel', 'SoftBank', 'TRUE (DTAC)'],
+      usageRegionNote: '适用于日本、韩国、泰国等（共 12 个国家/地区）；香港、台湾需实名认证',
+    }),
+  ],
+  regionPlans: [],
+}
+
+export const asia12UsageRegion = {
+  headline: '适用于日本、韩国、泰国等（共 12 个国家/地区）；香港、台湾需实名认证',
+  regions: [
+    { code: 'JP', name: '日本', continent: '亚洲', kycRequired: false, networks: ['KDDI', 'SoftBank'], note: null },
+    { code: 'KR', name: '韩国', continent: '亚洲', kycRequired: false, networks: ['LG Uplus', 'SK Telecom'], note: null },
+    { code: 'TH', name: '泰国', continent: '亚洲', kycRequired: false, networks: ['TRUE (DTAC)'], note: null },
+    { code: 'SG', name: '新加坡', continent: '亚洲', kycRequired: false, networks: ['SingTel'], note: null },
+    { code: 'HK', name: '香港', continent: '亚洲', kycRequired: true, networks: ['China Mobile HK'], note: '需实名认证' },
+  ],
+  fullText: '适用国家/地区：日本、韩国、泰国、新加坡、香港\n需实名认证：香港',
+}
+
 /** 多国通用套餐很多的国家页（只能直达 /esim/many，不在目的地列表里）：验证折叠 */
 export const manyPlans: DestinationPlans = {
   destination: { code: 'MANY', nameZh: '多套餐国', nameEn: null, aliases: [], kind: 'COUNTRY', continent: '亚洲', fromPriceFen: 1000, planCount: 1, hot: false },

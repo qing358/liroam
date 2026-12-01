@@ -199,6 +199,20 @@ describe('选卡页服务端渲染', () => {
     expect(text).not.toContain('多国通用套餐')
   })
 
+  it('多国目的地页（ASIA12）：页头与卡片展示中文覆盖地区摘要与自动择优，绝不刷屏英文运营商或拼出「通用可用」', async () => {
+    const { status, text } = await html('/esim/asia12')
+    expect(status).toBe(200)
+    const main = text.slice(text.indexOf('<main'), text.indexOf('</main>'))
+    expect(main).toContain('覆盖日本、韩国、泰国、新加坡等 12 个国家和地区，2 款套餐 ¥64.90 起')
+    expect(main).toContain('覆盖日本、韩国、泰国等 12 个国家和地区，当地 4G/5G 自动择优')
+    expect(main).not.toContain('通用可用')
+    expect(main).not.toContain('&amp; ALL')
+    expect(main).not.toContain('& ALL')
+    expect(main).not.toContain('CelcomDigi')
+    expect(main).not.toContain('·')
+    expect(main).not.toContain('—')
+  })
+
   it('套餐详情：指标、徽标、使用区域说明原文与立即购买入口', async () => {
     const { status, text } = await html('/esim/jp/1002')
     expect(status).toBe(200)

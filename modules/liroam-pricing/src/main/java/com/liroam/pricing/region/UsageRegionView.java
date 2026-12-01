@@ -14,6 +14,14 @@ public record UsageRegionView(String headline, List<Region> regions, String full
     }
 
     /** @param note 资费表原文汇总（行备注 + 相关注意事项），无则为 null */
-    public record Region(String code, String name, String continent, boolean kycRequired, String note) {
+    public record Region(String code, String name, String continent, boolean kycRequired, List<String> networks, String note) {
+
+        public Region {
+            networks = networks == null ? List.of() : List.copyOf(networks);
+        }
+
+        public Region(String code, String name, String continent, boolean kycRequired, String note) {
+            this(code, name, continent, kycRequired, List.of(), note);
+        }
     }
 }

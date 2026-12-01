@@ -240,6 +240,51 @@ class DestinationsApiTest {
                 .andExpect(jsonPath("$.result.plans[0].hasNumber").value(true));
     }
 
+    @Test
+    void cleansWholesaleCarrierMarkersAndExposesOrderedChineseCoveredRegions() throws Exception {
+        long sheetId = f.jdbc.queryForObject("SELECT id FROM lr_tariff_sheet WHERE supplier_id = ? AND status = 'ACTIVE'", Long.class, c.supplier);
+        String resourceCode = f.jdbc.queryForObject("SELECT card_type_code FROM lr_card_product WHERE id = ?", String.class, c.product);
+        long jpRegion = f.regionId("JP");
+        long cnRegion = f.regionId("CN");
+        for (String raw : new String[] {
+                "CTM (& ALL)", "CelcomDigi (&ALL)", "TRUE(DTAC) (& all)", "TRUE (DTAC)",
+                "XL  ( Excelcom ) /", "Mobicom", "MobiCom (& ALL)", " / - / "}) {
+            f.jdbc.update("""
+                    INSERT INTO lr_tariff_line (sheet_id, resource_code, kind, continent_raw, country_raw, region_id, carrier_raw, item_raw, unit, unit_price)
+                    VALUES (?, ?, 'DATA', '亚洲', '中国', ?, ?, 'Data', 'MB', 0.01)
+                    """, sheetId, resourceCode, cnRegion, raw);
+        }
+        f.jdbc.update("""
+                INSERT INTO lr_tariff_line (sheet_id, resource_code, kind, continent_raw, country_raw, region_id, carrier_raw, item_raw, unit, unit_price)
+                VALUES (?, ?, 'DATA', '亚洲', '日本', ?, 'SoftBank (& ALL)', 'Data', 'MB', 0.01)
+                """, sheetId, resourceCode, jpRegion);
+
+        long world = f.jdbc.queryForObject("SELECT id FROM lr_region_group WHERE code = 'WORLD'", Long.class);
+        onShelf("WORLD-1", 9990, f.groupSku("WORLD-1", c.supplier, c.product, world, "ESIM", c.plan2gb));
+
+        // 目的地列表：单国 coveredRegions 为空数组，多国与全球按热门优先输出中文覆盖地区名
+        ResultActions list = mvc.perform(get("/buyer/liroam/destinations"))
+                .andExpect(jsonPath("$.result[?(@.code == 'JP')].coveredRegions[*]", hasSize(0)))
+                .andExpect(jsonPath("$.result[?(@.code == 'ASIA2')].coveredRegions[*]", contains("日本", "中国")))
+                .andExpect(jsonPath("$.result[?(@.code == 'WORLD')].coveredRegions[*]", contains("日本", "中国", "香港")));
+        assertThat(list.andReturn().getResponse().getContentAsString()).doesNotContainIgnoringCase("& ALL").doesNotContainIgnoringCase("&ALL");
+
+        // 多国目的地页：中文覆盖地区列表 + 清洗去重后的运营商列表（零 (& ALL)）
+        ResultActions asiaPlans = mvc.perform(get("/buyer/liroam/destinations/{code}/plans", "ASIA2"))
+                .andExpect(jsonPath("$.result.destination.coveredRegions", contains("日本", "中国")))
+                .andExpect(jsonPath("$.result.plans[0].networks", contains(
+                        "CelcomDigi", "CMCC", "CTM", "KDDI", "MobiCom", "SoftBank", "TRUE (DTAC)", "XL (Excelcom)")));
+        assertThat(asiaPlans.andReturn().getResponse().getContentAsString()).doesNotContainIgnoringCase("& ALL").doesNotContainIgnoringCase("&ALL");
+
+        // 单国目的地页：regionPlans 同样携带中文覆盖地区列表，且全响应零 (& ALL)
+        ResultActions jpPlans = mvc.perform(get("/buyer/liroam/destinations/{code}/plans", "JP"))
+                .andExpect(jsonPath("$.result.destination.coveredRegions", hasSize(0)))
+                .andExpect(jsonPath("$.result.plans[0].networks", contains("KDDI", "SoftBank")))
+                .andExpect(jsonPath("$.result.regionPlans[0].coveredRegions", contains("日本", "中国")))
+                .andExpect(jsonPath("$.result.regionPlans[1].coveredRegions", contains("日本", "中国", "香港")));
+        assertThat(jpPlans.andReturn().getResponse().getContentAsString()).doesNotContainIgnoringCase("& ALL").doesNotContainIgnoringCase("&ALL");
+    }
+
     private void assertSearch(String q, String... codes) throws Exception {
         mvc.perform(get("/buyer/liroam/destinations").param("q", q))
                 .andExpect(jsonPath("$.result[*].code", contains(codes)));

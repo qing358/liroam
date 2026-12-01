@@ -28,6 +28,7 @@ import com.liroam.pricing.catalog.ShellSkuShelf.ShelfSku;
 import com.liroam.pricing.destination.DestinationPlans.Plan;
 import com.liroam.pricing.destination.DestinationPlans.RegionPlans;
 import com.liroam.pricing.destination.DestinationView.Kind;
+import com.liroam.pricing.region.CarrierNames;
 import com.liroam.pricing.region.RegionDictionary;
 import com.liroam.pricing.region.UsageRegionDescriber;
 import com.liroam.pricing.region.UsageRegionView;
@@ -72,7 +73,7 @@ public class Destinations {
 
     /** 一个目的地及其在售报价；{@code searchTerms} 已规范化（小写、去空白）。 */
     private record Target(Kind kind, long id, String code, String nameZh, String nameEn, List<String> aliases, String continent,
-            List<Long> regionIds, List<String> searchTerms, List<Offer> offers) {
+            List<Long> regionIds, List<String> coveredRegions, List<String> searchTerms, List<Offer> offers) {
 
         boolean covers(Binding b) {
             return kind == Kind.COUNTRY ? Objects.equals(b.regionId(), id) : Objects.equals(b.regionGroupId(), id);
@@ -80,7 +81,8 @@ public class Destinations {
 
         DestinationView view(Map<String, Integer> hotRank) {
             long from = offers.stream().mapToLong(o -> o.shelf().priceFen()).min().orElseThrow();
-            return new DestinationView(code, nameZh, nameEn, aliases, kind, continent, from, offers.size(), regionIds.size(), hotRank.containsKey(code));
+            return new DestinationView(code, nameZh, nameEn, aliases, kind, continent, from, offers.size(), regionIds.size(),
+                    hotRank.containsKey(code), coveredRegions);
         }
     }
 
@@ -102,7 +104,7 @@ public class Destinations {
     public List<DestinationView> list(String q) {
         String needle = normalize(q);
         Map<String, Integer> hotRank = hotRank();
-        return targets().stream()
+        return targets(hotRank).stream()
                 .filter(t -> needle.isEmpty() || t.searchTerms().stream().anyMatch(term -> term.contains(needle)))
                 .sorted(order(hotRank))
                 .map(t -> t.view(hotRank))
@@ -115,7 +117,8 @@ public class Destinations {
             throw new UserFacingException("套餐形态只能是 ESIM、PHYSICAL 或 SOFT");
         }
         String wanted = code == null ? "" : code.strip();
-        List<Target> all = targets();
+        Map<String, Integer> hotRank = hotRank();
+        List<Target> all = targets(hotRank);
         Target target = all.stream()
                 .filter(t -> t.code().equalsIgnoreCase(wanted))
                 .min(Comparator.comparing(Target::kind))
@@ -126,21 +129,21 @@ public class Destinations {
         List<RegionPlans> regionPlans = target.kind() != Kind.COUNTRY ? List.of() : all.stream()
                 .filter(g -> g.kind() != Kind.COUNTRY && g.regionIds().contains(target.id()))
                 .sorted(Comparator.comparing(Target::kind).thenComparingInt(g -> g.regionIds().size()).thenComparing(Target::code))
-                .map(g -> new RegionPlans(g.code(), g.nameZh(), g.nameEn(), g.kind(), g.regionIds().size(), plans(g, wantedPlan)))
+                .map(g -> new RegionPlans(g.code(), g.nameZh(), g.nameEn(), g.kind(), g.regionIds().size(), g.coveredRegions(), plans(g, wantedPlan)))
                 .filter(r -> !r.plans().isEmpty())
                 .toList();
-        return new DestinationPlans(target.view(hotRank()), plans(target, wantedPlan), regionPlans);
+        return new DestinationPlans(target.view(hotRank), plans(target, wantedPlan), regionPlans);
     }
 
     private List<Plan> plans(Target target, Predicate<Plan> wanted) {
         return target.offers().stream()
-                .map(o -> plan(o, target))
+                .map(this::plan)
                 .filter(wanted)
                 .sorted(Comparator.comparingLong(Plan::priceFen).thenComparingInt(Plan::days).thenComparing(Plan::skuId))
                 .toList();
     }
 
-    private List<Target> targets() {
+    private List<Target> targets(Map<String, Integer> hotRank) {
         List<Binding> bindings = jdbc.sql(SELLABLE).param("numbered", settings.get(CatalogSettings.NUMBERED_SKU_ENABLED))
                 .query(Binding.class).list();
         if (bindings.isEmpty()) {
@@ -148,16 +151,20 @@ public class Destinations {
         }
         Map<String, ShelfSku> onShelf = shelf.onShelf(bindings.stream().map(Binding::skuId).toList());
         List<Offer> offers = bindings.stream().filter(b -> onShelf.containsKey(b.skuId())).map(b -> new Offer(b, onShelf.get(b.skuId()))).toList();
+        Map<Long, Long> countryOfferCounts = offers.stream()
+                .filter(o -> o.binding().regionId() != null)
+                .collect(Collectors.groupingBy(o -> o.binding().regionId(), Collectors.counting()));
         List<Target> targets = new ArrayList<>();
         targets.addAll(countries(ids(offers, Binding::regionId)));
-        targets.addAll(groups(ids(offers, Binding::regionGroupId)));
+        targets.addAll(groups(ids(offers, Binding::regionGroupId), hotRank, countryOfferCounts));
         return targets.stream()
                 .map(t -> withOffers(t, offers.stream().filter(o -> t.covers(o.binding())).toList()))
                 .toList();
     }
 
     private static Target withOffers(Target t, List<Offer> offers) {
-        return new Target(t.kind(), t.id(), t.code(), t.nameZh(), t.nameEn(), t.aliases(), t.continent(), t.regionIds(), t.searchTerms(), offers);
+        return new Target(t.kind(), t.id(), t.code(), t.nameZh(), t.nameEn(), t.aliases(), t.continent(), t.regionIds(),
+                t.coveredRegions(), t.searchTerms(), offers);
     }
 
     private static List<Long> ids(List<Offer> offers, java.util.function.Function<Binding, Long> id) {
@@ -175,12 +182,12 @@ public class Destinations {
                     List<String> aliases = profile.map(RegionDictionary.RegionProfile::aliases).orElse(List.of());
                     String nameEn = profile.map(RegionDictionary.RegionProfile::nameEn).orElse(null);
                     return new Target(Kind.COUNTRY, r.id(), r.code(), r.nameZh(), nameEn, aliases, r.continent(), List.of(r.id()),
-                            regionTerms(r.code(), r.nameZh()), List.of());
+                            List.of(), regionTerms(r.code(), r.nameZh()), List.of());
                 })
                 .toList();
     }
 
-    private List<Target> groups(Collection<Long> groupIds) {
+    private List<Target> groups(Collection<Long> groupIds, Map<String, Integer> hotRank, Map<Long, Long> countryOfferCounts) {
         if (groupIds.isEmpty()) {
             return List.of();
         }
@@ -190,17 +197,22 @@ public class Destinations {
                  WHERE m.group_id IN (:ids) ORDER BY r.code
                 """).param("ids", groupIds).query(MemberRow.class).list().stream()
                 .collect(Collectors.groupingBy(MemberRow::groupId, LinkedHashMap::new, Collectors.toList()));
+        Comparator<MemberRow> memberOrder = Comparator
+                .<MemberRow>comparingInt(m -> hotRank.getOrDefault(m.code(), Integer.MAX_VALUE))
+                .thenComparing(Comparator.<MemberRow>comparingLong(m -> countryOfferCounts.getOrDefault(m.regionId(), 0L)).reversed())
+                .thenComparing(MemberRow::code);
         return jdbc.sql("SELECT id, code, name_zh, kind, name_en, aliases, continent FROM lr_region_group WHERE id IN (:ids)").param("ids", groupIds)
                 .query(GroupRow.class).list().stream()
                 .map(g -> {
-                    List<MemberRow> ms = members.getOrDefault(g.id(), List.of());
+                    List<MemberRow> ms = members.getOrDefault(g.id(), List.of()).stream().sorted(memberOrder).toList();
                     List<String> aliases = g.aliases() == null ? List.of()
                             : Arrays.stream(g.aliases().split("[,，]")).map(String::strip).filter(a -> !a.isEmpty()).toList();
                     List<String> terms = new ArrayList<>(terms(Stream.concat(Stream.of(g.code(), g.nameZh(), g.nameEn()), aliases.stream())));
                     ms.forEach(m -> terms.addAll(regionTerms(m.code(), m.nameZh())));
                     Kind kind = "GLOBAL".equals(g.kind()) ? Kind.GLOBAL : Kind.REGION_GROUP;
-                    return new Target(kind, g.id(), g.code(), g.nameZh(), g.nameEn(), aliases, g.continent(), ms.stream().map(MemberRow::regionId).toList(),
-                            List.copyOf(terms), List.of());
+                    List<String> coveredRegions = ms.stream().map(MemberRow::nameZh).toList();
+                    return new Target(kind, g.id(), g.code(), g.nameZh(), g.nameEn(), aliases, g.continent(),
+                            ms.stream().map(MemberRow::regionId).toList(), coveredRegions, List.copyOf(terms), List.of());
                 })
                 .toList();
     }
@@ -220,27 +232,16 @@ public class Destinations {
         return raw.filter(Objects::nonNull).map(Destinations::normalize).filter(s -> !s.isEmpty()).distinct().toList();
     }
 
-    private Plan plan(Offer offer, Target target) {
+    private Plan plan(Offer offer) {
         Binding b = offer.binding();
         UsageRegionView usage = describer.describe(b.bindingId());
         boolean kyc = !KycGateMode.NONE.name().equals(b.kycGateMode()) || usage.regions().stream().anyMatch(UsageRegionView.Region::kycRequired);
         boolean unlimited = b.dataQuotaBytes() == null;
+        List<String> networks = CarrierNames.cleanAll(
+                usage.regions().stream().flatMap(r -> r.networks().stream()).toList());
         return new Plan(b.skuId(), b.goodsId(), offer.shelf().title(), b.days(), b.dataQuotaBytes(), unlimited, b.form(),
                 b.voiceSeconds() != null && b.voiceSeconds() > 0, b.smsCount() != null && b.smsCount() > 0, kyc, b.numberedGate(),
-                offer.shelf().priceFen(), networks(b, target.regionIds()), usage.headline());
-    }
-
-    /** 覆盖地的运营商网络：该供应商生效资费表里、该卡型在这些使用区域的流量行。 */
-    private List<String> networks(Binding b, List<Long> regionIds) {
-        return jdbc.sql("""
-                SELECT DISTINCT l.carrier_raw
-                  FROM lr_tariff_line l
-                  JOIN lr_tariff_sheet s ON s.id = l.sheet_id AND s.status = 'ACTIVE' AND s.supplier_id = :supplier
-                 WHERE l.resource_code = :resource AND l.kind = 'DATA' AND l.region_id IN (:regions)
-                """).param("supplier", b.supplierId()).param("resource", b.resourceCode()).param("regions", regionIds)
-                .query(String.class).list().stream()
-                .filter(Objects::nonNull).map(String::strip).filter(s -> !s.isEmpty() && !s.equals("-"))
-                .distinct().sorted().toList();
+                offer.shelf().priceFen(), networks, usage.headline());
     }
 
     private Map<String, Integer> hotRank() {

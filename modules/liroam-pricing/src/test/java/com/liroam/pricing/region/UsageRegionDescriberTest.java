@@ -149,4 +149,32 @@ class UsageRegionDescriberTest {
             assertThat(r.kycRequired()).isFalse();
         });
     }
+
+    @Test
+    void cleansWholesaleCarrierMarkersInPerRegionNetworksAndNotes() {
+        PricingFixture g = PricingFixture.create("pricing_describer_carriers");
+        long supplier = g.supplier("SUP_CARRIER");
+        long sheet = g.tariffs.importXlsx(supplier, "c.xlsx", new ByteArrayInputStream(new TestRateSheet()
+                .data("R1", false,
+                        row("亚洲", "日本", "KDDI (& ALL)", "5"),
+                        row("亚洲", "日本", "SoftBank (&ALL)", "5"),
+                        row("亚洲", "泰国", "TRUE(DTAC) (& all)", "5"),
+                        row("亚洲", "泰国", "TRUE (DTAC)", "5"))
+                .build()), "manager:ops");
+        g.tariffs.activate(sheet, "manager:ops");
+        long product = g.cardProduct(supplier, "R1");
+        g.jdbc.update("UPDATE lr_card_product_region SET restriction_note = '仅支持 TRUE (DTAC) (& ALL) 本地漫游' WHERE card_product_id = ?", product);
+        long groupId = g.regionGroup("JP_TH", "JP", "TH");
+        long sku = g.groupSku("JPTH-1", supplier, product, groupId, "ESIM", g.planGb("5GB", 5));
+
+        UsageRegionView view = g.describer.describe(sku);
+
+        assertThat(view.fullText()).doesNotContainIgnoringCase("& ALL").doesNotContainIgnoringCase("&ALL").contains("TRUE (DTAC)");
+        assertThat(view.regions()).hasSize(2);
+        UsageRegionView.Region jpRegion = view.regions().stream().filter(r -> r.code().equals("JP")).findFirst().orElseThrow();
+        UsageRegionView.Region thRegion = view.regions().stream().filter(r -> r.code().equals("TH")).findFirst().orElseThrow();
+        assertThat(jpRegion.networks()).containsExactly("KDDI", "SoftBank");
+        assertThat(thRegion.networks()).containsExactly("TRUE (DTAC)");
+        assertThat(thRegion.note()).doesNotContainIgnoringCase("& ALL").contains("TRUE (DTAC)");
+    }
 }

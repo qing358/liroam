@@ -49,26 +49,37 @@ public class UsageRegionDescriber {
         return bindings.findByShellSkuId(shellSkuId).map(this::describe);
     }
 
-    private record RegionRow(String code, String name, String continent, Boolean kycRequired, String note) {
+    private record RegionRow(long id, String code, String name, String continent, Boolean kycRequired, String note) {
+    }
 
-        UsageRegionView.Region view() {
-            return new UsageRegionView.Region(code, name, continent, Boolean.TRUE.equals(kycRequired), note);
-        }
+    private record RegionCarrierRow(long regionId, String carrierRaw) {
     }
 
     private UsageRegionView describe(SkuBinding sku) {
         List<String> resourceCodes = jdbc.sql("SELECT card_type_code FROM lr_card_product WHERE supplier_id = ?").param(sku.supplierId()).query(String.class).list();
+        String cardTypeCode = jdbc.sql("SELECT card_type_code FROM lr_card_product WHERE id = ?").param(sku.cardProductId())
+                .query(String.class).optional().orElse(null);
         List<String> supplierTerms = jdbc.sql("SELECT code, name FROM lr_supplier WHERE id = ?").param(sku.supplierId())
                 .query((rs, i) -> List.of(rs.getString("code"), rs.getString("name"))).optional().orElse(List.of());
         String scope = sku.regionId() != null ? "r.id = ?" : "r.id IN (SELECT region_id FROM lr_region_group_member WHERE group_id = ?)";
-        List<UsageRegionView.Region> regions = jdbc.sql("""
-                SELECT r.code, r.name_zh AS name, r.continent, cpr.kyc_required, cpr.restriction_note AS note
+        List<RegionRow> regionRows = jdbc.sql("""
+                SELECT r.id, r.code, r.name_zh AS name, r.continent, cpr.kyc_required, cpr.restriction_note AS note
                   FROM lr_usage_region r
                   LEFT JOIN lr_card_product_region cpr ON cpr.region_id = r.id AND cpr.card_product_id = ? AND cpr.active = 1
                  WHERE """ + " " + scope + " ORDER BY r.code")
                 .params(sku.cardProductId(), sku.regionId() != null ? sku.regionId() : sku.regionGroupId())
-                .query(RegionRow.class).list().stream().map(RegionRow::view)
-                .map(r -> new UsageRegionView.Region(r.code(), r.name(), r.continent(), r.kycRequired(), scrub(r.note(), resourceCodes, supplierTerms))).toList();
+                .query(RegionRow.class).list();
+        java.util.Map<Long, List<String>> carriersByRegion = carriersByRegion(
+                sku.supplierId(), cardTypeCode, regionRows.stream().map(RegionRow::id).toList());
+        List<UsageRegionView.Region> regions = regionRows.stream()
+                .map(r -> new UsageRegionView.Region(
+                        r.code(),
+                        r.name(),
+                        r.continent(),
+                        Boolean.TRUE.equals(r.kycRequired()),
+                        carriersByRegion.getOrDefault(r.id(), List.of()),
+                        scrub(r.note(), resourceCodes, supplierTerms)))
+                .toList();
         List<String> productNotes = jdbc.sql("""
                 SELECT t.note FROM lr_card_product p,
                        JSON_TABLE(p.constraints_json, '$.notes[*]' COLUMNS (note TEXT PATH '$')) t
@@ -77,12 +88,30 @@ public class UsageRegionDescriber {
         return compose(regions, productNotes.stream().map(n -> scrub(n, resourceCodes, supplierTerms)).toList());
     }
 
-    /** 连写的资源码（「A / B」「A或B」）合成一个「本卡」，供应商名与代码换成「本站」；只换整串码，夹在更长数字字母里的不动。 */
+    private java.util.Map<Long, List<String>> carriersByRegion(long supplierId, String resourceCode, List<Long> regionIds) {
+        if (resourceCode == null || regionIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<Long, List<String>> rawByRegion = new java.util.LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT l.region_id, l.carrier_raw
+                  FROM lr_tariff_line l
+                  JOIN lr_tariff_sheet s ON s.id = l.sheet_id AND s.status = 'ACTIVE' AND s.supplier_id = :supplier
+                 WHERE l.resource_code = :resource AND l.kind = 'DATA' AND l.region_id IN (:regions)
+                """).param("supplier", supplierId).param("resource", resourceCode).param("regions", regionIds)
+                .query(RegionCarrierRow.class).list()
+                .forEach(row -> rawByRegion.computeIfAbsent(row.regionId(), k -> new ArrayList<>()).add(row.carrierRaw()));
+        java.util.Map<Long, List<String>> cleaned = new java.util.LinkedHashMap<>();
+        rawByRegion.forEach((id, raws) -> cleaned.put(id, CarrierNames.cleanAll(raws)));
+        return cleaned;
+    }
+
+    /** 连写的资源码（「A / B」「A或B」）合成一个「本卡」，供应商名与代码换成「本站」，并剥离批发侧 {@code (& ALL)} 标记；只换整串码，夹在更长数字字母里的不动。 */
     static String scrub(String text, Collection<String> resourceCodes, Collection<String> supplierTerms) {
         if (text == null) {
             return null;
         }
-        String out = text;
+        String out = CarrierNames.stripWholesaleMarkers(text);
         String codes = alternation(resourceCodes);
         if (codes != null) {
             String code = "(?<![A-Za-z0-9_])(?:" + codes + ")(?![A-Za-z0-9_])";

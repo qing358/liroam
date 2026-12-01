@@ -4,7 +4,7 @@ import {
   destinationPlans,
   destinationSubtitle,
   destinationTitle,
-  regionCoverText,
+  formatCoveredRegions,
 } from '~/services/destinations'
 import { destinationCover } from '~/utils/destination-cover'
 import { DESTINATION_FAQ, DEVICE_CHECK } from '~/utils/destination-faq'
@@ -168,7 +168,7 @@ usePageSeo({
           </div>
 
           <div v-if="shown.length" class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-            <PlanCard v-for="p in shown" :key="p.skuId" :plan="p" :to="`/esim/${code.toLowerCase()}/${p.skuId}`" />
+            <PlanCard v-for="p in shown" :key="p.skuId" :plan="p" :destination="destination" :to="`/esim/${code.toLowerCase()}/${p.skuId}`" />
           </div>
           <div v-else-if="!regionShown.length" class="py-10 text-center">
             <p class="text-muted">
@@ -194,12 +194,12 @@ usePageSeo({
                     {{ g.nameZh }}
                   </h3>
                   <p class="text-sm text-toned">
-                    {{ regionCoverText(g.regionCount) }}
+                    {{ formatCoveredRegions(g, 4) }}
                   </p>
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-                <PlanCard v-for="p in g.plans" :key="p.skuId" :plan="p" :to="`/esim/${g.code.toLowerCase()}/${p.skuId}`" />
+                <PlanCard v-for="p in g.plans" :key="p.skuId" :plan="p" :destination="g" :to="`/esim/${g.code.toLowerCase()}/${p.skuId}`" />
               </div>
             </div>
             <UButton

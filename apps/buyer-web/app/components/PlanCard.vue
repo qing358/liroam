@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { planData, planTags, type Plan } from '~/services/destinations'
+import {
+  formatCarrierSummary,
+  planCardCaption,
+  planData,
+  planTags,
+  type DestinationScopeTarget,
+  type Plan,
+} from '~/services/destinations'
 import { formatPrice } from '~/utils/money'
 
 // 套餐卡：流量是主数字，天数与价格同一行；整卡是链接，没有单独的按钮
-defineProps<{ plan: Plan, to: string }>()
+const props = defineProps<{ plan: Plan, to: string, destination?: DestinationScopeTarget }>()
+const caption = computed(() => props.destination ? planCardCaption(props.plan, props.destination) : formatCarrierSummary(props.plan.networks, 3))
 </script>
 
 <template>
@@ -21,5 +29,8 @@ defineProps<{ plan: Plan, to: string }>()
     <div class="flex flex-wrap gap-1.5">
       <span v-for="tag in planTags(plan)" :key="tag" class="border border-default px-1.5 text-xs leading-5 text-toned">{{ tag }}</span>
     </div>
+    <p v-if="caption" class="line-clamp-2 text-xs text-muted">
+      {{ caption }}
+    </p>
   </NuxtLink>
 </template>

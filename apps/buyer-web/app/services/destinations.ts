@@ -18,6 +18,8 @@ export interface Destination {
   hot: boolean
   /** 区域组成员数（K3 可选字段，WS10 补齐前可能缺省） */
   regionCount?: number
+  /** 多国 / 全球目的地按热门度排序的中文成员名称列表；单国为空数组或缺省 */
+  coveredRegions?: string[]
 }
 
 export interface Plan {
@@ -45,6 +47,7 @@ export interface RegionPlans {
   nameEn: string | null
   kind: Exclude<DestinationKind, 'COUNTRY'>
   regionCount: number
+  coveredRegions?: string[]
   plans: Plan[]
 }
 
@@ -58,7 +61,7 @@ export interface DestinationPlans {
 /** 使用区域说明（/buyer/goods/liroam/usage-region）；fullText 是下单快照存的原文 */
 export interface UsageRegion {
   headline: string
-  regions: { code: string, name: string, continent: string | null, kycRequired: boolean, note: string | null }[]
+  regions: { code: string, name: string, continent: string | null, kycRequired: boolean, networks?: string[], note: string | null }[]
   fullText: string
 }
 
@@ -138,15 +141,89 @@ export function planDetailBadges(plan: Plan): string[] {
   return [FORM_LABEL[plan.form], planHasTalk(plan) ? '含通话短信' : '仅数据', plan.kycRequired ? '需实名' : '免实名']
 }
 
+/** 清洗单条运营商名称：剥离批发侧 (& ALL) / (&ALL) 内部后缀与首尾分隔符，规范化括号空白 */
+export function cleanCarrierName(raw: string): string {
+  const s = raw
+    .replace(/\(\s*&\s*all\s*\)/gi, ' ')
+    .replace(/(?:^|\s+)&\s*all(?=\s|$)/gi, ' ')
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/\(\s*([^()]+?)\s*\)/g, '($1)')
+    .replace(/([A-Za-z0-9\u4e00-\u9fff])\(/g, '$1 (')
+    .replace(/^[\s/,;]+|[\s/,;]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return s === '-' ? '' : s
+}
+
+const countUpper = (s: string) => [...s].filter((ch) => ch >= 'A' && ch <= 'Z').length
+
+/** 清洗并按大小写不敏感去重运营商列表（保持首次出现顺序，大小写冲突时保留大写更完整的名称） */
+export function cleanCarrierList(networks: string[]): string[] {
+  const indexByLower = new Map<string, number>()
+  const out: string[] = []
+  for (const raw of networks) {
+    const cleaned = cleanCarrierName(raw)
+    if (!cleaned) continue
+    const key = cleaned.toLowerCase()
+    const idx = indexByLower.get(key)
+    if (idx === undefined) {
+      indexByLower.set(key, out.length)
+      out.push(cleaned)
+    }
+    else if (countUpper(cleaned) > countUpper(out[idx]!)) {
+      out[idx] = cleaned
+    }
+  }
+  return out
+}
+
+/** 单国运营商展示摘要：不超过 maxShown 家原样用斜杠连接，超出收敛为「前 N 家 等 M 家当地网络」 */
+export function formatCarrierSummary(networks: string[], maxShown = 3): string {
+  const list = cleanCarrierList(networks)
+  if (!list.length) return ''
+  if (list.length <= maxShown) return list.join(' / ')
+  return `${list.slice(0, maxShown).join(' / ')} 等 ${list.length} 家当地网络`
+}
+
+export type DestinationScopeTarget = Pick<Destination, 'kind' | 'nameZh'> & {
+  regionCount?: number
+  coveredRegions?: string[]
+}
+
+/** 多国 / 全球目的地中文覆盖地区摘要（≤5 个全列，>5 个列前 maxPreview 个加「等 N 个国家和地区」，消除「通用可用」叠词） */
+export function formatCoveredRegions(d: DestinationScopeTarget, maxPreview = 4): string {
+  const names = (d.coveredRegions ?? []).map((n) => n.trim()).filter(Boolean)
+  const total = d.regionCount && d.regionCount > 0 ? d.regionCount : names.length
+  if (names.length > 0) {
+    if (total <= 5 && names.length >= total) return `覆盖${names.slice(0, total).join('、')}`
+    return `覆盖${names.slice(0, maxPreview).join('、')}等 ${total} 个国家和地区`
+  }
+  if (total > 0) return regionCoverText(total)
+  const base = d.nameZh.replace(/通用$/, '').trim() || d.nameZh
+  return `${base}可用`
+}
+
+/** 套餐列表卡片底栏单行/两行适用说明：多国展示中文覆盖摘要与自动择优，单国展示收敛后当地网络 */
+export function planCardCaption(plan: Pick<Plan, 'networks'>, target: DestinationScopeTarget): string {
+  if (target.kind === 'COUNTRY') {
+    return formatCarrierSummary(plan.networks, 3) || '当地 4G / 5G 网络'
+  }
+  return `${formatCoveredRegions(target, 3)}，当地 4G/5G 自动择优`
+}
+
 /** 目的地页标题与描述（title / description 口径见 brand-copy「新买家站」） */
 export function destinationTitle(d: Destination) {
   return `${d.nameZh} eSIM 与流量卡`
 }
 
 export function destinationSubtitle(d: Destination, networks: string[]) {
-  const scope = d.kind === 'COUNTRY' ? `${d.nameZh}全境可用` : `${d.nameZh}可用`
-  return [scope, ...(networks.length ? [networks.join(' / ')] : []), `${d.planCount} 款套餐 ${formatPrice(d.fromPriceFen)} 起`].join('，')
+  const priceText = `${d.planCount} 款套餐 ${formatPrice(d.fromPriceFen)} 起`
+  if (d.kind === 'COUNTRY') {
+    const carrierSummary = formatCarrierSummary(networks, 3)
+    return [`${d.nameZh}全境可用`, ...(carrierSummary ? [carrierSummary] : []), priceText].join('，')
+  }
+  return [formatCoveredRegions(d, 4), priceText].join('，')
 }
 
-/** 目的地下全部套餐的网络（去重，保持首次出现顺序） */
-export const destinationNetworks = (plans: Plan[]) => [...new Set(plans.flatMap((p) => p.networks))]
+/** 目的地下全部套餐的网络（清洗去重，保持首次出现顺序） */
+export const destinationNetworks = (plans: Plan[]) => cleanCarrierList(plans.flatMap((p) => p.networks))

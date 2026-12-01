@@ -1,6 +1,6 @@
 // 只读的假 buyer-api：按 K3 契约回目的地与套餐（夹具 test/fixtures/k3.ts），按壳文章接口回帮助中心（test/fixtures/help.ts），供服务端渲染测试用
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
-import { destinations, japanPlans, koreaPlans, manyPlans, usageRegion } from '../fixtures/k3'
+import { asia12Plans, asia12UsageRegion, destinations, japanPlans, koreaPlans, manyPlans, usageRegion } from '../fixtures/k3'
 import { articles, categoryTree, summaries } from '../fixtures/help'
 
 const ok = (result: unknown) => ({ success: true, message: '成功', code: 200, timestamp: Date.now(), result })
@@ -42,10 +42,21 @@ export function startFakeBuyerApi(port: number): Promise<{ server: Server, reque
     else if (plans) {
       const code = plans[1]!.toUpperCase()
       // OFF：K1 关掉的功能，HTTP 200 + success:false + 91001（ApiResult.FEATURE_DISABLED）
-      body = code === 'JP' ? ok(japanPlans) : code === 'KR' ? ok(koreaPlans) : code === 'MANY' ? ok(manyPlans) : code === 'OFF' ? fail('该功能暂未开放', 91001) : fail('这个目的地暂时没有在售套餐')
+      body = code === 'JP'
+        ? ok(japanPlans)
+        : code === 'KR'
+          ? ok(koreaPlans)
+          : code === 'ASIA12'
+            ? ok(asia12Plans)
+            : code === 'MANY'
+              ? ok(manyPlans)
+              : code === 'OFF'
+                ? fail('该功能暂未开放', 91001)
+                : fail('这个目的地暂时没有在售套餐')
     }
     else if (url.pathname === '/buyer/goods/liroam/usage-region') {
-      body = ok(usageRegion)
+      const skuId = url.searchParams.get('skuId') ?? ''
+      body = ok(skuId.startsWith('500') ? asia12UsageRegion : usageRegion)
     }
     else if (url.pathname === '/buyer/other/article/articleCategory/list') {
       body = ok(categoryTree)

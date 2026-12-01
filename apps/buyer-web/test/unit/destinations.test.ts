@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   CONTINENT_FILTERS,
+  cleanCarrierList,
+  cleanCarrierName,
   continentFilterOptions,
   continentGroups,
   coverHint,
   destinationSubtitle,
+  formatCarrierSummary,
+  formatCoveredRegions,
+  planCardCaption,
   regionCoverText,
   hotDestinations,
   multiDestinations,
@@ -12,7 +17,7 @@ import {
   planTags,
   planDetailBadges,
 } from '../../app/services/destinations'
-import { destinations, japanPlans } from '../fixtures/k3'
+import { asia12Destination, asia12Plans, destinations, japanPlans } from '../fixtures/k3'
 
 const plans = japanPlans.plans
 const byCode = (code: string) => destinations.find((d) => d.code === code)!
@@ -75,15 +80,47 @@ describe('目的地页套餐', () => {
 })
 
 describe('目的地页头部摘要', () => {
-  it('用逗号分隔，不用分隔点：覆盖范围、网络、款数与起价', () => {
+  it('单国：保留清洗后的当地网络，超过 3 家时收敛为等 N 家当地网络', () => {
     expect(destinationSubtitle(byCode('JP'), ['4G', '5G'])).toBe('日本全境可用，4G / 5G，4 款套餐 ¥19 起')
     expect(destinationSubtitle(byCode('JP'), [])).toBe('日本全境可用，4 款套餐 ¥19 起')
+    expect(destinationSubtitle(byCode('JP'), ['KDDI (& ALL)', 'SoftBank (&ALL)', 'NTT Docomo', 'Rakuten'])).toBe(
+      '日本全境可用，KDDI / SoftBank / NTT Docomo 等 4 家当地网络，4 款套餐 ¥19 起',
+    )
+  })
+
+  it('多国与全球：展示中文覆盖国家/地区摘要与起售价，不拼英文运营商串，且消除「通用可用」叠词', () => {
+    expect(destinationSubtitle(asia12Destination, asia12Plans.plans[0]!.networks)).toBe(
+      '覆盖日本、韩国、泰国、新加坡等 12 个国家和地区，2 款套餐 ¥64.90 起',
+    )
+    expect(destinationSubtitle({
+      ...asia12Destination,
+      code: 'OCEANIA2',
+      nameZh: '澳新通用',
+      regionCount: 2,
+      coveredRegions: ['澳大利亚', '新西兰'],
+    }, ['Telstra (& ALL)', 'Optus'])).toBe('覆盖澳大利亚、新西兰，2 款套餐 ¥64.90 起')
     expect(destinationSubtitle(byCode('EU33'), [])).toBe('欧洲多国可用，3 款套餐 ¥39 起')
+    expect(destinationSubtitle(byCode('GLOBAL'), ['AT&T (& ALL)'])).toBe('全球可用，1 款套餐 ¥59 起')
   })
 })
 
 describe('目的地页多国通用套餐', () => {
-  it('组副文写覆盖国家和地区数', () => {
+  it('组副文写覆盖国家和地区数，有中文成员列表时按 ≤5 全列、>5 前 N 等 M 输出', () => {
     expect(regionCoverText(14)).toBe('覆盖 14 个国家和地区')
+    expect(formatCoveredRegions(asia12Destination, 4)).toBe('覆盖日本、韩国、泰国、新加坡等 12 个国家和地区')
+    expect(formatCoveredRegions({ kind: 'REGION_GROUP', nameZh: '中东四地', regionCount: 4, coveredRegions: ['阿联酋', '土耳其', '沙特阿拉伯', '埃及'] })).toBe(
+      '覆盖阿联酋、土耳其、沙特阿拉伯、埃及',
+    )
+  })
+
+  it('运营商清洗与套餐卡底栏：剥离 (& ALL) 并去重，多国卡展示中文覆盖摘要，单国超 3 家收敛', () => {
+    expect(cleanCarrierName('TRUE(DTAC) (& ALL)')).toBe('TRUE (DTAC)')
+    expect(cleanCarrierName('life:) (Belarusian Telecom)')).toBe('life:) (Belarusian Telecom)')
+    expect(cleanCarrierList(['CTM (& ALL)', 'CTM', 'Mobicom', 'MobiCom (& ALL)', '-'])).toEqual(['CTM', 'MobiCom'])
+    expect(formatCarrierSummary(['KDDI', 'SoftBank', 'NTT Docomo', 'Rakuten'])).toBe('KDDI / SoftBank / NTT Docomo 等 4 家当地网络')
+    expect(planCardCaption(asia12Plans.plans[0]!, asia12Destination)).toBe('覆盖日本、韩国、泰国等 12 个国家和地区，当地 4G/5G 自动择优')
+    expect(planCardCaption({ networks: ['KDDI (& ALL)', 'SoftBank', 'NTT Docomo', 'Rakuten'] }, byCode('JP'))).toBe(
+      'KDDI / SoftBank / NTT Docomo 等 4 家当地网络',
+    )
   })
 })

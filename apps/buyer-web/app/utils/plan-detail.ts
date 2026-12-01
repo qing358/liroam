@@ -1,6 +1,15 @@
 // 套餐详情页的纯函数与说明文案：同目的地规格切换、适用范围一行、使用区域说明分行、使用须知与售后。
 // 套餐字段与金额取 services/destinations（K3），使用区域说明正文取接口 fullText（供应商码由服务端清洗），这里不重算。
-import { planDataText, type Destination, type Plan } from '~/services/destinations'
+import {
+  cleanCarrierList,
+  formatCarrierSummary,
+  formatCoveredRegions,
+  planDataText,
+  type Destination,
+  type DestinationScopeTarget,
+  type Plan,
+  type UsageRegion,
+} from '~/services/destinations'
 import { HELP_CATEGORY, categoryPath } from '~/services/help'
 import { planPath } from '~/utils/seo'
 
@@ -10,6 +19,12 @@ export interface PlanOption {
   priceFen: number
   to: string
   current: boolean
+}
+
+export interface RegionCarrierItem {
+  code: string
+  name: string
+  networksText: string
 }
 
 /** 同目的地同形态的全部规格：天数升序，同天数按流量升序（不限流量最后），再按价格 */
@@ -27,14 +42,62 @@ export function planSiblings(plans: Plan[], current: Plan, code: string): PlanOp
     }))
 }
 
-/** 购买框里的适用范围一行：国家写全境，多国与全球写可用，后接网络 */
-export function planScopeText(d: Pick<Destination, 'nameZh' | 'kind'>, networks: string[]): string {
-  return [d.kind === 'COUNTRY' ? `${d.nameZh}全境可用` : `${d.nameZh}可用`, ...(networks.length ? [networks.join(' / ')] : [])].join('，')
+/** 购买框里的适用范围一行：单国写全境与收敛后当地网络；多国与全球写中文覆盖地区摘要与自动择优 */
+export function planScopeText(d: DestinationScopeTarget, networks: string[]): string {
+  if (d.kind === 'COUNTRY') {
+    const carrierSummary = formatCarrierSummary(networks, 3)
+    return [`${d.nameZh}全境可用`, ...(carrierSummary ? [carrierSummary] : [])].join('，')
+  }
+  return `${formatCoveredRegions(d, 4)}，当地 4G/5G 自动择优`
 }
 
-/** 使用区域说明正文按行拆开 */
+/** 详情页完整中文覆盖国家/地区列表：优先取按热门度排序的 coveredRegions，兜底取 usage.regions */
+export function resolveCoveredRegionNames(
+  destination: Pick<Destination, 'kind' | 'nameZh' | 'coveredRegions'>,
+  usage: UsageRegion | null | undefined,
+): string[] {
+  const fromDest = (destination.coveredRegions ?? []).map((n) => n.trim()).filter(Boolean)
+  if (destination.kind !== 'COUNTRY' && fromDest.length > 0) return fromDest
+  const fromUsage = (usage?.regions ?? []).map((r) => r.name.trim()).filter(Boolean)
+  if (fromUsage.length > 0) return [...new Set(fromUsage)]
+  return destination.kind === 'COUNTRY' ? [destination.nameZh] : fromDest
+}
+
+/** 详情页「使用区域说明」内的各国合作运营商清单（均已清洗批发后缀） */
+export function resolveRegionCarriers(
+  destination: Pick<Destination, 'code' | 'kind' | 'nameZh' | 'coveredRegions'>,
+  usage: UsageRegion | null | undefined,
+  plan: Pick<Plan, 'networks'>,
+): RegionCarrierItem[] {
+  const order = resolveCoveredRegionNames(destination, usage)
+  const rank = new Map(order.map((name, idx) => [name, idx]))
+  if (usage?.regions?.length) {
+    const singleRegion = usage.regions.length === 1
+    const items = usage.regions
+      .map((r) => {
+        const cleaned = cleanCarrierList(r.networks?.length ? r.networks : (singleRegion ? plan.networks : []))
+        return cleaned.length > 0 ? { code: r.code, name: r.name, networksText: cleaned.join(' / ') } : null
+      })
+      .filter((item): item is RegionCarrierItem => item !== null)
+    if (items.length > 0) {
+      return items.sort((a, b) => (rank.get(a.name) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.name) ?? Number.MAX_SAFE_INTEGER))
+    }
+  }
+  const fallback = cleanCarrierList(plan.networks)
+  if (!fallback.length) return []
+  return [{
+    code: destination.code,
+    name: destination.kind === 'COUNTRY' ? destination.nameZh : '合作网络',
+    networksText: fallback.join(' / '),
+  }]
+}
+
+/** 使用区域说明正文按行拆开，并防御性剥离可能残留在旧缓存里的 (& ALL) 标记 */
 export const usageLines = (text: string | null | undefined): string[] =>
-  (text ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+  (text ?? '')
+    .split('\n')
+    .map((l) => l.replace(/\s*\(\s*&\s*all\s*\)/gi, '').trim())
+    .filter(Boolean)
 
 /** 使用须知里随形态变化的提醒 */
 export const planNotes = (plan: Plan): string[] =>

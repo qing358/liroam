@@ -49,6 +49,20 @@ describe('套餐详情页', () => {
     expect(body).toContain('实体卡需要寄送，请预留配送时间。')
   })
 
+  it('多国套餐详情页（ASIA12）：购买框写中文覆盖摘要，说明区展示完整中文地区标签与可折叠各国合作运营商', async () => {
+    const { status, body } = await main('/esim/asia12/5001')
+    expect(status).toBe(200)
+    expect(body).toContain('覆盖日本、韩国、泰国、新加坡等 12 个国家和地区，当地 4G/5G 自动择优')
+    expect(body).toContain('覆盖 12 个国家和地区')
+    for (const r of ['日本', '韩国', '泰国', '新加坡', '柬埔寨']) expect(body).toContain(r)
+    expect(body).toContain('查看各国合作运营商（5 个国家/地区）')
+    expect(body).toContain('TRUE (DTAC)')
+    expect(body).not.toContain('通用可用')
+    expect(body).not.toContain('&amp; ALL')
+    expect(body).not.toContain('& ALL')
+    expect(body).not.toMatch(/[·—]/)
+  })
+
   it('正文没有间隔点、破折号', async () => {
     const { body } = await main('/esim/jp/1002')
     expect(body).not.toMatch(/[·—]/)

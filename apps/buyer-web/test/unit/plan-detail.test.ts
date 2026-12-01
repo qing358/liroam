@@ -5,9 +5,11 @@ import {
   planNotes,
   planScopeText,
   planSiblings,
+  resolveCoveredRegionNames,
+  resolveRegionCarriers,
   usageLines,
 } from '../../app/utils/plan-detail'
-import { japanPlans } from '../fixtures/k3'
+import { asia12Destination, asia12Plans, asia12UsageRegion, japanPlans } from '../fixtures/k3'
 
 const plans = japanPlans.plans
 const byId = (id: string) => plans.find((p) => p.skuId === id)!
@@ -51,23 +53,40 @@ describe('适用范围一行', () => {
   const country = { nameZh: '日本', kind: 'COUNTRY' } as const
   const group = { nameZh: '欧洲多国', kind: 'REGION_GROUP' } as const
 
-  it('国家写全境，多国写可用，后接网络，不用间隔点', () => {
-    expect(planScopeText(country, ['4G', '5G'])).toBe('日本全境可用，4G / 5G')
-    expect(planScopeText(group, ['4G'])).toBe('欧洲多国可用，4G')
-    expect(planScopeText(group, [])).toBe('欧洲多国可用')
-    expect(planScopeText({ nameZh: '全球通用', kind: 'GLOBAL' }, [])).toBe('全球通用可用')
+  it('单国写全境与收敛后当地网络；多国与全球写中文覆盖地区与自动择优，绝无「通用可用」或英文运营商刷屏', () => {
+    expect(planScopeText(country, ['KDDI (& ALL)', 'SoftBank'])).toBe('日本全境可用，KDDI / SoftBank')
+    expect(planScopeText(country, ['KDDI', 'SoftBank', 'NTT Docomo', 'Rakuten'])).toBe('日本全境可用，KDDI / SoftBank / NTT Docomo 等 4 家当地网络')
+    expect(planScopeText(asia12Destination, asia12Plans.plans[0]!.networks)).toBe('覆盖日本、韩国、泰国、新加坡等 12 个国家和地区，当地 4G/5G 自动择优')
+    expect(planScopeText(group, ['Vodafone (& ALL)'])).toBe('欧洲多国可用，当地 4G/5G 自动择优')
+    expect(planScopeText({ nameZh: '全球通用', kind: 'GLOBAL' }, ['CTM (& ALL)'])).toBe('全球可用，当地 4G/5G 自动择优')
   })
 })
 
 describe('使用区域说明', () => {
-  it('按行拆开，去空行与首尾空白', () => {
-    expect(usageLines('适用国家/地区：日本\n\n  实名要求：无需实名认证 \n')).toEqual(['适用国家/地区：日本', '实名要求：无需实名认证'])
+  it('按行拆开，去空行、首尾空白与残留 (& ALL)', () => {
+    expect(usageLines('适用国家/地区：日本\n\n  实名要求：无需实名认证 \n【泰国】TRUE (DTAC) (& ALL) 漫游')).toEqual([
+      '适用国家/地区：日本',
+      '实名要求：无需实名认证',
+      '【泰国】TRUE (DTAC) 漫游',
+    ])
   })
 
   it('没有内容时给空数组', () => {
     expect(usageLines('')).toEqual([])
     expect(usageLines(null)).toEqual([])
     expect(usageLines(undefined)).toEqual([])
+  })
+
+  it('提取完整覆盖地区中文列表与各国清洗后合作运营商', () => {
+    expect(resolveCoveredRegionNames(asia12Destination, asia12UsageRegion)).toHaveLength(12)
+    expect(resolveCoveredRegionNames(asia12Destination, asia12UsageRegion).slice(0, 4)).toEqual(['日本', '韩国', '泰国', '新加坡'])
+    expect(resolveRegionCarriers(asia12Destination, asia12UsageRegion, asia12Plans.plans[0]!)).toEqual([
+      { code: 'JP', name: '日本', networksText: 'KDDI / SoftBank' },
+      { code: 'KR', name: '韩国', networksText: 'LG Uplus / SK Telecom' },
+      { code: 'TH', name: '泰国', networksText: 'TRUE (DTAC)' },
+      { code: 'SG', name: '新加坡', networksText: 'SingTel' },
+      { code: 'HK', name: '香港', networksText: 'China Mobile HK' },
+    ])
   })
 })
 

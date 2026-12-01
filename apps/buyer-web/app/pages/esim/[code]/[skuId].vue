@@ -2,7 +2,17 @@
 import { destinationPlans, planDataText, planDetailBadges, usageRegion } from '~/services/destinations'
 import { destinationCover } from '~/utils/destination-cover'
 import { formatPrice } from '~/utils/money'
-import { AFTERSALE_HELP, AFTERSALE_LINES, INSTALL_STEPS, planNotes, planScopeText, planSiblings, usageLines } from '~/utils/plan-detail'
+import {
+  AFTERSALE_HELP,
+  AFTERSALE_LINES,
+  INSTALL_STEPS,
+  planNotes,
+  planScopeText,
+  planSiblings,
+  resolveCoveredRegionNames,
+  resolveRegionCarriers,
+  usageLines,
+} from '~/utils/plan-detail'
 import { absoluteUrl, planJsonLd, planPath } from '~/utils/seo'
 import { SITE } from '~/utils/site'
 
@@ -29,6 +39,8 @@ const destination = computed(() => data.value!.destination)
 const plan = computed(() => data.value!.plan)
 const name = computed(() => `${destination.value.nameZh} ${plan.value.form === 'PHYSICAL' ? '实体卡' : 'eSIM'} ${plan.value.days} 天 ${planDataText(plan.value)}`)
 const usage = computed(() => usageLines(data.value!.usage?.fullText || plan.value.usageRegionNote))
+const coveredRegions = computed(() => resolveCoveredRegionNames(destination.value, data.value!.usage))
+const regionCarriers = computed(() => resolveRegionCarriers(destination.value, data.value!.usage, plan.value))
 const scope = computed(() => planScopeText(destination.value, plan.value.networks))
 const options = computed(() => planSiblings(data.value!.plans, plan.value, code))
 const notes = computed(() => planNotes(plan.value))
@@ -142,11 +154,42 @@ usePageSeo({
             <h2 class="mb-2 font-semibold text-highlighted">
               使用区域说明
             </h2>
+            <div v-if="coveredRegions.length > 1" class="mb-3">
+              <p class="mb-2 text-xs font-medium text-muted">
+                覆盖 {{ coveredRegions.length }} 个国家和地区
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                <span
+                  v-for="regionName in coveredRegions"
+                  :key="regionName"
+                  class="border border-muted bg-elevated px-2 py-0.5 text-xs text-highlighted"
+                >{{ regionName }}</span>
+              </div>
+            </div>
             <ul class="space-y-1.5 text-sm text-toned">
               <li v-for="l in usage" :key="l">
                 {{ l }}
               </li>
             </ul>
+            <details v-if="regionCarriers.length > 1" class="group mt-3 border border-muted bg-default p-3">
+              <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-highlighted">
+                <span>查看各国合作运营商（{{ regionCarriers.length }} 个国家/地区）</span>
+                <UIcon name="i-lucide-chevron-down" class="size-4 text-muted transition-transform group-open:rotate-180" />
+              </summary>
+              <dl class="mt-2.5 divide-y divide-muted border-t border-muted pt-2 text-sm">
+                <div v-for="rc in regionCarriers" :key="rc.code" class="flex flex-col gap-0.5 py-1.5 sm:flex-row sm:gap-3">
+                  <dt class="w-28 shrink-0 font-medium text-highlighted">
+                    {{ rc.name }}
+                  </dt>
+                  <dd class="text-toned">
+                    {{ rc.networksText }}
+                  </dd>
+                </div>
+              </dl>
+            </details>
+            <p v-else-if="regionCarriers.length === 1" class="mt-3 border-t border-muted pt-2.5 text-sm text-toned">
+              合作运营商：{{ regionCarriers[0]!.networksText }}
+            </p>
           </template>
 
           <template #notice>
