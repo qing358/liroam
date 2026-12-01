@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -20,6 +22,7 @@ import com.liroam.payment.PaymentMethod;
 import com.liroam.payment.PaymentRefundStatus;
 import com.liroam.payment.PaymentTerminal;
 
+import cn.lili.common.exception.ServiceException;
 import cn.lili.common.vo.ResultMessage;
 import cn.lili.modules.payment.entity.RefundLog;
 import cn.lili.modules.payment.kit.dto.PayParam;
@@ -31,6 +34,8 @@ import cn.lili.modules.system.service.SettingService;
 import jakarta.servlet.http.HttpServletRequest;
 
 public class WechatDirectChannelAdapter implements PaymentChannelAdapter {
+
+    private static final Logger log = LoggerFactory.getLogger(WechatDirectChannelAdapter.class);
 
     private final WechatPlugin wechatPlugin;
     private final SettingService settingService;
@@ -74,6 +79,26 @@ public class WechatDirectChannelAdapter implements PaymentChannelAdapter {
     }
 
     @Override
+    public ChannelReadiness checkTerminalReadiness(
+            PaymentTerminal terminal,
+            PaymentMethod method,
+            ChannelRuntimeConfig config) {
+        ChannelReadiness base = checkReadiness(config);
+        if (!base.ready()) {
+            return base;
+        }
+        if (terminal == null) {
+            return base;
+        }
+        String requiredAppIdKey = requiredAppIdKeyFor(terminal);
+        JSONObject raw = loadSettingJson();
+        if (requiredAppIdKey != null && isBlank(pick(config, raw, requiredAppIdKey, "appId"))) {
+            return ChannelReadiness.notReady("微信直连未配置终端 " + terminal.name() + " 所需的 " + requiredAppIdKey);
+        }
+        return base;
+    }
+
+    @Override
     public ProbeResult probe(ChannelRuntimeConfig config) {
         ChannelReadiness r = checkReadiness(config);
         return new ProbeResult(r.ready(), r.ready() ? "OK" : "NOT_CONFIGURED", r.message(), Instant.now());
@@ -81,6 +106,17 @@ public class WechatDirectChannelAdapter implements PaymentChannelAdapter {
 
     @Override
     public ChannelLaunchResult launch(ChannelRuntimeConfig config, ChannelLaunchCommand command) {
+        ChannelReadiness terminalReadiness = checkTerminalReadiness(command.terminal(), command.paymentMethod(), config);
+        if (!terminalReadiness.ready()) {
+            throw new UserFacingException(terminalReadiness.message());
+        }
+        if ((command.terminal() == PaymentTerminal.WECHAT_MP || command.terminal() == PaymentTerminal.WECHAT_H5)
+                && isBlank(command.openId())) {
+            log.warn("微信直连预下单拒绝：会员未绑定微信授权身份，attemptNo={}, sn={}, terminal={}, memberId={}",
+                    command.attemptNo(), command.sn(), command.terminal(), command.memberId());
+            throw new UserFacingException("当前账号未绑定微信授权身份，请使用微信登录后发起支付");
+        }
+
         JSONObject rawSetting = loadSettingJson();
         String mchId = pick(config, rawSetting, "mchId");
         HttpServletRequest request = currentRequest();
@@ -93,31 +129,52 @@ public class WechatDirectChannelAdapter implements PaymentChannelAdapter {
         PaymentActionType action;
         String subAppId = null;
 
-        switch (command.terminal()) {
-            case PC -> {
-                res = wechatPlugin.nativePay(request, payParam);
-                action = PaymentActionType.QRCODE;
+        try {
+            switch (command.terminal()) {
+                case PC -> {
+                    res = wechatPlugin.nativePay(request, payParam);
+                    action = PaymentActionType.QRCODE;
+                }
+                case H5 -> {
+                    res = wechatPlugin.h5pay(request, null, payParam);
+                    action = PaymentActionType.REDIRECT;
+                }
+                case WECHAT_H5 -> {
+                    res = wechatPlugin.jsApiPay(request, payParam);
+                    action = PaymentActionType.JSAPI;
+                    subAppId = pick(config, rawSetting, "jsapiAppId", "appId");
+                }
+                case WECHAT_MP -> {
+                    res = wechatPlugin.mpPay(request, payParam);
+                    action = PaymentActionType.MP_PAY;
+                    subAppId = pick(config, rawSetting, "mpAppId", "appId");
+                }
+                default -> throw new UserFacingException("微信直连不支持终端：" + command.terminal());
             }
-            case H5 -> {
-                res = wechatPlugin.h5pay(request, null, payParam);
-                action = PaymentActionType.REDIRECT;
-            }
-            case WECHAT_H5 -> {
-                res = wechatPlugin.jsApiPay(request, payParam);
-                action = PaymentActionType.JSAPI;
-                subAppId = pick(config, rawSetting, "jsapiAppId");
-            }
-            case WECHAT_MP -> {
-                res = wechatPlugin.mpPay(request, payParam);
-                action = PaymentActionType.MP_PAY;
-                subAppId = pick(config, rawSetting, "mpAppId");
-            }
-            default -> throw new UserFacingException("微信直连不支持终端：" + command.terminal());
+        } catch (ServiceException se) {
+            String detail = se.getMsg() != null && !se.getMsg().isBlank() ? se.getMsg() : se.getMessage();
+            log.warn("微信直连预下单异常：attemptNo={}, sn={}, terminal={}, resultCode={}, detail={}",
+                    command.attemptNo(), command.sn(), command.terminal(), se.getResultCode(), detail);
+            throw se;
         }
 
         Object raw = res != null ? res.getResult() : null;
+        if (raw == null) {
+            log.warn("微信直连预下单返回空调起参数：attemptNo={}, sn={}, terminal={}",
+                    command.attemptNo(), command.sn(), command.terminal());
+            throw new UserFacingException("微信直连预下单未返回调起参数，请检查通道与微信身份配置");
+        }
         Map<String, Object> payload = normalizePluginPayload(action, raw);
         return new ChannelLaunchResult("DIRECT", action, payload, mchId, null, subAppId, null, command.expireAt());
+    }
+
+    private static String requiredAppIdKeyFor(PaymentTerminal terminal) {
+        return switch (terminal) {
+            case WECHAT_MP -> "mpAppId";
+            case WECHAT_H5 -> "jsapiAppId";
+            case PC -> "nativeAppId";
+            case H5 -> "h5AppId";
+        };
     }
 
     @Override

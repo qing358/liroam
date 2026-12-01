@@ -262,3 +262,13 @@ test('dev-seed 幂等清洗壳分销海报、邀请卡与招募协议中的上�
   assert.doesNotMatch(sql, /JSON_SET\([^\n]*lilishop-oss/, '不得把上游图床写进设置值');
 });
 
+test('dev-seed 幂等启用本机 MOCK 收单通道并为未配通真实通道的 WECHAT_MP 微信支付落位默认模拟路由', () => {
+  const sql = fs.readFileSync(path.join(repoRoot, 'deploy/dev-seed.sql'), 'utf8');
+  assert.match(sql, /lr_payment_channel_config/, 'dev-seed 须对齐本机 MOCK 通道启用态');
+  assert.match(sql, /lr_payment_route/, 'dev-seed 须对齐本机 WECHAT_MP 微信支付默认路由');
+  assert.match(sql, /'WECHAT_MP'/, '须覆盖微信小程序终端');
+  assert.match(sql, /'MOCK'/, '本机未配通真实小程序收单时默认走 MOCK');
+  assert.match(sql, /mpAppId/, '已配置真实 mpAppId 的微信直连不得被覆盖');
+});
+
+

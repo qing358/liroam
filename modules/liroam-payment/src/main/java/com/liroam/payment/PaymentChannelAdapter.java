@@ -195,6 +195,13 @@ public interface PaymentChannelAdapter {
 
     ChannelReadiness checkReadiness(ChannelRuntimeConfig config);
 
+    default ChannelReadiness checkTerminalReadiness(
+            PaymentTerminal terminal,
+            PaymentMethod method,
+            ChannelRuntimeConfig config) {
+        return checkReadiness(config);
+    }
+
     ProbeResult probe(ChannelRuntimeConfig config);
 
     ChannelLaunchResult launch(ChannelRuntimeConfig config, ChannelLaunchCommand command);

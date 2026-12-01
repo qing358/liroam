@@ -313,6 +313,50 @@ class PaymentRoutingAndAttemptTest {
                 .contains("O20261130003");
     }
 
+    @Test
+    void directPaidLaunchSettlesImmediatelyPersistsAuditFieldsAndRecordsClearFailureReasonWhenAdapterThrows() {
+        store.saveConfig("MOCK", new ChannelUpdateCommand(true, Map.of(), Map.of()), "admin");
+        routing.saveRoutes(List.of(new RouteUpdateItem("WECHAT_MP", "WECHAT", "MOCK", true, 10)), "admin");
+
+        mockChannel.directPaidOnWechatMp = true;
+        LaunchPaymentResult directRes = coordinator.launch(new LaunchPaymentCommand(
+                "TRADE", "T20261201001", List.of("O20261201001"), "M_DEMO",
+                PaymentTerminal.WECHAT_MP, PaymentMethod.WECHAT, false, 3990L,
+                "亚洲 7天 eSIM", "127.0.0.1", "https://pay.example.com", null, null));
+
+        assertThat(directRes.action()).isEqualTo(PaymentActionType.DIRECT);
+        assertThat(settledOrderWinners.get("O20261201001")).isEqualTo(directRes.attemptNo());
+
+        AttemptStatusView polled = coordinator.pollStatus(directRes.attemptNo(), "M_DEMO");
+        assertThat(polled.paid()).isTrue();
+        assertThat(polled.status()).isEqualTo("SUCCEEDED");
+        assertThat(polled.orderSns()).containsExactly("O20261201001");
+
+        PaymentAttemptRecord winner = coordinator.findSettledWinnerByOrderSn("O20261201001").orElseThrow();
+        assertThat(winner.channelTradeNo()).isEqualTo("MOCK_TR_" + directRes.attemptNo());
+        assertThat(winner.channelLogNo()).isEqualTo("66000000088888");
+        assertThat(winner.accTradeNo()).isEqualTo("420000MOCK88888");
+
+        OriginalRefundOutcome refund = coordinator.refundOriginal(new OriginalRefundCommand(
+                "O20261201001", 601L, "LRF601", "RF20261201001", 3990L, "模拟退款", "127.0.0.1"));
+        assertThat(refund.status()).isEqualTo(PaymentRefundStatus.SUCCEEDED);
+        assertThat(mockChannel.refundCommands).hasSize(1);
+        assertThat(mockChannel.refundCommands.getFirst().originLogNo()).isEqualTo("66000000088888");
+
+        // 模拟适配器抛外层包装异常（外层 message 泛化而 cause 含真实根因）：fail_reason 须包含根因摘要
+        mockChannel.launchError = new RuntimeException("支付业务异常，请稍后重试",
+                new IllegalStateException("微信直连未配置 mpAppId"));
+        assertThatThrownBy(() -> coordinator.launch(new LaunchPaymentCommand(
+                "TRADE", "T20261201002", List.of("O20261201002"), "M_DEMO",
+                PaymentTerminal.WECHAT_MP, PaymentMethod.WECHAT, false, 3990L,
+                "亚洲 7天 eSIM", "127.0.0.1", "https://pay.example.com", null, null)))
+                .isInstanceOf(RuntimeException.class);
+
+        String failReason = jdbc.sql("SELECT fail_reason FROM lr_payment_attempt WHERE sn = 'T20261201002'")
+                .query(String.class).single();
+        assertThat(failReason).contains("mpAppId");
+    }
+
     private static final class MutableClock extends Clock {
         private final AtomicReference<Instant> now;
 
@@ -346,6 +390,8 @@ class PaymentRoutingAndAttemptTest {
         private final Set<PaymentMethod> methods;
         private final boolean simulated;
         boolean ready;
+        boolean directPaidOnWechatMp;
+        RuntimeException launchError;
         RemoteTradeState nextQueryState = RemoteTradeState.USER_PAYING;
         final AtomicInteger queryCalls = new AtomicInteger();
         final List<ChannelRefundCommand> refundCommands = new ArrayList<>();
@@ -395,6 +441,24 @@ class PaymentRoutingAndAttemptTest {
 
         @Override
         public ChannelLaunchResult launch(ChannelRuntimeConfig config, ChannelLaunchCommand command) {
+            if (launchError != null) {
+                throw launchError;
+            }
+            if (directPaidOnWechatMp && command.terminal() == PaymentTerminal.WECHAT_MP) {
+                return new ChannelLaunchResult(
+                        "MOCK",
+                        PaymentActionType.DIRECT,
+                        Map.of(
+                                "paid", true,
+                                "tradeNo", "MOCK_TR_" + command.attemptNo(),
+                                "logNo", "66000000088888",
+                                "accTradeNo", "420000MOCK88888"),
+                        "MOCK_MCH",
+                        "MOCK_TERM",
+                        null,
+                        "MOCK_CNT_" + command.attemptNo(),
+                        command.expireAt());
+            }
             PaymentActionType action = command.terminal() == PaymentTerminal.WECHAT_MP
                     ? PaymentActionType.MP_PAY : PaymentActionType.QRCODE;
             return new ChannelLaunchResult(

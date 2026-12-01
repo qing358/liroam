@@ -69,11 +69,23 @@ public class MockPaymentChannelAdapter implements PaymentChannelAdapter {
     @Override
     public ChannelLaunchResult launch(ChannelRuntimeConfig config, ChannelLaunchCommand command) {
         Instant expireAt = command.expireAt() != null ? command.expireAt() : Instant.now().plusSeconds(900);
-        simulatedOrders.put(command.attemptNo(), new SimulatedOrder(command.amountFen(), RemoteTradeState.USER_PAYING));
+        String mpMode = config != null ? config.configValue("mpLaunchMode") : null;
 
         PaymentActionType action;
         Map<String, Object> payload = new LinkedHashMap<>();
-        if (command.terminal() == PaymentTerminal.WECHAT_MP) {
+        if (command.terminal() == PaymentTerminal.WECHAT_MP && !"MP_PAY".equalsIgnoreCase(mpMode)) {
+            String suffix = tailDigits(command.attemptNo(), 10);
+            String tradeNo = "MOCK_TR_" + command.attemptNo();
+            String logNo = "6600" + suffix;
+            String accTradeNo = "420000MOCK" + suffix;
+            simulatedOrders.put(command.attemptNo(), new SimulatedOrder(command.amountFen(), RemoteTradeState.PAID));
+            action = PaymentActionType.DIRECT;
+            payload.put("paid", true);
+            payload.put("tradeNo", tradeNo);
+            payload.put("logNo", logNo);
+            payload.put("accTradeNo", accTradeNo);
+        } else if (command.terminal() == PaymentTerminal.WECHAT_MP) {
+            simulatedOrders.put(command.attemptNo(), new SimulatedOrder(command.amountFen(), RemoteTradeState.USER_PAYING));
             action = PaymentActionType.MP_PAY;
             payload.put("appId", "wx_mock_appid");
             payload.put("timeStamp", String.valueOf(Instant.now().getEpochSecond()));
@@ -82,9 +94,11 @@ public class MockPaymentChannelAdapter implements PaymentChannelAdapter {
             payload.put("signType", "RSA");
             payload.put("paySign", "MOCK_SIGN_" + command.attemptNo());
         } else if (command.terminal() == PaymentTerminal.PC) {
+            simulatedOrders.put(command.attemptNo(), new SimulatedOrder(command.amountFen(), RemoteTradeState.USER_PAYING));
             action = PaymentActionType.QRCODE;
             payload.put("codeUrl", "https://mock-pay.liroam.local/qr/" + command.attemptNo());
         } else {
+            simulatedOrders.put(command.attemptNo(), new SimulatedOrder(command.amountFen(), RemoteTradeState.USER_PAYING));
             action = PaymentActionType.REDIRECT;
             payload.put("url", "https://mock-pay.liroam.local/h5/" + command.attemptNo());
         }

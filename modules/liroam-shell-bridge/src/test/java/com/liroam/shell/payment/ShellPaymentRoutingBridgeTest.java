@@ -552,6 +552,195 @@ class ShellPaymentRoutingBridgeTest {
         assertThat(refundRow.status()).isEqualTo("SUCCEEDED");
     }
 
+    @Test
+    void wechatMpMockDirectCompletesForExperienceAccountWithoutOpenIdAndWechatMemberAndOrderSnFallback() {
+        managerController.updateChannel("MOCK", new ManagerPaymentRoutingController.UpdateChannelRequest(
+                true, Map.of(), Map.of()));
+        managerController.saveRoutes(new ManagerPaymentRoutingController.SaveRoutesRequest(List.of(
+                new RouteUpdateItem("WECHAT_MP", "WECHAT", "MOCK", true, 10)
+        )));
+
+        // 准备 TradeCashier + OrderCashier 组合（模拟真实线上：TradeCashier 仅认 T...，OrderCashier 认 O...）
+        CashierExecute strictTradeCashier = mock(CashierExecute.class);
+        when(strictTradeCashier.cashierEnum()).thenReturn(CashierEnum.TRADE);
+        when(strictTradeCashier.getPaymentParams(any())).thenAnswer(inv -> {
+            PayParam pp = inv.getArgument(0);
+            if (!CashierEnum.TRADE.name().equals(pp.getOrderType())) {
+                return null;
+            }
+            List<Order> matched = inMemoryOrders.values().stream()
+                    .filter(o -> pp.getSn().equals(o.getTradeSn()))
+                    .toList();
+            if (matched.isEmpty()) {
+                throw new NullPointerException("trade is null for sn=" + pp.getSn());
+            }
+            CashierParam cp = new CashierParam();
+            cp.setPrice(matched.stream().mapToDouble(Order::getFlowPrice).sum());
+            cp.setTitle("轻游漫游订单");
+            cp.setDetail("日本 5 天 eSIM");
+            cp.setOrderSns(String.join(", ", matched.stream().map(Order::getSn).toList()));
+            cp.setCreateTime(new Date());
+            return cp;
+        });
+
+        CashierExecute strictOrderCashier = mock(CashierExecute.class);
+        when(strictOrderCashier.cashierEnum()).thenReturn(CashierEnum.ORDER);
+        when(strictOrderCashier.getPaymentParams(any())).thenAnswer(inv -> {
+            PayParam pp = inv.getArgument(0);
+            if (!CashierEnum.ORDER.name().equals(pp.getOrderType())) {
+                return null;
+            }
+            Order o = inMemoryOrders.get(pp.getSn());
+            if (o == null) {
+                return null;
+            }
+            CashierParam cp = new CashierParam();
+            cp.setPrice(o.getFlowPrice());
+            cp.setTitle("轻游漫游订单");
+            cp.setDetail("原卡加包套餐");
+            cp.setOrderSns(o.getSn());
+            cp.setCreateTime(new Date());
+            return cp;
+        });
+
+        org.mockito.Mockito.doAnswer(inv -> {
+            cn.lili.modules.payment.kit.dto.PaymentSuccessParams p = inv.getArgument(0);
+            String sn = p.getPayParam().getSn();
+            String type = p.getPayParam().getOrderType();
+            List<Order> targets = CashierEnum.TRADE.name().equals(type)
+                    ? inMemoryOrders.values().stream().filter(o -> sn.equals(o.getTradeSn())).toList()
+                    : (inMemoryOrders.containsKey(sn) ? List.of(inMemoryOrders.get(sn)) : List.of());
+            for (Order o : targets) {
+                if (OrderStatusEnum.UNPAID.name().equals(o.getOrderStatus())) {
+                    o.setOrderStatus(OrderStatusEnum.PAID.name());
+                    o.setPayStatus(PayStatusEnum.PAID.name());
+                    o.setPaymentMethod(p.getPaymentMethod());
+                    o.setReceivableNo(p.getReceivableNo());
+                    o.setPaymentTime(new Date());
+                }
+            }
+            return null;
+        }).when(paymentService).success(any());
+
+        MockEnvironment localEnv = new MockEnvironment();
+        localEnv.setActiveProfiles("dev");
+        ShellPaymentRoutingDelegate realisticDelegate = new ShellPaymentRoutingDelegate(
+                routingService, coordinator, List.of(strictTradeCashier, strictOrderCashier),
+                orderService, refundLogService, connectService, null, localEnv);
+        BuyerCashierRoutingController realisticBuyerCtrl = new BuyerCashierRoutingController(realisticDelegate, coordinator);
+
+        // 1) 体验账号（liroam_demo）：无 WECHAT_MP_OPEN_ID，发起 TRADE 预支付 -> HTTP 200 action=direct paid=true，当场结算！
+        when(connectService.queryConnect(any())).thenReturn(null);
+        Order demoOrder = newUnpaidOrder("O_MP_DEMO_01", 29.90, "WECHAT_MP");
+        demoOrder.setTradeSn("T_MP_DEMO_01");
+        demoOrder.setMemberId("M_01");
+        inMemoryOrders.put(demoOrder.getSn(), demoOrder);
+
+        MockHttpServletRequest req1 = new MockHttpServletRequest("POST", "/buyer/payment/cashier/launch");
+        ResultMessage<Object> res1 = realisticBuyerCtrl.launch(
+                new BuyerCashierRoutingController.CashierLaunchRequest(
+                        "TRADE", "T_MP_DEMO_01", "WECHAT_MP", "WECHAT", null, null),
+                req1, new MockHttpServletResponse());
+        assertThat(res1.isSuccess()).isTrue();
+        LaunchPaymentResult launch1 = (LaunchPaymentResult) res1.getResult();
+        assertThat(launch1.action()).isEqualTo(PaymentActionType.DIRECT);
+        assertThat(launch1.payload()).containsEntry("paid", true);
+        assertThat(demoOrder.getPayStatus()).isEqualTo(PayStatusEnum.PAID.name());
+
+        ResultMessage<AttemptStatusView> poll1 = realisticBuyerCtrl.pollAttemptStatus(launch1.attemptNo());
+        assertThat(poll1.getResult().paid()).isTrue();
+        assertThat(poll1.getResult().status()).isEqualTo("SUCCEEDED");
+        assertThat(poll1.getResult().orderSns()).containsExactly("O_MP_DEMO_01");
+
+        // 2) 微信登录会员（有 WECHAT_MP_OPEN_ID）发起加包/新购 -> 同样 200 direct 秒付成功
+        Connect mpConn = new Connect();
+        mpConn.setUnionId("oMpRealMember_01");
+        when(connectService.queryConnect(any())).thenReturn(mpConn);
+        Order wxOrder = newUnpaidOrder("O_MP_WX_02", 49.00, "WECHAT_MP");
+        wxOrder.setTradeSn("T_MP_WX_02");
+        wxOrder.setMemberId("M_01");
+        inMemoryOrders.put(wxOrder.getSn(), wxOrder);
+
+        ResultMessage<Object> res2 = realisticBuyerCtrl.launch(
+                new BuyerCashierRoutingController.CashierLaunchRequest(
+                        "TRADE", "T_MP_WX_02", "WECHAT_MP", "WECHAT", null, null),
+                req1, new MockHttpServletResponse());
+        LaunchPaymentResult launch2 = (LaunchPaymentResult) res2.getResult();
+        assertThat(launch2.action()).isEqualTo(PaymentActionType.DIRECT);
+        assertThat(wxOrder.getPayStatus()).isEqualTo(PayStatusEnum.PAID.name());
+
+        // 3) 待付订单继续支付兜底：若订单无 tradeSn 且前端回退传了 orderSn 但 orderType='TRADE'，自动归一化为 ORDER 不抛 NPE
+        Order orphanOrder = newUnpaidOrder("O_MP_ORPHAN_03", 19.90, "WECHAT_MP");
+        orphanOrder.setTradeSn(null);
+        orphanOrder.setMemberId("M_01");
+        inMemoryOrders.put(orphanOrder.getSn(), orphanOrder);
+
+        ResultMessage<Object> res3 = realisticBuyerCtrl.launch(
+                new BuyerCashierRoutingController.CashierLaunchRequest(
+                        "TRADE", "O_MP_ORPHAN_03", "WECHAT_MP", "WECHAT", null, null),
+                req1, new MockHttpServletResponse());
+        assertThat(res3.isSuccess()).isTrue();
+        assertThat(orphanOrder.getPayStatus()).isEqualTo(PayStatusEnum.PAID.name());
+    }
+
+    @Test
+    void wechatDirectOnWechatMpBlocksMissingMpAppIdAndMissingOpenIdInsteadOfSwallowing32005OrReturningEmptyPayload() {
+        // 现场还原：WECHAT_PAYMENT 配了 mchId/nativeAppId/密钥，唯独 mpAppId 为空！
+        Setting wxWithoutMpAppId = new Setting();
+        wxWithoutMpAppId.setSettingValue(
+                "{\"mchId\":\"16000001\",\"nativeAppId\":\"wx_native_01\",\"serialNumber\":\"S1\",\"apiKey3\":\"k\",\"apiclientKey\":\"p\"}");
+        when(settingService.get(SettingEnum.WECHAT_PAYMENT.name())).thenReturn(wxWithoutMpAppId);
+        managerController.updateChannel("WECHAT_DIRECT", new ManagerPaymentRoutingController.UpdateChannelRequest(
+                true, Map.of(), Map.of()));
+
+        // PC 有 nativeAppId 可以启用 WECHAT_DIRECT，但 WECHAT_MP 缺 mpAppId 必须拒绝启用！
+        managerController.saveRoutes(new ManagerPaymentRoutingController.SaveRoutesRequest(List.of(
+                new RouteUpdateItem("PC", "WECHAT", "WECHAT_DIRECT", true, 10)
+        )));
+        assertThatThrownBy(() -> managerController.saveRoutes(new ManagerPaymentRoutingController.SaveRoutesRequest(List.of(
+                new RouteUpdateItem("WECHAT_MP", "WECHAT", "WECHAT_DIRECT", true, 10)
+        ))))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("mpAppId");
+
+        // 若数据库中已遗留 WECHAT_MP -> WECHAT_DIRECT 行（如初始迁移值），launch 必须给出明确 mpAppId 缺失提示，不进 WechatPlugin 抛 32005
+        jdbc.sql("""
+                INSERT INTO lr_payment_route (terminal, payment_method, channel_code, enabled, sort_order)
+                VALUES ('WECHAT_MP', 'WECHAT', 'WECHAT_DIRECT', 1, 10)
+                ON DUPLICATE KEY UPDATE channel_code = 'WECHAT_DIRECT', enabled = 1
+                """).update();
+        Order o1 = newUnpaidOrder("O_WX_NO_APPID", 29.90, "WECHAT_MP");
+        inMemoryOrders.put(o1.getSn(), o1);
+
+        assertThatThrownBy(() -> buyerController.launch(
+                new BuyerCashierRoutingController.CashierLaunchRequest(
+                        "ORDER", "O_WX_NO_APPID", "WECHAT_MP", "WECHAT", null, "oHasOpenId"),
+                new MockHttpServletRequest("POST", "/buyer/payment/cashier/launch"),
+                new MockHttpServletResponse()))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("mpAppId");
+        verify(wechatPlugin, never()).mpPay(any(), any());
+
+        // 补齐 mpAppId 后，若账号无 WECHAT_MP_OPEN_ID（如体验账号），launch 必须明确拒绝并记录 fail_reason，绝不静默返回空 payload {}
+        Setting wxWithMpAppId = new Setting();
+        wxWithMpAppId.setSettingValue(
+                "{\"mchId\":\"16000001\",\"mpAppId\":\"wx_mp_test_01\",\"serialNumber\":\"S1\",\"apiKey3\":\"k\",\"apiclientKey\":\"p\"}");
+        when(settingService.get(SettingEnum.WECHAT_PAYMENT.name())).thenReturn(wxWithMpAppId);
+        when(connectService.queryConnect(any())).thenReturn(null);
+
+        assertThatThrownBy(() -> buyerController.launch(
+                new BuyerCashierRoutingController.CashierLaunchRequest(
+                        "ORDER", "O_WX_NO_APPID", "WECHAT_MP", "WECHAT", null, null),
+                new MockHttpServletRequest("POST", "/buyer/payment/cashier/launch"),
+                new MockHttpServletResponse()))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("微信");
+
+        String failReason = jdbc.sql("SELECT fail_reason FROM lr_payment_attempt WHERE li_order_sn = 'O_WX_NO_APPID' ORDER BY id DESC LIMIT 1")
+                .query(String.class).single();
+        assertThat(failReason).contains("微信");
+    }
+
     private static Order newUnpaidOrder(String sn, double price, String clientType) {
         Order o = new Order();
         o.setSn(sn);

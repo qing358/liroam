@@ -243,6 +243,8 @@ async function up() {
   }
 
   for (const be of BACKENDS) await waitFor(be.name, () => backendUp(config[be.urlKey]), 300000);
+  // 空库首次启动时 lr_* 表由后端 Flyway 创建，待后端就绪后再幂等补跑一次本机种子以确保模拟收银路由等对齐
+  runSql('deploy/dev-seed.sql', devSeedVars(config));
   clearArticleCategoryCache();
   for (const fe of frontends) await waitFor(fe.name, () => frontendUp(fe, config), 300000);
   printUrls(config);

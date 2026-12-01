@@ -275,7 +275,10 @@ public class PaymentCoordinator {
                     null,
                     expireAt));
         } catch (RuntimeException e) {
-            markLaunchFailed(attemptNo, e.getMessage());
+            String reason = extractDiagnosticReason(e);
+            log.warn("收银预支付发起失败：attemptNo={}, orderType={}, sn={}, terminal={}, method={}, channel={}, reason={}",
+                    attemptNo, command.orderType(), command.sn(), command.terminal(), command.paymentMethod(), channelCode, reason);
+            markLaunchFailed(attemptNo, reason);
             throw e;
         }
 
@@ -307,11 +310,21 @@ public class PaymentCoordinator {
                         attemptNo)
                 .update());
 
-        // 若是即时扣款完成通道（如 WALLET direct），当场推进状态
+        // 若是即时扣款完成通道（如 WALLET / dev MOCK direct），当场推进状态并落库通道流水号
         if (launched.action() == PaymentActionType.DIRECT
                 && Boolean.TRUE.equals(launched.payload() != null ? launched.payload().get("paid") : null)) {
-            String directTradeNo = String.valueOf(launched.payload().getOrDefault("tradeNo", attemptNo));
-            completePaidAttempt(attemptNo, command.amountFen(), directTradeNo, null, null, null, clock.instant());
+            Map<String, Object> payload = launched.payload();
+            String directTradeNo = nonBlankStringOrDefault(payload.get("tradeNo"), attemptNo);
+            String directLogNo = nullableNonBlankString(payload.get("logNo"));
+            String directAccTradeNo = nullableNonBlankString(payload.get("accTradeNo"));
+            completePaidAttempt(
+                    attemptNo,
+                    command.amountFen(),
+                    directTradeNo,
+                    directLogNo,
+                    directAccTradeNo,
+                    launched.counterOrderNo(),
+                    clock.instant());
         }
 
         return new LaunchPaymentResult(
@@ -1054,5 +1067,35 @@ public class PaymentCoordinator {
 
     private static String truncate255(String s) {
         return s == null || s.length() <= 255 ? s : s.substring(0, 255);
+    }
+
+    private static String nonBlankStringOrDefault(Object raw, String fallback) {
+        String s = nullableNonBlankString(raw);
+        return s != null ? s : fallback;
+    }
+
+    private static String nullableNonBlankString(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        String s = String.valueOf(raw).trim();
+        return s.isEmpty() ? null : s;
+    }
+
+    private static String extractDiagnosticReason(Throwable e) {
+        if (e == null) {
+            return "未知异常";
+        }
+        String outer = e.getMessage() != null && !e.getMessage().isBlank()
+                ? e.getMessage().trim()
+                : e.getClass().getSimpleName();
+        Throwable cause = e.getCause();
+        if (cause != null && cause != e && cause.getMessage() != null && !cause.getMessage().isBlank()) {
+            String inner = cause.getMessage().trim();
+            if (!outer.contains(inner)) {
+                return outer + " (" + inner + ")";
+            }
+        }
+        return outer;
     }
 }

@@ -147,6 +147,8 @@ public class ShellPaymentRoutingDelegate implements PaymentRoutingDelegate {
         payParam.setClientType(terminal.name());
 
         CashierParam cashierParam = resolveCashierParam(payParam);
+        String effectiveOrderType = payParam.getOrderType();
+        String effectiveSn = payParam.getSn();
         if (cashierParam.getPrice() == null || cashierParam.getPrice() <= 0) {
             throw new ServiceException(ResultCode.PAY_UN_WANTED);
         }
@@ -155,20 +157,20 @@ public class ShellPaymentRoutingDelegate implements PaymentRoutingDelegate {
                 .setScale(0, RoundingMode.HALF_UP)
                 .longValueExact();
 
-        List<String> orderSns = parseOrderSns(cashierParam.getOrderSns(), sn);
+        List<String> orderSns = parseOrderSns(cashierParam.getOrderSns(), effectiveSn);
         String memberId = currentMemberId(orderSns);
         String openId = resolveOpenIdIfNeeded(terminal, method, memberId, explicitOpenId);
         String clientIp = resolveClientIp(request);
         String notifyBaseUrl = resolveServerBaseUrl(request);
 
         LaunchPaymentResult result = coordinator.launch(new LaunchPaymentCommand(
-                orderType,
-                sn,
+                effectiveOrderType,
+                effectiveSn,
                 orderSns,
                 memberId,
                 terminal,
                 method,
-                isWalletFeatureEnabled() && !CashierEnum.RECHARGE.name().equalsIgnoreCase(orderType),
+                isWalletFeatureEnabled() && !CashierEnum.RECHARGE.name().equalsIgnoreCase(effectiveOrderType),
                 amountFen,
                 cashierParam.getDetail(),
                 clientIp,
@@ -280,13 +282,47 @@ public class ShellPaymentRoutingDelegate implements PaymentRoutingDelegate {
     }
 
     private CashierParam resolveCashierParam(PayParam payParam) {
-        for (CashierExecute execute : cashierExecutes) {
-            CashierParam param = execute.getPaymentParams(payParam);
-            if (param != null) {
-                return param;
+        CashierParam direct = tryResolveCashierParam(payParam);
+        if (direct != null) {
+            return direct;
+        }
+        if (CashierEnum.TRADE.name().equalsIgnoreCase(payParam.getOrderType())
+                && orderService != null
+                && payParam.getSn() != null) {
+            Order matchedOrder = orderService.getBySn(payParam.getSn());
+            if (matchedOrder != null) {
+                if (matchedOrder.getTradeSn() != null
+                        && !matchedOrder.getTradeSn().isBlank()
+                        && !matchedOrder.getTradeSn().equals(payParam.getSn())) {
+                    payParam.setSn(matchedOrder.getTradeSn().trim());
+                    CashierParam byTrade = tryResolveCashierParam(payParam);
+                    if (byTrade != null) {
+                        return byTrade;
+                    }
+                }
+                payParam.setOrderType(CashierEnum.ORDER.name());
+                payParam.setSn(matchedOrder.getSn());
+                CashierParam byOrder = tryResolveCashierParam(payParam);
+                if (byOrder != null) {
+                    return byOrder;
+                }
             }
         }
         throw new ServiceException(ResultCode.PAY_CASHIER_ERROR);
+    }
+
+    private CashierParam tryResolveCashierParam(PayParam payParam) {
+        for (CashierExecute execute : cashierExecutes) {
+            try {
+                CashierParam param = execute.getPaymentParams(payParam);
+                if (param != null) {
+                    return param;
+                }
+            } catch (NullPointerException ignored) {
+                // TradeCashier 在传入子订单号查无 Trade 时可能触发空指针，交由上层检查子订单兜底
+            }
+        }
+        return null;
     }
 
     private boolean isWalletFeatureEnabled() {

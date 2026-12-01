@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionOperations;
@@ -25,6 +27,8 @@ import com.liroam.payment.PaymentChannelAdapter.ProbeResult;
 import tools.jackson.databind.json.JsonMapper;
 
 public class PaymentRoutingService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentRoutingService.class);
 
     /** 微信小程序端合规禁用的支付方式（微信平台审核与运行期红线）。 */
     private static final Set<PaymentMethod> FORBIDDEN_ON_WECHAT_MP = EnumSet.of(PaymentMethod.ALIPAY, PaymentMethod.UNIONPAY);
@@ -140,6 +144,9 @@ public class PaymentRoutingService {
             if (!cfg.enabled()) {
                 continue;
             }
+            if (!adapter.checkTerminalReadiness(terminal, method, cfg).ready()) {
+                continue;
+            }
             views.add(new AvailableMethodView(method.name(), method.label(), row.sortOrder()));
         }
         return views;
@@ -166,18 +173,25 @@ public class PaymentRoutingService {
                         rs.getInt("sort_order")))
                 .optional()
                 .filter(RouteRow::enabled)
-                .orElseThrow(() -> new UserFacingException("当前终端未启用" + method.label()));
+                .orElseThrow(() -> {
+                    log.warn("收银路由未启用：terminal={}, method={}", terminal, method);
+                    return new UserFacingException("当前终端未启用" + method.label());
+                });
 
         PaymentChannelAdapter adapter = registry.require(row.channelCode());
         if (ProductionProfiles.isProduction(env) && (adapter.isSimulated() || BuiltInChannels.MOCK.equalsIgnoreCase(adapter.channelCode()))) {
+            log.error("生产环境拦截模拟收单路由：terminal={}, method={}, channel={}", terminal, method, adapter.channelCode());
             throw new UserFacingException("生产环境禁止使用模拟支付通道");
         }
         ChannelRuntimeConfig cfg = channelStore.runtimeConfig(adapter.channelCode());
         if (!cfg.enabled()) {
+            log.warn("收银路由目标通道已停用：terminal={}, method={}, channel={}", terminal, method, adapter.channelCode());
             throw new UserFacingException("支付收单通道已停用：" + adapter.displayName());
         }
-        ChannelReadiness readiness = adapter.checkReadiness(cfg);
+        ChannelReadiness readiness = adapter.checkTerminalReadiness(terminal, method, cfg);
         if (!readiness.ready()) {
+            log.warn("收银路由目标通道未就绪：terminal={}, method={}, channel={}, reason={}",
+                    terminal, method, adapter.channelCode(), readiness.message());
             throw new UserFacingException("支付收单通道配置未就绪：" + readiness.message());
         }
         return new ResolvedRoute(terminal, method, adapter, cfg);
@@ -254,7 +268,7 @@ public class PaymentRoutingService {
                 if (!runtime.enabled()) {
                     throw new UserFacingException("通道「" + adapter.displayName() + "」处于停用状态，请先启用通道");
                 }
-                ChannelReadiness readiness = adapter.checkReadiness(runtime);
+                ChannelReadiness readiness = adapter.checkTerminalReadiness(terminal, method, runtime);
                 if (!readiness.ready()) {
                     throw new UserFacingException("通道「" + adapter.displayName() + "」未就绪，禁止切流：" + readiness.message());
                 }

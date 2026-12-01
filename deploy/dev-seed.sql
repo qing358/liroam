@@ -182,3 +182,54 @@ WHERE id = 'DISTRIBUTION_RECRUIT_SETTING'
   AND (JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.agreementContent')) = ''
     OR INSTR(JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.agreementContent')), '我是协议') > 0);
 
+-- 本机开发联调收银路由：启用模拟收单通道 MOCK，并在小程序微信支付尚未配通已就绪真实通道时默认落位到 MOCK（走 direct 即时完结闭环）。
+-- 空库首次启动时 lr_payment_* 由随后启动的后端 Flyway 创建，故先检查表是否存在；运营已配通真实 mpAppId 或探针就绪通道的不覆盖。
+SET @lr_has_pay_tables := (
+  SELECT COUNT(*)
+  FROM information_schema.tables
+  WHERE table_schema = DATABASE()
+    AND table_name IN ('lr_payment_channel_config', 'lr_payment_route')
+);
+
+SET @lr_enable_mock_sql := IF(
+  @lr_has_pay_tables = 2,
+  'INSERT INTO lr_payment_channel_config (channel_code, display_name, enabled, config_json, last_probe_ok, last_probe_msg, updated_by)
+   VALUES (''MOCK'', ''本地模拟收单桩'', 1, JSON_OBJECT(), 1, ''本机开发模拟通道已就绪'', ''dev-seed'') AS incoming
+   ON DUPLICATE KEY UPDATE
+     enabled = 1,
+     last_probe_ok = COALESCE(lr_payment_channel_config.last_probe_ok, incoming.last_probe_ok),
+     last_probe_msg = COALESCE(lr_payment_channel_config.last_probe_msg, incoming.last_probe_msg)',
+  'DO 0'
+);
+PREPARE lr_stmt FROM @lr_enable_mock_sql;
+EXECUTE lr_stmt;
+DEALLOCATE PREPARE lr_stmt;
+
+SET @lr_mp_wechat_mock_sql := IF(
+  @lr_has_pay_tables = 2,
+  'UPDATE lr_payment_route r
+   LEFT JOIN lr_payment_channel_config c ON c.channel_code = r.channel_code
+   LEFT JOIN li_setting s ON s.id = ''WECHAT_PAYMENT''
+   SET r.channel_code = ''MOCK'',
+       r.enabled = 1,
+       r.updated_by = ''dev-seed''
+   WHERE r.terminal = ''WECHAT_MP''
+     AND r.payment_method = ''WECHAT''
+     AND (
+       r.channel_code = ''MOCK''
+       OR (
+         r.channel_code = ''WECHAT_DIRECT''
+         AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(s.setting_value, ''$.mpAppId'')), '''') = ''''
+       )
+       OR (
+         r.channel_code NOT IN (''MOCK'', ''WECHAT_DIRECT'')
+         AND COALESCE(c.last_probe_ok, 0) = 0
+       )
+     )',
+  'DO 0'
+);
+PREPARE lr_stmt FROM @lr_mp_wechat_mock_sql;
+EXECUTE lr_stmt;
+DEALLOCATE PREPARE lr_stmt;
+
+
