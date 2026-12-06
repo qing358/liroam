@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 
 import com.liroam.catalog.SkuBinding.KycGateMode;
 import com.liroam.fulfillment.CredentialDelivered;
@@ -35,6 +36,7 @@ public class DeliveryProgress {
     }
 
     @EventListener
+    @Order(0)
     public void on(CredentialDelivered event) {
         Card card = cards.lock(event.cardAssetId()).orElseThrow();
         Instant now = clock.instant();

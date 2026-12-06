@@ -44,9 +44,71 @@ public interface MemberService extends IService<Member> {
      * @param mobile 手机号
      * @return 操作状态
      */
-    Member findByMobile(String mobile);
+    public Member findByMobile(String mobile);
 
     boolean findByMobile(String uuid, String mobile);
+
+    /**
+     * 通过邮箱获取用户（大小写不敏感，统一转小写）
+     *
+     * @param email 电子邮箱
+     * @return 客户信息
+     */
+    default Member findByEmail(String email) {
+        throw new UnsupportedOperationException("TODO");
+    }
+
+    /**
+     * 邮箱验证码登录（未注册则自动创建会员并返回 Token）
+     *
+     * @param email 电子邮箱
+     * @return token
+     */
+    default Token emailLogin(String email) {
+        throw new UnsupportedOperationException("TODO");
+    }
+
+    /**
+     * 当前登录会员绑定/换绑邮箱
+     *
+     * @param email 电子邮箱
+     * @return 是否成功
+     */
+    default boolean bindEmail(String email) {
+        throw new UnsupportedOperationException("TODO");
+    }
+
+    /**
+     * 修改指定会员邮箱
+     *
+     * @param memberId 会员ID
+     * @param email    电子邮箱
+     * @return 是否成功
+     */
+    default boolean changeEmail(String memberId, String email) {
+        throw new UnsupportedOperationException("TODO");
+    }
+
+    /**
+     * 当前登录会员绑定/换绑手机号
+     *
+     * @param mobile 手机号
+     * @return 是否成功
+     */
+    default boolean bindMobile(String mobile) {
+        throw new UnsupportedOperationException("TODO");
+    }
+
+    /**
+     * 通过邮箱重置密码
+     *
+     * @param email    电子邮箱
+     * @param password 新密码（前端 MD5 后）
+     * @return 是否成功
+     */
+    default boolean resetByEmail(String email, String password) {
+        throw new UnsupportedOperationException("TODO");
+    }
 
     /**
      * 通过用户名获取用户

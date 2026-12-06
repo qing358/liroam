@@ -113,8 +113,10 @@ ignored:
     # passport/member 只放行登录/注册/找回密码/扫码登录所需的匿名端点，其余必须登录
     - /buyer/passport/member/userLogin          # 账号密码登录
     - /buyer/passport/member/smsLogin           # 短信验证码登录
+    - /buyer/passport/member/emailLogin         # 邮箱验证码登录
     - /buyer/passport/member/register           # 会员注册
     - /buyer/passport/member/resetByMobile      # 手机号找回密码
+    - /buyer/passport/member/resetByEmail       # 邮箱验证码重置密码
     - /buyer/passport/member/resetPassword      # 重置密码
     - /buyer/passport/member/refresh/**         # 刷新买家端 Token
     - /buyer/passport/member/pc_session         # PC 端登录 session 会话
@@ -134,6 +136,7 @@ ignored:
     - /buyer/distribution/distribution/recruit/inviter # 分销邀请人信息
     - /buyer/common/slider/**                   # 滑块验证码获取
     - /buyer/common/sms/**                      # 短信验证码发送
+    - /buyer/common/email/**                    # 邮箱验证码发送
     - /buyer/common/site/**                     # 站点基础信息公开接口
     - /buyer/common/region/**                   # 行政省市区地址级联
     - /buyer/common/IM                          # 在线客服配置

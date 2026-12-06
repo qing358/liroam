@@ -33,9 +33,11 @@ import com.liroam.fulfillment.config.LiroamFulfillmentAutoConfiguration;
 import com.liroam.fulfillment.courier.CourierTracking;
 import com.liroam.fulfillment.delivery.CardShipments;
 import com.liroam.fulfillment.task.ManualTasks;
+import com.liroam.ops.config.LiroamOpsAutoConfiguration;
 import com.liroam.ops.feature.MenuParking;
 import com.liroam.ops.feature.ShellFeatures;
 import com.liroam.ops.feature.SkuPromotions;
+import com.liroam.ops.notify.MemberEmail;
 import com.liroam.ops.recon.ShellPayments;
 import com.liroam.payment.OrderSettlementPort;
 import com.liroam.payment.PaymentChannelStore;
@@ -56,6 +58,7 @@ import com.liroam.shell.goods.ShellGoodsShelf;
 import com.liroam.shell.goods.ShellGoodsSkus;
 import com.liroam.shell.goods.ShellSkuPriceWriter;
 import com.liroam.shell.logistics.ShellCourierTracking;
+import com.liroam.shell.member.ShellMemberEmail;
 import com.liroam.shell.member.ShellMemberPhones;
 import com.liroam.shell.order.BuyerOrderFormEnrichment;
 import com.liroam.shell.order.ShellShipping;
@@ -90,6 +93,7 @@ import cn.lili.modules.payment.kit.plugin.wechat.WechatPlugin;
 import cn.lili.modules.payment.service.PaymentService;
 import cn.lili.modules.payment.service.RefundLogService;
 import cn.lili.modules.system.service.SettingService;
+import cn.lili.modules.email.EmailUtil;
 import cn.lili.modules.goods.service.GoodsService;
 import cn.lili.modules.goods.service.GoodsSkuService;
 import cn.lili.modules.member.service.MemberService;
@@ -105,7 +109,7 @@ import cn.lili.modules.system.service.LogisticsService;
  * worker 类任务只在 {@code liroam.worker.enabled=true} 的进程（manager-api）开。
  */
 @AutoConfiguration(after = { LiroamFulfillmentAutoConfiguration.class, LiroamPricingAutoConfiguration.class, LiroamPaymentAutoConfiguration.class },
-        before = LiroamCommissionAutoConfiguration.class)
+        before = { LiroamCommissionAutoConfiguration.class, LiroamOpsAutoConfiguration.class })
 public class LiroamShellBridgeAutoConfiguration {
 
     @Bean
@@ -150,6 +154,11 @@ public class LiroamShellBridgeAutoConfiguration {
     @Bean
     MemberPhones liroamShellMemberPhones(MemberService memberService) {
         return new ShellMemberPhones(memberService);
+    }
+
+    @Bean
+    MemberEmail liroamShellMemberEmail(MemberService memberService, ObjectProvider<EmailUtil> emailUtil) {
+        return new ShellMemberEmail(memberService, emailUtil.getIfAvailable());
     }
 
     @Bean

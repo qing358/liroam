@@ -190,8 +190,12 @@ export function sqlSetVars(vars) {
 
 // worker（补偿扫描等定时任务）只在 manager-api 进程开（domain-design §5 H12）
 export function backendEnv(env, config, { worker = false } = {}) {
+  const mailEnv = Object.fromEntries(
+    Object.entries(env).filter(([k, v]) => /^LIROAM_MAIL_/.test(k) && v !== undefined && v !== ''),
+  );
   return {
     ...dataKeyEntries(env),
+    ...mailEnv,
     LIROAM_DATA_HASH_KEY: env.LIROAM_DATA_HASH_KEY,
     LIROAM_WORKER_ENABLED: String(worker),
     SPRING_DATASOURCE_URL: `jdbc:mysql://127.0.0.1:${config.mysqlPort}/lilishop?useUnicode=true&characterEncoding=utf-8&useSSL=false&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai`,

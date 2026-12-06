@@ -23,6 +23,7 @@ import com.liroam.common.setting.Settings;
 import com.liroam.common.web.CurrentActor;
 import com.liroam.common.web.UserFacingException;
 import com.liroam.common.web.WebSurface;
+import com.liroam.fulfillment.card.CardQueries;
 import com.liroam.fulfillment.config.LiroamFulfillmentAutoConfiguration;
 import com.liroam.ops.OpsSchedules;
 import com.liroam.ops.feature.FeatureMenuStartupSync;
@@ -32,7 +33,9 @@ import com.liroam.ops.feature.SkuPromotions;
 import com.liroam.ops.health.OpsDashboard;
 import com.liroam.ops.health.OpsOverview;
 import com.liroam.ops.keys.DataKeyRotation;
+import com.liroam.ops.notify.CardDeliveryEmails;
 import com.liroam.ops.notify.ExpiryReminders;
+import com.liroam.ops.notify.MemberEmail;
 import com.liroam.ops.notify.MemberSms;
 import com.liroam.ops.notify.Notifications;
 import com.liroam.ops.recon.PaymentReconciliation;
@@ -59,8 +62,16 @@ public class LiroamOpsAutoConfiguration {
 
     @Bean
     ExpiryReminders liroamExpiryReminders(JdbcClient liroamJdbcClient, Settings liroamSettings, ObjectProvider<MemberSms> sms,
-            Clock liroamFulfillmentClock) {
-        return new ExpiryReminders(liroamJdbcClient, liroamSettings, Optional.ofNullable(sms.getIfAvailable()), liroamFulfillmentClock);
+            ObjectProvider<MemberEmail> email, Clock liroamFulfillmentClock) {
+        return new ExpiryReminders(liroamJdbcClient, liroamSettings, Optional.ofNullable(sms.getIfAvailable()),
+                Optional.ofNullable(email.getIfAvailable()), liroamFulfillmentClock);
+    }
+
+    @Bean
+    CardDeliveryEmails liroamCardDeliveryEmails(JdbcClient liroamJdbcClient, CardQueries liroamCardQueries,
+            SensitiveCipher liroamSensitiveCipher, ObjectProvider<MemberEmail> email, Clock liroamFulfillmentClock) {
+        return new CardDeliveryEmails(liroamJdbcClient, liroamCardQueries, liroamSensitiveCipher,
+                Optional.ofNullable(email.getIfAvailable()), liroamFulfillmentClock);
     }
 
     @Bean

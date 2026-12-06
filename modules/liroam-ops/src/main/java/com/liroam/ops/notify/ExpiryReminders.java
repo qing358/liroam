@@ -32,12 +32,18 @@ public class ExpiryReminders {
     private final JdbcClient jdbc;
     private final Settings settings;
     private final Optional<MemberSms> sms;
+    private final Optional<MemberEmail> email;
     private final Clock clock;
 
     public ExpiryReminders(JdbcClient jdbc, Settings settings, Optional<MemberSms> sms, Clock clock) {
+        this(jdbc, settings, sms, Optional.empty(), clock);
+    }
+
+    public ExpiryReminders(JdbcClient jdbc, Settings settings, Optional<MemberSms> sms, Optional<MemberEmail> email, Clock clock) {
         this.jdbc = jdbc;
         this.settings = settings;
         this.sms = sms;
+        this.email = email;
         this.clock = clock;
     }
 
@@ -84,6 +90,10 @@ public class ExpiryReminders {
                 String status = trySms(d.ownerMemberId(), text) ? "SENT" : "FAILED";
                 jdbc.sql("UPDATE lr_notification SET sms_status = ? WHERE dedupe_key = ?").params(status, prefix + threshold).update();
             }
+            if (email.isPresent() && email.get().boundEmail(d.ownerMemberId()).isPresent()) {
+                String emailStatus = tryEmail(d.ownerMemberId(), text) ? "SENT" : "FAILED";
+                jdbc.sql("UPDATE lr_notification SET email_status = ? WHERE dedupe_key = ?").params(emailStatus, prefix + threshold).update();
+            }
         }
         return sent;
     }
@@ -93,6 +103,20 @@ public class ExpiryReminders {
             return sms.get().send(memberId, text);
         } catch (RuntimeException e) {
             log.warn("到期提醒短信发送失败：会员 {}", memberId, e);
+            return false;
+        }
+    }
+
+    private boolean tryEmail(String memberId, String text) {
+        try {
+            String html = "<div style=\"max-width:520px;margin:0 auto;padding:24px;border:1px solid #E2E8F0;font-family:'PingFang SC','Noto Sans SC',sans-serif;color:#102A43;\">"
+                    + "<div style=\"font-size:18px;font-weight:600;color:#0F766E;margin-bottom:12px;\">轻游 Liroam 旅行卡到期提醒</div>"
+                    + "<p style=\"font-size:14px;line-height:1.6;margin:0 0 16px;\">" + text + "</p>"
+                    + "<div style=\"font-size:12px;color:#94A3B8;\">轻游 Liroam | 想象智能（济南）有限公司</div>"
+                    + "</div>";
+            return email.get().sendHtml(memberId, "【轻游 Liroam】旅行卡即将到期提醒", html, java.util.Map.of());
+        } catch (RuntimeException e) {
+            log.warn("到期提醒邮件发送失败：会员 {}", memberId, e);
             return false;
         }
     }

@@ -22,7 +22,8 @@ public enum VerificationEnums {
     FIND_USER,
     UPDATE_PASSWORD,
     WALLET_PASSWORD,
-    BIND_MOBILE;
+    BIND_MOBILE,
+    BIND_EMAIL;
 }
 
 

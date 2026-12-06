@@ -51,6 +51,8 @@ public class MemberBuyerController {
     @Autowired
     private SmsUtil smsUtil;
     @Autowired
+    private cn.lili.modules.email.EmailUtil emailUtil;
+    @Autowired
     private VerificationService verificationService;
     @Autowired
     private MemberShareLogService memberShareLogService;
@@ -176,6 +178,60 @@ public class MemberBuyerController {
             return ResultUtil.data(memberService.mobilePhoneLogin(mobile));
         } else {
             throw new ServiceException(ResultCode.VERIFICATION_SMS_CHECKED_ERROR);
+        }
+    }
+
+    @Operation(summary = "邮箱验证码登录接口")
+    @Parameters({
+            @Parameter(name = "email", description = "电子邮箱", required = true),
+            @Parameter(name = "code", description = "邮箱验证码", required = true)
+    })
+    @PostMapping("/emailLogin")
+    public ResultMessage<Object> emailLogin(@NotNull(message = "邮箱为空") @RequestParam String email,
+                                            @NotNull(message = "验证码为空") @RequestParam String code,
+                                            @RequestHeader String uuid) {
+        if (emailUtil.verifyCode(email, VerificationEnums.LOGIN, uuid, code)) {
+            return ResultUtil.data(memberService.emailLogin(email));
+        } else {
+            throw new ServiceException(ResultCode.VERIFICATION_EMAIL_CHECKED_ERROR);
+        }
+    }
+
+    @Operation(summary = "绑定邮箱")
+    @Parameters({
+            @Parameter(name = "email", description = "电子邮箱", required = true),
+            @Parameter(name = "code", description = "邮箱验证码", required = true)
+    })
+    @PostMapping("/bindEmail")
+    public ResultMessage<Object> bindEmail(@NotNull(message = "邮箱为空") @RequestParam String email,
+                                           @NotNull(message = "验证码为空") @RequestParam String code,
+                                           @RequestHeader String uuid) {
+        AuthUser currentUser = UserContext.getCurrentUser();
+        if (currentUser == null) {
+            throw new ServiceException(ResultCode.USER_NOT_LOGIN);
+        }
+        if (emailUtil.verifyCode(email, VerificationEnums.BIND_EMAIL, uuid, code)) {
+            return ResultUtil.data(memberService.bindEmail(email));
+        } else {
+            throw new ServiceException(ResultCode.VERIFICATION_EMAIL_CHECKED_ERROR);
+        }
+    }
+
+    @Operation(summary = "通过邮箱验证码重置密码")
+    @Parameters({
+            @Parameter(name = "email", description = "电子邮箱", required = true),
+            @Parameter(name = "password", description = "新密码", required = true),
+            @Parameter(name = "code", description = "邮箱验证码", required = true)
+    })
+    @PostMapping("/resetByEmail")
+    public ResultMessage<Object> resetByEmail(@NotNull(message = "邮箱为空") @RequestParam String email,
+                                              @NotNull(message = "密码为空") @RequestParam String password,
+                                              @NotNull(message = "验证码为空") @RequestParam String code,
+                                              @RequestHeader String uuid) {
+        if (emailUtil.verifyCode(email, VerificationEnums.FIND_USER, uuid, code)) {
+            return ResultUtil.data(memberService.resetByEmail(email, password));
+        } else {
+            throw new ServiceException(ResultCode.VERIFICATION_EMAIL_CHECKED_ERROR);
         }
     }
 

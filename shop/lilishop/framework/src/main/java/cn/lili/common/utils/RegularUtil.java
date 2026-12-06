@@ -22,7 +22,7 @@ public class RegularUtil {
     /**
      * 邮箱
      */
-    private static final Pattern EMAIL = Pattern.compile("^[a-zA-Z0-9_.-]+@[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)*\\.[a-zA-Z0-9]{2,6}$");
+    private static final Pattern EMAIL = Pattern.compile("^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)*\\.[a-zA-Z0-9]{2,24}$");
 
     //sql正则
 
@@ -55,8 +55,10 @@ public class RegularUtil {
 
     //校验邮箱
     public static boolean email(String v) {
-
-        Matcher m = EMAIL.matcher(v);
+        if (StringUtils.isEmpty(v)) {
+            return false;
+        }
+        Matcher m = EMAIL.matcher(v.trim());
         if (m.matches()) {
             return true;
         }

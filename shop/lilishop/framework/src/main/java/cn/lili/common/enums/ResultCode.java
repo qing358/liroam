@@ -218,6 +218,9 @@ public enum ResultCode {
     CANT_EDIT_CLERK_SHOPKEEPER(20033, "无法在店员管理编辑店员信息"),
     USER_MOBILE_REPEATABLE_ERROR(20034, "该手机号已存在"),
     USER_PASSWORD_ERROR_LOCKED(20035, "密码错误次数过多，账号已临时锁定"),
+    EMAIL_FORMAT_ERROR(20036, "邮箱格式不正确"),
+    USER_EMAIL_REPEATABLE_ERROR(20037, "该邮箱已被绑定"),
+    USER_EMAIL_NOT_EXIST(20038, "该邮箱未注册"),
     /**
      * 权限
      */
@@ -559,6 +562,7 @@ public enum ResultCode {
     LOGISTICS_CHECK_SETTING(70005, "操作失败,请检查您的快递鸟配置"),
     ORDER_SETTING_ERROR(70006, "系统订单配置异常"),
     ALI_SMS_SETTING_ERROR(70007, "您还未配置阿里云短信"),
+    EMAIL_SETTING_ERROR(70008, "您还未配置邮箱服务"),
 
     /**
      * 站内信
@@ -582,7 +586,9 @@ public enum ResultCode {
     VERIFICATION_ERROR(80202, "验证失败"),
     SMS_SEND_ERROR(80203, "短信发送失败，请稍后重试"),
     VERIFICATION_CODE_INVALID(80204, "验证码已失效，请重新校验"),
+    EMAIL_SEND_ERROR(80205, "邮件发送失败，请稍后重试"),
     VERIFICATION_SMS_CHECKED_ERROR(80210, "短信验证码错误，请重新校验"),
+    VERIFICATION_EMAIL_CHECKED_ERROR(80211, "邮箱验证码错误，请重新校验"),
 
     /**
      * 微信相关异常

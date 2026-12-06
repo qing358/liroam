@@ -41,6 +41,9 @@ class MemberBuyerControllerTest {
     @Mock
     private SmsUtil smsUtil;
 
+    @Mock
+    private cn.lili.modules.email.EmailUtil emailUtil;
+
     @InjectMocks
     private MemberBuyerController memberBuyerController;
 
@@ -165,5 +168,53 @@ class MemberBuyerControllerTest {
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getResult()).isEqualTo(true);
         verify(memberService).changeMobile("1001", "13800138000");
+    }
+
+    @Test
+    @DisplayName("邮箱验证码登录-成功与验证码错误拦截")
+    void emailLoginVerifiesCodeAndDelegatesToMemberService() {
+        cn.lili.common.security.token.Token token = new cn.lili.common.security.token.Token();
+        token.setAccessToken("email-jwt");
+        when(emailUtil.verifyCode("user@qq.com", VerificationEnums.LOGIN, "uuid-e1", "111111")).thenReturn(true);
+        when(memberService.emailLogin("user@qq.com")).thenReturn(token);
+
+        ResultMessage<Object> ok = memberBuyerController.emailLogin("user@qq.com", "111111", "uuid-e1");
+        assertThat(ok.isSuccess()).isTrue();
+        assertThat(ok.getResult()).isSameAs(token);
+
+        when(emailUtil.verifyCode("user@qq.com", VerificationEnums.LOGIN, "uuid-e1", "000000")).thenReturn(false);
+        ServiceException ex = assertThrows(ServiceException.class, () ->
+                memberBuyerController.emailLogin("user@qq.com", "000000", "uuid-e1"));
+        assertThat(ex.getResultCode()).isEqualTo(ResultCode.VERIFICATION_EMAIL_CHECKED_ERROR);
+    }
+
+    @Test
+    @DisplayName("绑定邮箱-登录鉴权、唯一性校验与成功绑定")
+    void bindEmailEnforcesAuthCodeAndUniqueness() {
+        userContextMock.when(UserContext::getCurrentUser).thenReturn(null);
+        ServiceException unauth = assertThrows(ServiceException.class, () ->
+                memberBuyerController.bindEmail("bind@qq.com", "111111", "uuid-b1"));
+        assertThat(unauth.getResultCode()).isEqualTo(ResultCode.USER_NOT_LOGIN);
+
+        AuthUser authUser = new AuthUser("testUser", "1001", "member", "test", UserEnums.MEMBER);
+        userContextMock.when(UserContext::getCurrentUser).thenReturn(authUser);
+
+        when(emailUtil.verifyCode("bind@qq.com", VerificationEnums.BIND_EMAIL, "uuid-b1", "111111")).thenReturn(true);
+        when(memberService.bindEmail("bind@qq.com")).thenReturn(true);
+
+        ResultMessage<Object> res = memberBuyerController.bindEmail("bind@qq.com", "111111", "uuid-b1");
+        assertThat(res.isSuccess()).isTrue();
+        assertThat(res.getResult()).isEqualTo(true);
+    }
+
+    @Test
+    @DisplayName("邮箱重置密码-校验验证码并重置")
+    void resetByEmailVerifiesCodeAndResetsPassword() {
+        when(emailUtil.verifyCode("find@qq.com", VerificationEnums.FIND_USER, "uuid-r1", "111111")).thenReturn(true);
+        when(memberService.resetByEmail("find@qq.com", "md5pwd")).thenReturn(true);
+
+        ResultMessage<Object> res = memberBuyerController.resetByEmail("find@qq.com", "md5pwd", "111111", "uuid-r1");
+        assertThat(res.isSuccess()).isTrue();
+        verify(memberService).resetByEmail("find@qq.com", "md5pwd");
     }
 }

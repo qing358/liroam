@@ -90,6 +90,25 @@ test('backendEnv 透传全部数据密钥版本（轮换后 V1 可下线）', ()
   assert.ok(!('LIROAM_DATA_KEY_V1' in out));
 });
 
+test('backendEnv 透传 LIROAM_MAIL_* 环境变量以覆盖 SMTP 邮件配置', () => {
+  const env = {
+    LIROAM_MYSQL_ROOT_PASSWORD: 'p1',
+    LIROAM_REDIS_PASSWORD: 'p2',
+    LILI_JWT_SECRET: 's',
+    LIROAM_MAIL_HOST: 'smtp.qq.com',
+    LIROAM_MAIL_PORT: '465',
+    LIROAM_MAIL_USERNAME: 'noreply@example.com',
+    LIROAM_MAIL_PASSWORD: 'placeholder-token',
+    LIROAM_MAIL_SSL_ENABLE: 'true',
+  };
+  const out = backendEnv(env, { mysqlPort: 39306, redisPort: 39379 });
+  assert.equal(out.LIROAM_MAIL_HOST, 'smtp.qq.com');
+  assert.equal(out.LIROAM_MAIL_PORT, '465');
+  assert.equal(out.LIROAM_MAIL_USERNAME, 'noreply@example.com');
+  assert.equal(out.LIROAM_MAIL_PASSWORD, 'placeholder-token');
+  assert.equal(out.LIROAM_MAIL_SSL_ENABLE, 'true');
+});
+
 test('数据密钥为 32 字节 base64（AES-256 / HMAC-SHA256）', () => {
   const secrets = generateSecrets();
   for (const key of ['LIROAM_DATA_KEY_V1', 'LIROAM_DATA_HASH_KEY']) {

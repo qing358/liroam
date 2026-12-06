@@ -152,6 +152,11 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     }
 
     @Override
+    public Member findByEmail(String email) {
+        return memberAccounts.findByEmail(email);
+    }
+
+    @Override
     public boolean findByMobile(String uuid, String mobile) {
         QueryWrapper<Member> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("mobile", mobile);
@@ -245,6 +250,25 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
             registerHandler(member);
         }
         // 判断用户是否有效
+        if (Boolean.FALSE.equals(member.getDisabled()) || Boolean.TRUE.equals(member.getDeleteFlag())) {
+            throw new ServiceException(ResultCode.USER_STATUS_ERROR);
+        }
+        loginBindUser(member);
+        return memberTokenGenerate.createToken(member, false);
+    }
+
+    @Override
+    @Transactional
+    public Token emailLogin(String email) {
+        String normalized = normalizeAndValidateEmail(email);
+        QueryWrapper<Member> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("email", normalized);
+        Member member = this.baseMapper.selectOne(queryWrapper, false);
+        if (member == null) {
+            member = new Member(normalized, SnowFlake.getIdStr(), null);
+            member.setEmail(normalized);
+            registerHandler(member);
+        }
         if (Boolean.FALSE.equals(member.getDisabled()) || Boolean.TRUE.equals(member.getDeleteFlag())) {
             throw new ServiceException(ResultCode.USER_STATUS_ERROR);
         }
@@ -354,8 +378,53 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     }
 
     @Override
+    public boolean bindMobile(String mobile) {
+        AuthUser currentUser = UserContext.getCurrentUser();
+        if (currentUser == null) {
+            throw new ServiceException(ResultCode.USER_NOT_LOGIN);
+        }
+        Member member = this.getById(currentUser.getId());
+        if (member == null) {
+            throw new ServiceException(ResultCode.USER_NOT_EXIST);
+        }
+        Member existing = this.findByMobile(mobile);
+        if (existing != null && !Objects.equals(existing.getId(), member.getId())) {
+            throw new ServiceException(ResultCode.USER_MOBILE_REPEATABLE_ERROR);
+        }
+        return changeMobile(member.getId(), mobile);
+    }
+
+    @Override
+    public boolean bindEmail(String email) {
+        String normalized = normalizeAndValidateEmail(email);
+        AuthUser currentUser = UserContext.getCurrentUser();
+        if (currentUser == null) {
+            throw new ServiceException(ResultCode.USER_NOT_LOGIN);
+        }
+        Member member = this.getById(currentUser.getId());
+        if (member == null) {
+            throw new ServiceException(ResultCode.USER_NOT_EXIST);
+        }
+        Member existing = this.findByEmail(normalized);
+        if (existing != null && !Objects.equals(existing.getId(), member.getId())) {
+            throw new ServiceException(ResultCode.USER_EMAIL_REPEATABLE_ERROR);
+        }
+        return changeEmail(member.getId(), normalized);
+    }
+
+    @Override
+    public boolean changeEmail(String memberId, String email) {
+        return memberSecuritySupport.changeEmail(this, memberId, normalizeAndValidateEmail(email));
+    }
+
+    @Override
     public boolean resetByMobile(String uuid, String password) {
         return memberSecuritySupport.resetByMobile(this, uuid, password);
+    }
+
+    @Override
+    public boolean resetByEmail(String email, String password) {
+        return memberSecuritySupport.resetByEmail(this, normalizeAndValidateEmail(email), password);
     }
 
     @Override
@@ -566,15 +635,27 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     }
 
     /**
-     * 按用户名或手机号查询会员。
+     * 按用户名、手机号或电子邮箱（小写归一化）查询会员。
      *
-     * @param userName 用户名
+     * @param userName 用户名 / 手机号 / 邮箱
      * @return 匹配会员，无匹配时为null
      */
     private Member findMember(String userName) {
+        String trimmed = userName == null ? "" : userName.trim();
+        String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
         QueryWrapper<Member> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("username", userName).or().eq("mobile", userName);
+        queryWrapper.eq("username", trimmed)
+                .or().eq("mobile", trimmed)
+                .or().eq("email", lower);
         return this.getOne(queryWrapper, false);
+    }
+
+    private static String normalizeAndValidateEmail(String email) {
+        String normalized = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!cn.lili.common.utils.RegularUtil.email(normalized)) {
+            throw new ServiceException(ResultCode.EMAIL_FORMAT_ERROR);
+        }
+        return normalized;
     }
 
     /**

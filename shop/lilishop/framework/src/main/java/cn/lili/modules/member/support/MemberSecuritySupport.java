@@ -129,6 +129,7 @@ public class MemberSecuritySupport {
     public void confusionMember(MemberService memberService, Member member) {
         member.setUsername(UuidUtils.getUUID());
         member.setMobile(UuidUtils.getUUID() + member.getMobile());
+        member.setEmail(null);
         member.setNickName("用户已注销");
         member.setDisabled(false);
         memberService.updateById(member);
@@ -163,6 +164,49 @@ public class MemberSecuritySupport {
         lambdaUpdateWrapper.eq(Member::getId, memberId);
         lambdaUpdateWrapper.set(Member::getMobile, mobile);
         return memberService.update(lambdaUpdateWrapper);
+    }
+
+    /**
+     * 修改指定客户电子邮箱（小写归一化）
+     *
+     * @param memberService 客户服务实例
+     * @param memberId      客户ID
+     * @param email         新电子邮箱
+     * @return 是否修改成功
+     */
+    public boolean changeEmail(MemberService memberService, String memberId, String email) {
+        String normalized = email == null ? null : email.trim().toLowerCase(java.util.Locale.ROOT);
+        LambdaUpdateWrapper<Member> lambdaUpdateWrapper = Wrappers.lambdaUpdate();
+        lambdaUpdateWrapper.eq(Member::getId, memberId);
+        lambdaUpdateWrapper.set(Member::getEmail, normalized);
+        return memberService.update(lambdaUpdateWrapper);
+    }
+
+    /**
+     * 根据已核验的邮箱重置密码
+     *
+     * @param memberService 客户服务实例
+     * @param email         电子邮箱
+     * @param password      新密码
+     * @return 是否重置成功
+     */
+    public boolean resetByEmail(MemberService memberService, String email, String password) {
+        String normalized = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+        Member member = memberService.findByEmail(normalized);
+        if (member == null) {
+            throw new ServiceException(ResultCode.USER_NOT_EXIST);
+        }
+        LambdaUpdateWrapper<Member> lambdaUpdateWrapper = Wrappers.lambdaUpdate();
+        lambdaUpdateWrapper.eq(Member::getId, member.getId());
+        lambdaUpdateWrapper.set(Member::getPassword, new BCryptPasswordEncoder().encode(password));
+        boolean updated = memberService.update(lambdaUpdateWrapper);
+        if (updated) {
+            memberService.revokeMemberTokens(Collections.singletonList(member.getId()));
+            if (loginFailLimitSupport != null) {
+                loginFailLimitSupport.clearLoginFail(UserEnums.MEMBER, member.getUsername());
+            }
+        }
+        return updated;
     }
 
     /**

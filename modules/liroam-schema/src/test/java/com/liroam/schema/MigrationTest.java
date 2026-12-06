@@ -27,6 +27,9 @@ class MigrationTest {
         assertThat(new JdbcTemplate(ds).queryForObject(
                 "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'lr_fulfillment_line'", Integer.class))
                 .isEqualTo(1);
+        assertThat(new JdbcTemplate(ds).queryForObject(
+                "SELECT column_default FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'lr_notification' AND column_name = 'email_status'",
+                String.class)).isEqualTo("NONE");
     }
 
     @Test
@@ -35,6 +38,7 @@ class MigrationTest {
         JdbcTemplate jdbc = new JdbcTemplate(ds);
         jdbc.execute("CREATE TABLE li_order (id BIGINT PRIMARY KEY, sn VARCHAR(255)) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci");
         jdbc.update("INSERT INTO li_order VALUES (1, 'O1')");
+        jdbc.execute("CREATE TABLE li_member (id BIGINT PRIMARY KEY, username VARCHAR(255), mobile VARCHAR(255)) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
         int pending = pending(ds);
 
         MigrateResult result = LiroamMigrations.migrate(ds);
@@ -46,6 +50,12 @@ class MigrationTest {
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'li_order'", Integer.class))
                 .isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                "SELECT column_type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'li_member' AND column_name = 'email'",
+                String.class)).isEqualTo("varchar(128)");
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'li_member' AND index_name = 'uk_li_member_email' AND non_unique = 0",
+                Integer.class)).isEqualTo(1);
     }
 
     /** 各阶段都会加迁移，按目录里的待执行数断言，不写死个数。 */

@@ -59,10 +59,13 @@ public class Member extends BaseEntity {
     @Schema(description = "客户地址")
     private String region;
 
-    @NotEmpty(message = "手机号码不能为空")
-    @Schema(description = "手机号码", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "手机号码")
     @Sensitive(strategy = SensitiveStrategy.PHONE)
     private String mobile;
+
+    @Schema(description = "电子邮箱")
+    @Sensitive(strategy = SensitiveStrategy.EMAIL)
+    private String email;
 
     @Min(message = "必须为数字", value = 0)
     @Schema(description = "积分数量")

@@ -73,6 +73,19 @@ public class MemberAccountSupport {
     }
 
     /**
+     * 按电子邮箱（小写归一化）精确读取会员。
+     *
+     * @param email 电子邮箱
+     * @return 会员，不存在时为null
+     */
+    public Member findByEmail(String email) {
+        if (email == null || email.trim().isEmpty()) {
+            return null;
+        }
+        return mapper.selectOne(new QueryWrapper<Member>().eq("email", email.trim().toLowerCase( java.util.Locale.ROOT)));
+    }
+
+    /**
      * 管理端直接开店后，只更新会员的开店标志及店铺主键，不改动其他账号字段或登录态。
      * 数据库写入沿用创建店铺的调用方事务。
      *
