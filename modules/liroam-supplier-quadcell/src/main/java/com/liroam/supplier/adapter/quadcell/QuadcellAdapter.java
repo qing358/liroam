@@ -59,10 +59,10 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Quadcell Open API v1.3.3 适配器（Bean 名 {@value #ADAPTER_KEY}）。
+ * Quadcell Open API v1.3.5 适配器（Bean 名 {@value #ADAPTER_KEY}）。
  * <ul>
  *   <li>开卡 = 8.7 给 Idle 池卡开订阅（ICCID 在路径），返回的 {@code packId} 作卡与首购套餐的上游引用；加包 = 8.15。</li>
- *   <li>查档/用量 = 8.5：流量 MB 按 {@code bytes-per-mb} 换字节；时间串带偏移按偏移、不带按 {@code time-zone}；原值保留，原始报文脱敏卡号类字段。</li>
+ *   <li>查档/用量 = 8.5：流量 MB 按 {@code bytes-per-mb} 换字节（优先读 {@code uQuota}，缺省回退 {@code iQuota - rQuota}）；时间串带偏移按偏移、不带按 {@code time-zone}；原值保留，原始报文脱敏卡号类字段。</li>
  *   <li>停用 / 恢复 / 终止 = 8.8 / 8.9 / 8.10；8.8 要求卡已激活，未激活停用由上游以 2004 拒绝。</li>
  *   <li>文档无交码接口、无回调、无幂等键：交码走导入/人工；写结果未知时按卡状态查档，加包无法查档直接转人工。</li>
  * </ul>
@@ -396,7 +396,8 @@ public final class QuadcellAdapter implements SupplierAdapter {
     private PlanUsage plan(JsonNode pack) {
         Long quota = bytes(number(pack, "iQuota"));
         Long remaining = bytes(number(pack, "rQuota"));
-        Long used = quota != null && remaining != null ? quota - remaining : null;
+        Long explicitUsed = bytes(number(pack, "uQuota"));
+        Long used = explicitUsed != null ? explicitUsed : (quota != null && remaining != null ? quota - remaining : null);
         String startsRaw = text(pack, "actDate");
         String expiresRaw = text(pack, "expDate");
         return new PlanUsage(packId(pack).orElse(null), quota, used, remaining, null, null, null, null, null, null, time(startsRaw), time(expiresRaw),

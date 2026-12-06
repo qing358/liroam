@@ -19,7 +19,7 @@ final class QuadcellErrors {
         }
         TABLE.put(1060, Kind.REJECTED);
         TABLE.put(2001, Kind.RETRYABLE);
-        for (int code = 2002; code <= 2010; code++) {
+        for (int code = 2002; code <= 2011; code++) {
             TABLE.put(code, Kind.REJECTED);
         }
         TABLE.put(2031, Kind.REJECTED);

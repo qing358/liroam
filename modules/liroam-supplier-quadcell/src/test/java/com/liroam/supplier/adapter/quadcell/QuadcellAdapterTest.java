@@ -174,7 +174,7 @@ class QuadcellAdapterTest {
     @CsvSource({
             "1000,R", "1001,R", "1004,R", "1008,R", "1060,R",
             "2001,T",
-            "2002,R", "2003,R", "2004,R", "2005,R", "2006,R", "2007,R", "2008,R", "2009,R", "2010,R", "2031,R", "2032,R",
+            "2002,R", "2003,R", "2004,R", "2005,R", "2006,R", "2007,R", "2008,R", "2009,R", "2010,R", "2011,R", "2031,R", "2032,R",
             "2041,U", "2042,U", "3001,U", "3002,U", "3003,U", "3004,U", "9000,U",
             "7777,U"})
     void upstreamCodesAreClassified(int code, String kind) {
@@ -285,6 +285,34 @@ class QuadcellAdapterTest {
 
         UPSTREAM.properties().setBytesPerMb(1_000_000L);
         assertThat(ok(adapter.queryUsage(card)).plans().getFirst().remainingBytes()).isEqualTo(1_024_500_000L);
+    }
+
+    @Test
+    void planUsagePrefersExplicitUQuotaAndFallsBackToQuotaMinusRemaining() {
+        UPSTREAM.script(200, Map.of(), """
+                {"iccid":"8985200000000000001","status":4,"packs":[
+                  {"packId":"p-fixed-u","packCode":"A","iQuota":1000,"rQuota":600,"uQuota":420.5,"actDate":null,"expDate":null,"status":1},
+                  {"packId":"p-unlimited-u","packCode":"B","iQuota":null,"rQuota":null,"uQuota":128.25,"actDate":null,"expDate":null,"status":1},
+                  {"packId":"p-legacy-no-u","packCode":"C","iQuota":1000,"rQuota":600,"actDate":null,"expDate":null,"status":1}
+                ]}""");
+
+        var plans = ok(adapter.queryUsage(new CardRef(1, "8985200000000000001", "p-fixed-u"))).plans();
+        assertThat(plans).hasSize(3);
+
+        PlanUsage fixedWithUQuota = plans.get(0);
+        assertThat(fixedWithUQuota.quotaBytes()).isEqualTo(1000L * 1024 * 1024);
+        assertThat(fixedWithUQuota.remainingBytes()).isEqualTo(600L * 1024 * 1024);
+        assertThat(fixedWithUQuota.usedBytes()).isEqualTo(Math.round(420.5 * 1024 * 1024));
+
+        PlanUsage unlimitedWithUQuota = plans.get(1);
+        assertThat(unlimitedWithUQuota.quotaBytes()).isNull();
+        assertThat(unlimitedWithUQuota.remainingBytes()).isNull();
+        assertThat(unlimitedWithUQuota.usedBytes()).isEqualTo(Math.round(128.25 * 1024 * 1024));
+
+        PlanUsage legacyWithoutUQuota = plans.get(2);
+        assertThat(legacyWithoutUQuota.quotaBytes()).isEqualTo(1000L * 1024 * 1024);
+        assertThat(legacyWithoutUQuota.remainingBytes()).isEqualTo(600L * 1024 * 1024);
+        assertThat(legacyWithoutUQuota.usedBytes()).isEqualTo(400L * 1024 * 1024);
     }
 
     @Test
