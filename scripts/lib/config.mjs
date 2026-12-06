@@ -21,7 +21,7 @@ export function parseEnv(text) {
 export function validatePorts(env) {
   const seen = new Map();
   for (const [key, value] of Object.entries(env)) {
-    if (!/^LIROAM_.*_PORT$/.test(key)) continue;
+    if (!/^LIROAM_.*_PORT$/.test(key) || key === 'LIROAM_MAIL_PORT') continue;
     const port = Number(value);
     if (!Number.isInteger(port) || port < 1024 || port > 65535) {
       throw new Error(`${key}=${value} 不是合法端口（1024-65535）`);

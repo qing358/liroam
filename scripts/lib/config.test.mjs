@@ -23,6 +23,10 @@ test('validatePorts 拒绝重复端口', () => {
   assert.throws(() => validatePorts({ LIROAM_A_PORT: '39001', LIROAM_B_PORT: '39001' }), /同时登记/);
 });
 
+test('validatePorts 忽略外部 SMTP 远端端口 LIROAM_MAIL_PORT（如 465）', () => {
+  validatePorts({ LIROAM_A_PORT: '39001', LIROAM_MAIL_PORT: '465' });
+});
+
 test('validatePorts 拒绝非法端口与空登记', () => {
   assert.throws(() => validatePorts({ LIROAM_A_PORT: 'abc' }), /不是合法端口/);
   assert.throws(() => validatePorts({ LIROAM_A_PORT: '80' }), /不是合法端口/);
