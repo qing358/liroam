@@ -8,6 +8,8 @@ docs
 logo
 scripts
 **/node_modules
+!apps/buyer-web/.output/server/node_modules
+!apps/buyer-web/.output/server/node_modules/**
 apps/buyer-web/.nuxt
 modules/**/target
 shop/lilishop/framework/target
