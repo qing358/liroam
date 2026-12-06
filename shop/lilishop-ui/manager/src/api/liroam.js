@@ -29,6 +29,8 @@ export const reviewCardKyc = (id, result, note) => postRequest(`/liroam/cards/${
 export const importCredentials = (file) => upload("/liroam/cards/credentials/import", file);
 /** form 不填按 eSIM 优先；实体卡库存传 PHYSICAL */
 export const importPool = (file, supplierId, cardProductId, form) => upload("/liroam/cards/pool/import", file, { supplierId, cardProductId, form });
+/** 从上游门户实时拉取未开订空闲卡并按 iccid_hash 幂等去重入池 */
+export const syncPoolFromUpstream = (body) => postRequest("/liroam/cards/pool/sync-upstream", body, JSON_HEADERS);
 
 // 人工待办
 export const listManualTasks = (params) => getRequest("/liroam/cards/manual-tasks", params);
@@ -65,6 +67,14 @@ export const listPlanTemplates = () => getRequest("/liroam/catalog/plan-template
 export const createPlanTemplate = (body) => postRequest("/liroam/catalog/plan-templates", body, JSON_HEADERS);
 export const listOfferings = () => getRequest("/liroam/catalog/offerings");
 export const createOffering = (body) => postRequest("/liroam/catalog/offerings", body, JSON_HEADERS);
+export const getSupplierUpstreamCapabilities = (supplierId) =>
+  getRequest(`/liroam/catalog/suppliers/${encodeURIComponent(supplierId)}/upstream-capabilities`);
+export const listSupplierRemotePackages = (supplierId) =>
+  getRequest(`/liroam/catalog/suppliers/${encodeURIComponent(supplierId)}/remote-packages`);
+export const listSupplierRemoteProfileOptions = (supplierId) =>
+  getRequest(`/liroam/catalog/suppliers/${encodeURIComponent(supplierId)}/remote-profile-options`);
+export const createSupplierRemotePackage = (supplierId, body) =>
+  postRequest(`/liroam/catalog/suppliers/${encodeURIComponent(supplierId)}/remote-packages`, body, JSON_HEADERS);
 export const listCatalogSkus = () => getRequest("/liroam/catalog/skus");
 export const createCatalogSku = (body) => postRequest("/liroam/catalog/skus", body, JSON_HEADERS);
 export const updateSkuGates = (id, gates) => putRequest(`/liroam/catalog/skus/${encodeURIComponent(id)}/gates`, gates, JSON_HEADERS);

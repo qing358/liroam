@@ -46,6 +46,7 @@ import com.liroam.supplier.spi.SupplierCapabilities.InventoryMode;
 import com.liroam.supplier.spi.SupplierCapabilities.StatusOp;
 import com.liroam.supplier.spi.SupplierCapabilities.TopUpMode;
 import com.liroam.supplier.spi.SupplierCapabilities.UsageDimension;
+import com.liroam.supplier.spi.SupplierCatalogPort;
 import com.liroam.supplier.spi.TopUpCommand;
 import com.liroam.supplier.spi.TopUpResult;
 import com.liroam.supplier.spi.UsageSnapshot;
@@ -68,7 +69,7 @@ import tools.jackson.databind.node.ObjectNode;
  * </ul>
  * 不记日志：卡号与 API key 不出现在任何返回文本里，排障用上游响应头 {@code requestId}。
  */
-public final class QuadcellAdapter implements SupplierAdapter {
+public final class QuadcellAdapter implements SupplierAdapter, SupplierCatalogPort {
 
     public static final String ADAPTER_KEY = "quadcell";
 
@@ -100,6 +101,7 @@ public final class QuadcellAdapter implements SupplierAdapter {
 
     private final QuadcellProperties properties;
     private final HttpClient http;
+    private final QuadcellPortalClient portal;
 
     public QuadcellAdapter(QuadcellProperties properties) {
         this.properties = properties;
@@ -110,11 +112,94 @@ public final class QuadcellAdapter implements SupplierAdapter {
             builder.proxy(ProxySelector.of(new InetSocketAddress(properties.getProxyHost(), properties.getProxyPort())));
         }
         this.http = builder.build();
+        this.portal = new QuadcellPortalClient(properties, this.http);
     }
 
     @Override
     public SupplierCapabilities capabilities() {
         return CAPABILITIES;
+    }
+
+    @Override
+    public Optional<SupplierCatalogPort> catalog() {
+        return Optional.of(this);
+    }
+
+    @Override
+    public CatalogCapabilities catalogCapabilities() {
+        boolean hasPortal = properties.hasOssCredentials();
+        return new CatalogCapabilities(true, hasPortal, true, hasPortal, List.of("svcCode"));
+    }
+
+    @Override
+    public Outcome<List<RemotePackage>> listPackages() {
+        return exchange(false, "GET", "/data-packages?page=0&pageSize=50", null, Map.of(), json -> {
+            List<RemotePackage> list = new ArrayList<>();
+            JsonNode datas = json.path("datas");
+            if (datas.isArray()) {
+                for (JsonNode item : datas.values()) {
+                    String code = item.path("code").asString("").strip();
+                    if (code.isEmpty()) {
+                        continue;
+                    }
+                    String name = item.path("name").asString(code).strip();
+                    double qVal = item.path("quota").path("value").asDouble(0);
+                    String qUnit = item.path("quota").path("unit").asString("MB");
+                    int dataMb = (int) ("GB".equalsIgnoreCase(qUnit) ? Math.round(qVal * 1024)
+                            : "KB".equalsIgnoreCase(qUnit) ? Math.max(1L, Math.round(qVal / 1024))
+                            : Math.round(qVal));
+                    int validityDays = item.path("validity").path("period").asInt(1);
+                    List<String> areaCodes = stringArray(item.path("areaCodes"));
+                    list.add(new RemotePackage(code, name, dataMb, validityDays, areaCodes));
+                }
+            }
+            return Outcome.ok(List.copyOf(list));
+        });
+    }
+
+    @Override
+    public Outcome<List<RemoteProfileOption>> listProfileOptions() {
+        return exchange(false, "GET", "/service-profiles?page=0&pageSize=50", null, Map.of(), json -> {
+            List<RemoteProfileOption> list = new ArrayList<>();
+            JsonNode datas = json.path("datas");
+            if (datas.isArray()) {
+                for (JsonNode item : datas.values()) {
+                    String code = item.path("code").asString("").strip();
+                    if (code.isEmpty()) {
+                        continue;
+                    }
+                    String name = item.path("name").asString(code).strip();
+                    List<String> services = stringArray(item.path("services"));
+                    List<String> resTypes = stringArray(item.path("resTypes"));
+                    list.add(new RemoteProfileOption("svcCode", code, name, services, resTypes));
+                }
+            }
+            return Outcome.ok(List.copyOf(list));
+        });
+    }
+
+    @Override
+    public Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
+        return portal.createPackage(spec);
+    }
+
+    @Override
+    public Outcome<List<RemoteIdleCard>> listIdleCards() {
+        return portal.listIdleCards();
+    }
+
+    private static List<String> stringArray(JsonNode node) {
+        if (!node.isArray()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        node.values().forEach(n -> {
+            String s = n.asString("").strip();
+            if (!s.isEmpty()) {
+                out.add(s);
+            }
+        });
+        return List.copyOf(out);
     }
 
     @Override

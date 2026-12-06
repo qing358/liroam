@@ -295,10 +295,30 @@ test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），与
     assert.equal(manualVue.includes(text), true, `ops-manual.vue 缺少 ${text}`);
   }
 
-  // 套餐映射页（PlanOfferings.vue）须支持录入与展示上游服务配置码 svcCode（写入 upstreamPayload）
+  // 套餐映射页（PlanOfferings.vue）须支持录入与展示上游服务配置码 svcCode（写入 upstreamPayload）、下拉选择远端流量包与在线新建上游流量包
   const planOfferingsVue = fs.readFileSync(path.join(__dirname, '../src/views/liroam/catalog/PlanOfferings.vue'), 'utf8');
-  for (const token of ['svcCode', 'upstreamPayload', '上游服务配置码']) {
+  for (const token of [
+    'svcCode',
+    'upstreamPayload',
+    '上游服务配置码',
+    'getSupplierUpstreamCapabilities',
+    'listSupplierRemotePackages',
+    'listSupplierRemoteProfileOptions',
+    'createSupplierRemotePackage',
+    '在线新建上游流量包',
+  ]) {
     assert.equal(planOfferingsVue.includes(token), true, `PlanOfferings.vue 缺少 ${token}`);
+  }
+
+  // 卡台账（CardLedger.vue）须支持「从上游同步空卡」一键幂等入池
+  const cardLedgerVue = fs.readFileSync(path.join(__dirname, '../src/views/liroam/cards/CardLedger.vue'), 'utf8');
+  for (const token of ['从上游同步空卡', 'syncPoolFromUpstream']) {
+    assert.equal(cardLedgerVue.includes(token), true, `CardLedger.vue 缺少 ${token}`);
+  }
+
+  // 运营手册须覆盖后台直连下拉选包、在线直建流量包、从上游同步空卡与多供应商隔离说明
+  for (const token of ['在线新建上游流量包', '从上游同步空卡', '多供应商隔离']) {
+    assert.equal(manualVue.includes(token), true, `ops-manual.vue 缺少 ${token}`);
   }
 
   // 遵守令牌规范，不写死色值、不用 · — 「 」 与 emoji

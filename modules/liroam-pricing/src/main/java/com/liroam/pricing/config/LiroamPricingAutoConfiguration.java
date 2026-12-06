@@ -153,8 +153,10 @@ public class LiroamPricingAutoConfiguration {
 
     @Bean
     CatalogAdmin liroamCatalogAdmin(JdbcClient liroamJdbcClient, TransactionTemplate liroamPricingTx, SkuBindings liroamSkuBindings,
-            PriceVersions liroamPriceVersions, ShellSkuDirectory shellSkuDirectory, AuditLog liroamAuditLog) {
-        return new CatalogAdmin(liroamJdbcClient, liroamPricingTx, liroamSkuBindings, liroamPriceVersions, shellSkuDirectory, liroamAuditLog);
+            PriceVersions liroamPriceVersions, ShellSkuDirectory shellSkuDirectory, AuditLog liroamAuditLog,
+            SupplierDirectory liroamSupplierDirectory, com.liroam.catalog.SupplierAdapterRegistry liroamSupplierAdapterRegistry) {
+        return new CatalogAdmin(liroamJdbcClient, liroamPricingTx, liroamSkuBindings, liroamPriceVersions, shellSkuDirectory, liroamAuditLog,
+                liroamSupplierDirectory, liroamSupplierAdapterRegistry);
     }
 
     @Bean

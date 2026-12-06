@@ -17,11 +17,16 @@ import com.liroam.catalog.SkuBinding;
 import com.liroam.catalog.SkuBinding.KycGateMode;
 import com.liroam.catalog.SkuBinding.ListingState;
 import com.liroam.catalog.SkuBindings;
+import com.liroam.catalog.SupplierAdapterRegistry;
+import com.liroam.catalog.SupplierDirectory;
 import com.liroam.common.audit.AuditLog;
 import com.liroam.common.web.UserFacingException;
 import com.liroam.pricing.catalog.ShellSkuDirectory.ShellSku;
 import com.liroam.pricing.price.PriceVersions;
 import com.liroam.pricing.tariff.CardForms;
+import com.liroam.supplier.spi.SupplierCatalogPort.CatalogCapabilities;
+import com.liroam.supplier.spi.SupplierCatalogPort.RemotePackage;
+import com.liroam.supplier.spi.SupplierCatalogPort.RemoteProfileOption;
 
 /**
  * 后台「旅行卡商品」：套餐模板、套餐映射（领域套餐 → 上游套餐码）、SKU 绑定与上下架。
@@ -84,14 +89,109 @@ public class CatalogAdmin {
     private final PriceVersions prices;
     private final ShellSkuDirectory shell;
     private final AuditLog audit;
+    private final SupplierDirectory suppliers;
+    private final SupplierAdapterRegistry adapters;
+
+    public record CreateRemotePackageRequest(String codeSuffix, String name, int dataMb, int validityDays,
+            Long regionId, Long regionGroupId, List<String> areaCodes) {
+    }
 
     public CatalogAdmin(JdbcClient jdbc, TransactionOperations tx, SkuBindings bindings, PriceVersions prices, ShellSkuDirectory shell, AuditLog audit) {
+        this(jdbc, tx, bindings, prices, shell, audit, null, null);
+    }
+
+    public CatalogAdmin(JdbcClient jdbc, TransactionOperations tx, SkuBindings bindings, PriceVersions prices, ShellSkuDirectory shell, AuditLog audit,
+            SupplierDirectory suppliers, SupplierAdapterRegistry adapters) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.bindings = bindings;
         this.prices = prices;
         this.shell = shell;
         this.audit = audit;
+        this.suppliers = suppliers;
+        this.adapters = adapters;
+    }
+
+    public CatalogCapabilities upstreamCapabilities(long supplierId) {
+        return catalogPort(supplierId).map(com.liroam.supplier.spi.SupplierCatalogPort::catalogCapabilities)
+                .orElse(CatalogCapabilities.NONE);
+    }
+
+    public List<RemotePackage> remotePackages(long supplierId) {
+        return catalogPort(supplierId)
+                .filter(p -> p.catalogCapabilities().canListPackages())
+                .map(p -> unwrap(p.listPackages(), "拉取上游流量包失败"))
+                .orElse(List.of());
+    }
+
+    public List<RemoteProfileOption> remoteProfileOptions(long supplierId) {
+        return catalogPort(supplierId)
+                .filter(p -> p.catalogCapabilities().canListProfileOptions())
+                .map(p -> unwrap(p.listProfileOptions(), "拉取上游服务配置失败"))
+                .orElse(List.of());
+    }
+
+    public RemotePackage createRemotePackage(long supplierId, CreateRemotePackageRequest req, String actor) {
+        if (req == null) {
+            throw new UserFacingException("请填写新建上游流量包参数");
+        }
+        var port = catalogPort(supplierId)
+                .filter(p -> p.catalogCapabilities().canCreatePackage())
+                .orElseThrow(() -> new UserFacingException("该供应商不支持在后台直建上游流量包"));
+        List<String> areaCodes = resolveAreaCodes(req);
+        if (areaCodes.isEmpty()) {
+            throw new UserFacingException("请选择适用区域或填写国家/地区码");
+        }
+        var spec = new com.liroam.supplier.spi.SupplierCatalogPort.CreatePackageSpec(
+                req.codeSuffix(), req.name(), req.dataMb(), req.validityDays(), areaCodes);
+        RemotePackage created = unwrap(port.createPackage(spec), "创建上游流量包失败");
+        audit.record(actor, "UPSTREAM_PACKAGE_CREATE", "SUPPLIER", Long.toString(supplierId), null,
+                "{\"packageCode\":\"" + escapeJson(created.packageCode()) + "\",\"dataMb\":" + created.dataMb()
+                        + ",\"validityDays\":" + created.validityDays() + "}");
+        return created;
+    }
+
+    private java.util.Optional<com.liroam.supplier.spi.SupplierCatalogPort> catalogPort(long supplierId) {
+        if (suppliers == null || adapters == null) {
+            return java.util.Optional.empty();
+        }
+        return suppliers.find(supplierId)
+                .flatMap(s -> adapters.find(s.adapterKey()))
+                .flatMap(com.liroam.supplier.spi.SupplierAdapter::catalog);
+    }
+
+    private List<String> resolveAreaCodes(CreateRemotePackageRequest req) {
+        if (req.areaCodes() != null && !req.areaCodes().isEmpty()) {
+            return req.areaCodes().stream().filter(c -> c != null && !c.isBlank()).map(String::trim).toList();
+        }
+        if (req.regionId() != null) {
+            return jdbc.sql("SELECT code FROM lr_usage_region WHERE id = ?").param(req.regionId()).query(String.class).list();
+        }
+        if (req.regionGroupId() != null) {
+            return jdbc.sql("""
+                    SELECT r.code FROM lr_region_group_member m
+                      JOIN lr_usage_region r ON r.id = m.region_id
+                     WHERE m.group_id = ?
+                     ORDER BY r.id
+                    """).param(req.regionGroupId()).query(String.class).list();
+        }
+        return List.of();
+    }
+
+    private static <T> T unwrap(com.liroam.supplier.spi.Outcome<T> outcome, String prefix) {
+        if (outcome instanceof com.liroam.supplier.spi.Outcome.Ok<T>(T value)) {
+            return value;
+        }
+        if (outcome instanceof com.liroam.supplier.spi.Outcome.Rejected<T> r) {
+            throw new UserFacingException(prefix + "：" + r.message());
+        }
+        if (outcome instanceof com.liroam.supplier.spi.Outcome.Retryable<T> r) {
+            throw new UserFacingException(prefix + "（可重试）：" + r.reason());
+        }
+        if (outcome instanceof com.liroam.supplier.spi.Outcome.Unknown<T> u) {
+            throw new UserFacingException(prefix + "：" + u.reason());
+        }
+        throw new UserFacingException(prefix);
     }
 
     private record ProductForms(long id, long supplierId, String allowedForms) {

@@ -37,4 +37,9 @@ public interface SupplierAdapter {
     default Optional<WebhookParser> webhook() {
         return Optional.empty();
     }
+
+    /** 声明了远端目录发现、在线建包或空卡池同步能力的供应商返回对应端口。 */
+    default Optional<SupplierCatalogPort> catalog() {
+        return Optional.empty();
+    }
 }

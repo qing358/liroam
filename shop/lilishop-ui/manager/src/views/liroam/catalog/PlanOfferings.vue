@@ -36,20 +36,20 @@
       </el-tabs>
     </el-card>
 
-    <el-dialog v-model="offeringDialog" title="新增套餐映射" width="560px">
-      <el-form label-width="100px">
+    <el-dialog v-model="offeringDialog" title="新增套餐映射" width="640px">
+      <el-form label-width="115px">
         <el-form-item label="卡产品" required>
           <el-select v-model="offeringForm.cardProductId" filterable style="width: 100%" @change="loadRegions">
             <el-option v-for="p in products" :key="p.id" :label="`${p.supplierCode} · ${p.name}`" :value="p.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="使用区域" required>
-          <el-select v-model="offeringForm.regionId" filterable style="width: 100%" :disabled="!regions.length">
+          <el-select v-model="offeringForm.regionId" filterable style="width: 100%" :disabled="!regions.length" @change="prefillRemotePackageForm">
             <el-option v-for="r in regions" :key="r.regionId" :label="`${r.name}${r.kycRequired ? '（需实名）' : ''}`" :value="r.regionId" />
           </el-select>
         </el-form-item>
         <el-form-item label="套餐模板" required>
-          <el-select v-model="offeringForm.planTemplateId" filterable style="width: 100%">
+          <el-select v-model="offeringForm.planTemplateId" filterable style="width: 100%" @change="prefillRemotePackageForm">
             <el-option v-for="t in templates" :key="t.id" :label="`${t.name}（${planQuotaText(t)}）`" :value="t.id" />
           </el-select>
         </el-form-item>
@@ -59,9 +59,95 @@
             <el-radio value="TOP_UP">加油包</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="上游套餐码" required><el-input v-model="offeringForm.upstreamPackageCode" placeholder="对应上游数据流量包编码（packCode）" /></el-form-item>
+        <el-form-item label="上游套餐码" required>
+          <div style="display: flex; gap: 8px; width: 100%">
+            <el-select
+              v-if="upstreamCaps.canListPackages"
+              v-model="offeringForm.upstreamPackageCode"
+              filterable
+              allow-create
+              default-first-option
+              clearable
+              :loading="upstreamLoading"
+              placeholder="下拉选择上游已有流量包，或直接输入编码"
+              style="flex: 1"
+            >
+              <el-option
+                v-for="pkg in remotePackages"
+                :key="pkg.packageCode"
+                :label="`${pkg.packageCode}（${pkg.name} / ${pkg.dataMb}MB / ${pkg.validityDays}天 / ${(pkg.areaCodes || []).join(',')}）`"
+                :value="pkg.packageCode"
+              />
+            </el-select>
+            <el-input
+              v-else
+              v-model="offeringForm.upstreamPackageCode"
+              placeholder="对应上游数据流量包编码（packCode）"
+              style="flex: 1"
+            />
+            <el-button
+              v-if="upstreamCaps.canCreatePackage"
+              type="primary"
+              plain
+              @click="toggleRemoteCreate"
+            >
+              {{ showRemoteCreate ? "收起新建" : "在线新建上游流量包" }}
+            </el-button>
+          </div>
+          <div v-if="showRemoteCreate && upstreamCaps.canCreatePackage" class="liroam-remote-create-box">
+            <div class="liroam-hint mb_10">
+              直接在本系统向当前供应商远端创建数据流量包（自动补齐客户前缀并关联所选国家/地区），创建成功后自动填入上方套餐码。
+            </div>
+            <el-form-item label="编码后缀" label-width="85px" style="margin-bottom: 8px">
+              <el-input v-model="remoteCreateForm.codeSuffix" placeholder="3~20 位后缀，如 JP-7D-3G（系统自动补前缀）" />
+            </el-form-item>
+            <el-form-item label="远端包名" label-width="85px" style="margin-bottom: 8px">
+              <el-input v-model="remoteCreateForm.name" placeholder="如 轻游日本7天3GB" />
+            </el-form-item>
+            <el-form-item label="流量与天数" label-width="85px" style="margin-bottom: 8px">
+              <el-input-number v-model="remoteCreateForm.dataMb" :min="1" :step="512" style="width: 150px" />
+              <span style="margin: 0 8px">MB，有效</span>
+              <el-input-number v-model="remoteCreateForm.validityDays" :min="1" style="width: 120px" />
+              <span style="margin-left: 6px">天</span>
+            </el-form-item>
+            <div style="text-align: right">
+              <el-button
+                size="small"
+                type="primary"
+                :loading="remoteCreating"
+                :disabled="!remoteCreateForm.codeSuffix.trim() || !remoteCreateForm.name.trim() || !offeringForm.regionId"
+                @click="handleCreateRemotePackage"
+              >
+                立即在远端创建并回填
+              </el-button>
+            </div>
+          </div>
+        </el-form-item>
         <el-form-item v-if="offeringForm.kind === 'BASE'" label="上游服务配置码">
-          <el-input v-model="offeringForm.svcCode" clearable placeholder="可选，对应上游 svcCode（如 500、501 或含语音短信配置码），留空用默认" />
+          <el-select
+            v-if="upstreamCaps.canListProfileOptions"
+            v-model="offeringForm.svcCode"
+            filterable
+            allow-create
+            default-first-option
+            clearable
+            :loading="upstreamLoading"
+            placeholder="可选，下拉选择上游 svcCode（如 500 4G、501 5G 或含语音短信配置），留空用默认"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="opt in remoteProfileOptions"
+              :key="opt.code"
+              :label="`${opt.code}（${opt.name} / ${(opt.services || []).join('+')} / ${(opt.resTypes || []).join(',')}）`"
+              :value="opt.code"
+            />
+          </el-select>
+          <el-input
+            v-else
+            v-model="offeringForm.svcCode"
+            clearable
+            placeholder="可选，对应上游 svcCode（如 500、501 或含语音短信配置码），留空用默认"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -89,7 +175,11 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { createOffering, createPlanTemplate, listCardProductRegions, listCatalogCardProducts, listOfferings, listPlanTemplates } from "@/api/liroam";
+import {
+  createOffering, createPlanTemplate, createSupplierRemotePackage, getSupplierUpstreamCapabilities,
+  listCardProductRegions, listCatalogCardProducts, listOfferings, listPlanTemplates,
+  listSupplierRemotePackages, listSupplierRemoteProfileOptions,
+} from "@/api/liroam";
 import { listOf, planQuotaText } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-plan-offerings" });
@@ -104,6 +194,13 @@ const regions = ref([]);
 
 const offeringDialog = ref(false);
 const offeringForm = reactive({ cardProductId: null, regionId: null, planTemplateId: null, kind: "BASE", upstreamPackageCode: "", svcCode: "" });
+const upstreamLoading = ref(false);
+const upstreamCaps = reactive({ canListPackages: false, canCreatePackage: false, canListProfileOptions: false, canSyncIdleCards: false });
+const remotePackages = ref([]);
+const remoteProfileOptions = ref([]);
+const showRemoteCreate = ref(false);
+const remoteCreating = ref(false);
+const remoteCreateForm = reactive({ codeSuffix: "", name: "", dataMb: 1024, validityDays: 7 });
 const templateDialog = ref(false);
 const templateForm = reactive({ name: "", dataGb: 0, voiceMinutes: 0, smsCount: 0, validityDays: 7 });
 
@@ -145,6 +242,10 @@ async function run(call, message, after) {
 
 function openOfferingCreate() {
   Object.assign(offeringForm, { cardProductId: null, regionId: null, planTemplateId: null, kind: "BASE", upstreamPackageCode: "", svcCode: "" });
+  Object.assign(upstreamCaps, { canListPackages: false, canCreatePackage: false, canListProfileOptions: false, canSyncIdleCards: false });
+  remotePackages.value = [];
+  remoteProfileOptions.value = [];
+  showRemoteCreate.value = false;
   regions.value = [];
   offeringDialog.value = true;
 }
@@ -152,11 +253,82 @@ function openOfferingCreate() {
 async function loadRegions(cardProductId) {
   offeringForm.regionId = null;
   regions.value = [];
+  Object.assign(upstreamCaps, { canListPackages: false, canCreatePackage: false, canListProfileOptions: false, canSyncIdleCards: false });
+  remotePackages.value = [];
+  remoteProfileOptions.value = [];
+  showRemoteCreate.value = false;
+  const product = products.value.find((p) => p.id === cardProductId);
   try {
     const res = await listCardProductRegions(cardProductId);
     if (res && res.success) regions.value = listOf(res.result);
+    if (product && product.supplierId) {
+      upstreamLoading.value = true;
+      const capRes = await getSupplierUpstreamCapabilities(product.supplierId);
+      if (capRes && capRes.success && capRes.result) {
+        Object.assign(upstreamCaps, capRes.result);
+        const tasks = [];
+        if (upstreamCaps.canListPackages) {
+          tasks.push(listSupplierRemotePackages(product.supplierId).then((r) => {
+            if (r && r.success) remotePackages.value = listOf(r.result);
+          }));
+        }
+        if (upstreamCaps.canListProfileOptions) {
+          tasks.push(listSupplierRemoteProfileOptions(product.supplierId).then((r) => {
+            if (r && r.success) remoteProfileOptions.value = listOf(r.result);
+          }));
+        }
+        await Promise.all(tasks);
+      }
+    }
   } catch {
     // 请求层已提示错误
+  } finally {
+    upstreamLoading.value = false;
+  }
+}
+
+function prefillRemotePackageForm() {
+  const tpl = templates.value.find((t) => t.id === offeringForm.planTemplateId);
+  const reg = regions.value.find((r) => r.regionId === offeringForm.regionId);
+  if (tpl) {
+    const mb = tpl.dataQuotaBytes ? Math.max(1, Math.round(tpl.dataQuotaBytes / (1024 * 1024))) : 1024;
+    remoteCreateForm.dataMb = mb;
+    remoteCreateForm.validityDays = tpl.validityDays || 7;
+    remoteCreateForm.name = reg ? `轻游${reg.name}${tpl.name}` : `轻游${tpl.name}`;
+    const gbOrMb = mb >= 1024 && mb % 1024 === 0 ? `${mb / 1024}G` : `${mb}M`;
+    const codePart = reg && reg.code ? reg.code.toUpperCase() : "PACK";
+    remoteCreateForm.codeSuffix = `${codePart}-${tpl.validityDays || 7}D-${gbOrMb}`.slice(0, 20);
+  }
+}
+
+function toggleRemoteCreate() {
+  showRemoteCreate.value = !showRemoteCreate.value;
+  if (showRemoteCreate.value) prefillRemotePackageForm();
+}
+
+async function handleCreateRemotePackage() {
+  const product = products.value.find((p) => p.id === offeringForm.cardProductId);
+  if (!product) return;
+  remoteCreating.value = true;
+  try {
+    const res = await createSupplierRemotePackage(product.supplierId, {
+      codeSuffix: remoteCreateForm.codeSuffix.trim(),
+      name: remoteCreateForm.name.trim(),
+      dataMb: remoteCreateForm.dataMb,
+      validityDays: remoteCreateForm.validityDays,
+      regionId: offeringForm.regionId,
+    });
+    if (res && res.success && res.result) {
+      const created = res.result;
+      remotePackages.value = [created, ...remotePackages.value.filter((p) => p.packageCode !== created.packageCode)];
+      offeringForm.upstreamPackageCode = created.packageCode;
+      showRemoteCreate.value = false;
+      ElMessage.success(`远端流量包已创建：${created.packageCode}`);
+    }
+  } catch {
+    // 请求层已提示错误
+  } finally {
+    remoteCreating.value = false;
   }
 }
 
@@ -194,4 +366,12 @@ onMounted(loadTab);
 
 <style scoped>
 .liroam-hint { margin-left: 10px; font-size: 12px; line-height: 1.6; color: var(--el-text-color-secondary); }
+.liroam-remote-create-box {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+}
 </style>

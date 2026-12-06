@@ -443,6 +443,60 @@ class CardControllersTest {
         refused(manager.perform(get("/manager/liroam/cards/settings/shipping")), "请先登录");
     }
 
+    @Test
+    void managerSyncsPoolFromUpstreamIdempotentlyAndRejectsUnsupportedSupplier() throws Exception {
+        String iccid1 = h.upstreamA.idleIccid();
+        String iccid2 = h.upstreamA.idleIccid();
+        h.capsA.catalogPort(new com.liroam.supplier.spi.SupplierCatalogPort() {
+            @Override
+            public CatalogCapabilities catalogCapabilities() {
+                return new CatalogCapabilities(true, true, true, true, List.of("svcCode"));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<List<RemotePackage>> listPackages() {
+                return com.liroam.supplier.spi.Outcome.ok(List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<List<RemoteProfileOption>> listProfileOptions() {
+                return com.liroam.supplier.spi.Outcome.ok(List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "not used");
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<List<RemoteIdleCard>> listIdleCards() {
+                return com.liroam.supplier.spi.Outcome.ok(List.of(
+                        new RemoteIdleCard(iccid1, "PHYSICAL", "45407_D"),
+                        new RemoteIdleCard(iccid2, "PHYSICAL", "45407_D")));
+            }
+        });
+
+        // First sync imports 2 cards
+        ok(manager.perform(post("/manager/liroam/cards/pool/sync-upstream")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"supplierId\":" + c.supplierA + ",\"cardProductId\":" + c.productA + ",\"form\":\"PHYSICAL\"}")))
+                .andExpect(jsonPath("$.result.imported").value(2))
+                .andExpect(jsonPath("$.result.duplicates").value(0));
+
+        // Second sync skips both as duplicates (idempotent!)
+        ok(manager.perform(post("/manager/liroam/cards/pool/sync-upstream")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"supplierId\":" + c.supplierA + ",\"cardProductId\":" + c.productA + ",\"form\":\"PHYSICAL\"}")))
+                .andExpect(jsonPath("$.result.imported").value(0))
+                .andExpect(jsonPath("$.result.duplicates").value(2));
+
+        // Supplier B does not support pool / upstream sync
+        refused(manager.perform(post("/manager/liroam/cards/pool/sync-upstream")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"supplierId\":" + c.supplierB + ",\"cardProductId\":" + c.productB + ",\"form\":\"ESIM\"}")),
+                "该供应商不是卡池模式");
+    }
+
     /** 查不到轨迹的来源（壳插件未配置或快递接口无数据时的样子）。 */
     static final class SilentCourier implements CourierTracking {
 

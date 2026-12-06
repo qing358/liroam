@@ -68,9 +68,9 @@
               <el-tag size="small" type="warning" class="mr_10">控制流量额度与天数</el-tag>
               在上游控台 Data Package 配置数据流量配额（MB/GB）与有效天数，生成带客户前缀的 packCode；语音和短信不在流量包里定义，而是由 svcCode 开启权限后按实际话单（CDR）计费。
             </el-descriptions-item>
-            <el-descriptions-item label="4. 轻游模板与映射双码绑定">
-              <el-tag size="small" type="success" class="mr_10">packCode + svcCode</el-tag>
-              在轻游后台套餐模板自由组合流量 GB、语音分钟与短信条数；新增基础套餐映射时同时填入上游套餐码（packCode）与上游服务配置码（svcCode），开卡时系统自动将双码一并下发上游。
+            <el-descriptions-item label="4. 轻游模板与映射双码绑定（多供应商隔离）">
+              <el-tag size="small" type="success" class="mr_10">下拉选包 + 在线新建</el-tag>
+              系统采用多供应商隔离架构：选择已对接远端目录的供应商（如 SUP_A）时，在套餐映射弹窗可直接下拉选择上游实时 packCode 与 svcCode，或点击在线新建上游流量包一键生成；选择未接远端目录的供应商（如 SUP_B）时自动平滑回退为手动输入框，多供应商互不干扰。
             </el-descriptions-item>
           </el-descriptions>
 
@@ -345,8 +345,8 @@ const listingSteps = [
     no: 3,
     title: "建套餐映射（绑 packCode 与 svcCode）",
     fields:
-      "在套餐模板与映射中将供应商、卡产品、使用区域（或跨国区域组）、套餐模板绑定，填入上游真实流量包编码（packCode，如 imgint-xxx）及可选的上游服务配置码（svcCode，如 500 纯 4G、501 纯 5G 或开通了指定国家语音短信的 svcCode）。",
-    pitfall: "packCode 填错会导致自动开卡失败转人工待办；若卖含语音短信套餐却未填开启语音短信的 svcCode 或误用 45407_D 纯数据卡，买家将无法拨打电话和收发短信。",
+      "在套餐模板与映射中选定卡产品后，系统按供应商自动探测远端能力：支持远端目录的供应商可直接下拉选择上游流量包（packCode）与上游服务配置码（svcCode），也可点击在线新建上游流量包直接在本系统生成远端流量包并自动回填。",
+    pitfall: "packCode 填错会导致自动开卡失败转人工待办；若卖含语音短信套餐却未选开启语音短信的 svcCode 或误用 45407_D 纯数据卡，买家将无法拨打电话和收发短信。",
     actions: [
       { label: "套餐模板与映射", route: "liroamPlanOfferings" },
       { label: "卡产品与资费", route: "liroamCardProducts" },
@@ -373,9 +373,9 @@ const listingSteps = [
   },
   {
     no: 6,
-    title: "导入卡池或激活码并验证可售",
+    title: "同步或导入卡池并验证可售",
     fields:
-      "打开卡台账，按卡形态点击导入卡池 CSV（录入上游 Idle 状态的 ICCID 与 IMSI）或导入激活码 CSV（录入 eSIM 的 LPA 激活串）；导完后前往新买家站或小程序确认商品正常展示可下单。",
+      "打开卡台账，优先点击从上游同步空卡（系统直连上游门户拉取未激活 Idle 空卡并按 ICCID 哈希幂等去重入池），也可点击导入卡池 CSV 或导入激活码 CSV；入池后前往新买家站或小程序确认商品正常展示可下单。",
     pitfall: "若只上架了 SKU 但卡池与激活码库存为 0，买家付款后无法自动分配卡号，会触发缺货待办告警。",
     actions: [{ label: "卡台账", route: "liroamCards" }],
   },
@@ -492,15 +492,15 @@ const upstreamConsoleRows = [
     menuName: "数据流量包",
     urlPath: "mvne-oss.quadcell.com/data-package",
     upstreamCheck: "查看或新建上游流量包，复制带客户前缀的完整流量包编码（如 imgint-xxx），核对流量额度（MB）、有效天数模式（自然天或 24 小时制）与覆盖地区群组。",
-    liroamSync: "将上游流量包编码原样粘贴到轻游后台套餐映射的上游套餐码（packCode）字段；注意语音和短信额度不在 packCode 中定义，由轻游套餐模板展示并通过上游 CDR 话单核算成本。",
+    liroamSync: "日常无需登录上游门户：在轻游后台套餐映射弹窗可直接下拉选择远端已有流量包，或点击在线新建上游流量包一键创建并自动回填 packCode；语音和短信额度不在 packCode 中定义，由轻游套餐模板展示并通过上游 CDR 话单核算成本。",
     route: "liroamPlanOfferings",
     routeLabel: "套餐模板与映射",
   },
   {
     menuName: "IMSI 库存",
     urlPath: "mvne-oss.quadcell.com/imsi-inventory",
-    upstreamCheck: "按状态筛选 Idle（空闲）的号卡批次，核对 ICCID、IMSI 与号段归属，导出可用空卡清单。",
-    liroamSync: "将导出的 Idle 状态卡清单整理为 CSV，在轻游后台卡台账点击导入卡池 CSV 入库，严禁把已在用的卡当空卡重复导入。",
+    upstreamCheck: "按状态筛选 Idle（空闲）的号卡批次，核对 ICCID、IMSI 与号段归属，查看可用空卡清单。",
+    liroamSync: "日常在轻游后台卡台账直接点击从上游同步空卡即可自动拉取 Idle 空卡并幂等去重入池（已入库的卡自动跳过不覆盖），也支持传统的导入卡池 CSV 批量入库。",
     route: "liroamCards",
     routeLabel: "卡台账",
   },

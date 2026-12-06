@@ -398,6 +398,69 @@ class QuadcellAdapterTest {
         assertThat(UPSTREAM.requests()).hasSize(calls);
     }
 
+    @Test
+    void catalogListsServiceProfilesAndDataPackagesFromOpenApi() {
+        UPSTREAM.properties().setOssPassword(null);
+        var catalog = adapter.catalog().orElseThrow();
+
+        var caps = catalog.catalogCapabilities();
+        assertThat(caps.canListPackages()).isTrue();
+        assertThat(caps.canListProfileOptions()).isTrue();
+        assertThat(caps.canCreatePackage()).as("未配 OSS 门户密码时不可在线建包").isFalse();
+        assertThat(caps.canSyncIdleCards()).as("未配 OSS 门户密码时不可同步空卡").isFalse();
+        assertThat(caps.optionKeys()).containsExactly("svcCode");
+
+        var profiles = ok(catalog.listProfileOptions());
+        assertThat(profiles).hasSize(2);
+        assertThat(profiles.getFirst().optionKey()).isEqualTo("svcCode");
+        assertThat(profiles.getFirst().code()).isEqualTo("500");
+        assertThat(profiles.getFirst().name()).isEqualTo("DataOnly(4G)");
+        assertThat(profiles.getFirst().services()).containsExactly("data");
+        assertThat(profiles.getFirst().resTypes()).containsExactly("45407_D");
+
+        var packages = ok(catalog.listPackages());
+        assertThat(packages).hasSize(2);
+        assertThat(packages.get(0).packageCode()).isEqualTo(BASE_PACK);
+        assertThat(packages.get(0).dataMb()).isEqualTo(3072);
+        assertThat(packages.get(0).validityDays()).isEqualTo(7);
+        assertThat(packages.get(0).areaCodes()).containsExactly("HK");
+        assertThat(packages.get(1).packageCode()).isEqualTo(TOPUP_PACK);
+        assertThat(packages.get(1).dataMb()).isEqualTo(100);
+        assertThat(packages.get(1).validityDays()).isEqualTo(1);
+        assertThat(packages.get(1).areaCodes()).containsExactly("JP");
+    }
+
+    @Test
+    void catalogPortalCreatesDataPackageAndSyncsIdleCardsWithSessionCookie() {
+        UPSTREAM.properties().setOssUrl(UPSTREAM.liveOssUrl());
+        UPSTREAM.properties().setOssWebId("imgint");
+        UPSTREAM.properties().setOssLoginId("imgint-admin");
+        UPSTREAM.properties().setOssPassword("stub-oss-pass");
+        adapter = new QuadcellAdapter(UPSTREAM.properties());
+        var catalog = adapter.catalog().orElseThrow();
+
+        assertThat(catalog.catalogCapabilities().canCreatePackage()).isTrue();
+        assertThat(catalog.catalogCapabilities().canSyncIdleCards()).isTrue();
+
+        var created = ok(catalog.createPackage(new com.liroam.supplier.spi.SupplierCatalogPort.CreatePackageSpec(
+                "SG-MY-3D-2G", "新马3天2GB", 2048, 3, java.util.List.of("sg", "my"))));
+        assertThat(created.packageCode()).isEqualTo("imgint-SG-MY-3D-2G");
+        assertThat(created.name()).isEqualTo("新马3天2GB");
+        assertThat(created.dataMb()).isEqualTo(2048);
+        assertThat(created.validityDays()).isEqualTo(3);
+        assertThat(created.areaCodes()).containsExactly("SG", "MY");
+
+        String idlePhysical = UPSTREAM.idleIccid(); // ends with 1 -> sType 1 -> PHYSICAL
+        String idleEsim = UPSTREAM.idleIccid();     // ends with 2 -> sType 2 -> ESIM
+        String usedCard = UPSTREAM.idleIccid();
+        ok(provision(usedCard, null));              // status becomes 3 (Provisioned), not idle!
+
+        var idleCards = ok(catalog.listIdleCards());
+        assertThat(idleCards).extracting(com.liroam.supplier.spi.SupplierCatalogPort.RemoteIdleCard::iccid)
+                .containsExactlyInAnyOrder(idlePhysical, idleEsim)
+                .doesNotContain(usedCard);
+    }
+
     private static String resource(String name) throws IOException {
         try (InputStream in = QuadcellAdapterTest.class.getClassLoader().getResourceAsStream(name)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

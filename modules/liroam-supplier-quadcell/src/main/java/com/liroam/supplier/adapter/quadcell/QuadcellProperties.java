@@ -16,10 +16,21 @@ public class QuadcellProperties {
     /** Open API §2：文档只有这一个地址（正式网址），测试 key 也打这里。 */
     public static final String OFFICIAL_BASE_URL = "https://mvne-api.quadcell.com:8443/open-api/1.0";
 
+    /** MVNE-OSS 门户默认地址（用于在线直建流量包、拉取未激活空闲卡）。 */
+    public static final String OFFICIAL_OSS_URL = "https://mvne-oss.quadcell.com";
+
     /** 有值才装配适配器；为空时启用了该供应商的进程会因缺适配器启动失败。 */
     private String apiKey;
 
     private String baseUrl = OFFICIAL_BASE_URL;
+
+    private String ossUrl = envOrDefault("LIROAM_QUADCELL_OSS_URL", OFFICIAL_OSS_URL);
+
+    private String ossWebId = envOrDefault("LIROAM_QUADCELL_OSS_WEB_ID", "imgint");
+
+    private String ossLoginId = envOrDefault("LIROAM_QUADCELL_OSS_LOGIN_ID", "imgint-admin");
+
+    private String ossPassword = envOrDefault("LIROAM_QUADCELL_OSS_PASSWORD", null);
 
     private Duration connectTimeout = Duration.ofSeconds(5);
 
@@ -124,5 +135,49 @@ public class QuadcellProperties {
 
     public void setProxyPort(Integer proxyPort) {
         this.proxyPort = proxyPort;
+    }
+
+    public String getOssUrl() {
+        return ossUrl;
+    }
+
+    public void setOssUrl(String ossUrl) {
+        this.ossUrl = ossUrl;
+    }
+
+    public String getOssWebId() {
+        return ossWebId;
+    }
+
+    public void setOssWebId(String ossWebId) {
+        this.ossWebId = ossWebId;
+    }
+
+    public String getOssLoginId() {
+        return ossLoginId;
+    }
+
+    public void setOssLoginId(String ossLoginId) {
+        this.ossLoginId = ossLoginId;
+    }
+
+    public String getOssPassword() {
+        return ossPassword;
+    }
+
+    public void setOssPassword(String ossPassword) {
+        this.ossPassword = ossPassword;
+    }
+
+    public boolean hasOssCredentials() {
+        return ossUrl != null && !ossUrl.isBlank()
+                && ossWebId != null && !ossWebId.isBlank()
+                && ossLoginId != null && !ossLoginId.isBlank()
+                && ossPassword != null && !ossPassword.isBlank();
+    }
+
+    private static String envOrDefault(String key, String fallback) {
+        String val = System.getenv(key);
+        return (val != null && !val.isBlank()) ? val.trim() : fallback;
     }
 }

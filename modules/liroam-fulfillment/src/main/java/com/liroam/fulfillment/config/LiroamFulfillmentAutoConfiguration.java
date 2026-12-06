@@ -152,8 +152,10 @@ public class LiroamFulfillmentAutoConfiguration {
 
     @Bean
     CardPool liroamCardPool(TransactionTemplate liroamFulfillmentTx, JdbcClient liroamJdbcClient, PoolItems liroamPoolItems,
-            SensitiveCipher liroamSensitiveCipher, AuditLog liroamAuditLog) {
-        return new CardPool(liroamFulfillmentTx, liroamJdbcClient, liroamPoolItems, liroamSensitiveCipher, liroamAuditLog);
+            SensitiveCipher liroamSensitiveCipher, AuditLog liroamAuditLog,
+            SupplierDirectory liroamSupplierDirectory, SupplierAdapterRegistry liroamSupplierAdapterRegistry) {
+        return new CardPool(liroamFulfillmentTx, liroamJdbcClient, liroamPoolItems, liroamSensitiveCipher, liroamAuditLog,
+                liroamSupplierDirectory, liroamSupplierAdapterRegistry);
     }
 
     @Bean

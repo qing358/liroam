@@ -102,6 +102,30 @@ public class CatalogManagerController {
         return ApiResult.ok(admin.createOffering(body, operator));
     }
 
+    @GetMapping("/suppliers/{supplierId}/upstream-capabilities")
+    public ApiResult<com.liroam.supplier.spi.SupplierCatalogPort.CatalogCapabilities> upstreamCapabilities(@PathVariable long supplierId) {
+        actor.requireOperator();
+        return ApiResult.ok(admin.upstreamCapabilities(supplierId));
+    }
+
+    @GetMapping("/suppliers/{supplierId}/remote-packages")
+    public ApiResult<List<com.liroam.supplier.spi.SupplierCatalogPort.RemotePackage>> remotePackages(@PathVariable long supplierId) {
+        actor.requireOperator();
+        return ApiResult.ok(admin.remotePackages(supplierId));
+    }
+
+    @GetMapping("/suppliers/{supplierId}/remote-profile-options")
+    public ApiResult<List<com.liroam.supplier.spi.SupplierCatalogPort.RemoteProfileOption>> remoteProfileOptions(@PathVariable long supplierId) {
+        actor.requireOperator();
+        return ApiResult.ok(admin.remoteProfileOptions(supplierId));
+    }
+
+    @PostMapping("/suppliers/{supplierId}/remote-packages")
+    public ApiResult<com.liroam.supplier.spi.SupplierCatalogPort.RemotePackage> createRemotePackage(
+            @PathVariable long supplierId, @RequestBody CatalogAdmin.CreateRemotePackageRequest body) {
+        return ApiResult.ok(admin.createRemotePackage(supplierId, body, actor.requireOperator()));
+    }
+
     @GetMapping("/skus")
     public ApiResult<List<SkuRow>> skus() {
         actor.requireOperator();

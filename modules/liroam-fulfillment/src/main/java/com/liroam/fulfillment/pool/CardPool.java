@@ -13,6 +13,8 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionOperations;
 
+import com.liroam.catalog.SupplierAdapterRegistry;
+import com.liroam.catalog.SupplierDirectory;
 import com.liroam.common.audit.AuditLog;
 import com.liroam.common.crypto.SensitiveCipher;
 import com.liroam.common.crypto.SensitiveCipher.Sealed;
@@ -48,18 +50,60 @@ public class CardPool {
     private final PoolItems items;
     private final SensitiveCipher cipher;
     private final AuditLog audit;
+    private final SupplierDirectory suppliers;
+    private final SupplierAdapterRegistry adapters;
 
     public CardPool(TransactionOperations tx, JdbcClient jdbc, PoolItems items, SensitiveCipher cipher, AuditLog audit) {
+        this(tx, jdbc, items, cipher, audit, null, null);
+    }
+
+    public CardPool(TransactionOperations tx, JdbcClient jdbc, PoolItems items, SensitiveCipher cipher, AuditLog audit,
+            SupplierDirectory suppliers, SupplierAdapterRegistry adapters) {
         this.tx = tx;
         this.jdbc = jdbc;
         this.items = items;
         this.cipher = cipher;
         this.audit = audit;
+        this.suppliers = suppliers;
+        this.adapters = adapters;
+    }
+
+    public ImportReport syncFromUpstream(long supplierId, long cardProductId, String form, String actor) {
+        String poolForm = poolForm(supplierId, cardProductId, form);
+        if (suppliers == null || adapters == null) {
+            throw new UserFacingException("未装配供应商目录或适配器");
+        }
+        var supplier = suppliers.find(supplierId).orElseThrow(() -> new UserFacingException("供应商不存在"));
+        var adapter = adapters.find(supplier.adapterKey())
+                .orElseThrow(() -> new UserFacingException("供应商适配器未装配：" + supplier.adapterKey()));
+        if (adapter.capabilities().inventoryMode() != com.liroam.supplier.spi.SupplierCapabilities.InventoryMode.POOL_REQUIRED) {
+            throw new UserFacingException("该供应商不是卡池模式");
+        }
+        var port = adapter.catalog()
+                .filter(p -> p.catalogCapabilities().canSyncIdleCards())
+                .orElseThrow(() -> new UserFacingException("该供应商不支持从上游同步空卡，请使用 CSV 导入"));
+        var outcome = port.listIdleCards();
+        if (!(outcome instanceof com.liroam.supplier.spi.Outcome.Ok<List<com.liroam.supplier.spi.SupplierCatalogPort.RemoteIdleCard>>(var remoteCards))) {
+            String reason = outcome instanceof com.liroam.supplier.spi.Outcome.Rejected<?> r ? r.message()
+                    : outcome instanceof com.liroam.supplier.spi.Outcome.Retryable<?> rt ? rt.reason()
+                    : outcome instanceof com.liroam.supplier.spi.Outcome.Unknown<?> u ? u.reason()
+                    : "未知错误";
+            throw new UserFacingException("拉取上游空闲卡失败：" + reason);
+        }
+        List<PoolItemRow> rows = remoteCards.stream()
+                .filter(c -> c.form() == null || c.form().isBlank() || c.form().equalsIgnoreCase(poolForm))
+                .map(c -> new PoolItemRow(c.iccid(), null))
+                .toList();
+        return importItemsWithAction(supplierId, cardProductId, poolForm, rows, actor, "POOL_SYNC_UPSTREAM");
     }
 
     /** @param form 池卡形态（实体卡库存为 PHYSICAL）；null = 卡产品允许形态里 eSIM 优先 */
     public ImportReport importItems(long supplierId, long cardProductId, String form, List<PoolItemRow> rows, String actor) {
         String poolForm = poolForm(supplierId, cardProductId, form);
+        return importItemsWithAction(supplierId, cardProductId, poolForm, rows, actor, "POOL_IMPORT");
+    }
+
+    private ImportReport importItemsWithAction(long supplierId, long cardProductId, String poolForm, List<PoolItemRow> rows, String actor, String auditAction) {
         return tx.execute(status -> {
             int imported = 0;
             int duplicates = 0;
@@ -83,7 +127,7 @@ public class CardPool {
                 items.insert(supplierId, cardProductId, poolForm, sealedIccid, hash, SensitiveCipher.last4(iccid), credential, null);
                 imported++;
             }
-            audit.record(actor, "POOL_IMPORT", "CARD_PRODUCT", Long.toString(cardProductId), null,
+            audit.record(actor, auditAction, "CARD_PRODUCT", Long.toString(cardProductId), null,
                     "{\"imported\":" + imported + ",\"duplicates\":" + duplicates + ",\"invalid\":" + invalid.size() + "}");
             return new ImportReport(imported, duplicates, invalid);
         });

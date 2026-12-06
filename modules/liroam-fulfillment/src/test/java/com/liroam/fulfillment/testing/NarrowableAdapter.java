@@ -23,6 +23,7 @@ public final class NarrowableAdapter implements SupplierAdapter {
 
     private final SupplierAdapter delegate;
     private volatile Set<StatusOp> statusOps;
+    private volatile com.liroam.supplier.spi.SupplierCatalogPort catalogPort;
 
     NarrowableAdapter(SupplierAdapter delegate) {
         this.delegate = delegate;
@@ -32,8 +33,18 @@ public final class NarrowableAdapter implements SupplierAdapter {
         this.statusOps = ops;
     }
 
+    public void catalogPort(com.liroam.supplier.spi.SupplierCatalogPort port) {
+        this.catalogPort = port;
+    }
+
     void reset() {
         this.statusOps = null;
+        this.catalogPort = null;
+    }
+
+    @Override
+    public java.util.Optional<com.liroam.supplier.spi.SupplierCatalogPort> catalog() {
+        return catalogPort != null ? java.util.Optional.of(catalogPort) : delegate.catalog();
     }
 
     @Override

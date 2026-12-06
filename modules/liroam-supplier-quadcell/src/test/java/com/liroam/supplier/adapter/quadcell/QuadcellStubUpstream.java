@@ -64,8 +64,10 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
     private final HttpServer server;
     private final QuadcellProperties properties;
     private final String liveBaseUrl;
+    private final String liveOssUrl;
     private final Map<String, Profile> profiles = new ConcurrentHashMap<>();
     private final List<Recorded> requests = new CopyOnWriteArrayList<>();
+    private final List<ObjectNode> customDataPackages = new CopyOnWriteArrayList<>();
     private final AtomicReference<Failure> nextFailure = new AtomicReference<>();
     private final AtomicReference<Scripted> nextScripted = new AtomicReference<>();
     private final AtomicLong seq = new AtomicLong();
@@ -73,8 +75,13 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
     private QuadcellStubUpstream(HttpServer server, QuadcellProperties properties) {
         this.server = server;
         this.properties = properties;
-        this.liveBaseUrl = "http://127.0.0.1:" + server.getAddress().getPort() + PREFIX;
+        this.liveOssUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        this.liveBaseUrl = this.liveOssUrl + PREFIX;
         properties.setBaseUrl(liveBaseUrl);
+    }
+
+    public String liveOssUrl() {
+        return liveOssUrl;
     }
 
     public static QuadcellStubUpstream start() {
@@ -135,6 +142,7 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
     public void reset() {
         profiles.clear();
         requests.clear();
+        customDataPackages.clear();
         nextFailure.set(null);
         nextScripted.set(null);
         properties.setBaseUrl(liveBaseUrl);
@@ -219,6 +227,10 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
             send(ex, scripted.status(), scripted.body());
             return;
         }
+        if (path.equals("/login") || path.equals("/data-package") || path.equals("/sim-info")) {
+            handleOssPortal(ex, path, headers, body);
+            return;
+        }
         if (!API_KEY.equals(headers.get("x-api-key"))) {
             send(ex, 401, "");
             return;
@@ -259,6 +271,12 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
     }
 
     private Reply route(String method, String path, String body) {
+        if ("GET".equals(method) && (PREFIX + "/service-profiles").equals(path)) {
+            return new Reply(200, serviceProfilesJson());
+        }
+        if ("GET".equals(method) && (PREFIX + "/data-packages").equals(path)) {
+            return new Reply(200, dataPackagesJson());
+        }
         Matcher m = ROUTE.matcher(path);
         if (!m.matches()) {
             return new Reply(404, "");
@@ -365,6 +383,108 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
         ArrayNode packs = d.putArray("packs");
         new ArrayList<>(p.packs).forEach(pack -> packs.add(pack.deepCopy()));
         return d.toString();
+    }
+
+    private String serviceProfilesJson() {
+        return """
+                {"page":0,"pageSize":50,"ttlPage":1,"ttlRec":2,"datas":[
+                  {"code":"500","name":"DataOnly(4G)","resTypes":["45407_D"],"services":["data"],"areaCodes":["ALL"]},
+                  {"code":"501","name":"DataOnly(5G)","resTypes":["45407_D"],"services":["data"],"areaCodes":["ALL"]}
+                ]}""";
+    }
+
+    private String dataPackagesJson() {
+        ObjectNode root = JSON.createObjectNode().put("page", 0).put("pageSize", 50).put("ttlPage", 1);
+        ArrayNode datas = root.putArray("datas");
+        ObjectNode p1 = datas.addObject().put("code", BASE_PACK).put("name", "香港3GB套餐");
+        p1.putArray("areaCodes").add("HK");
+        p1.putObject("quota").put("value", 3).put("unit", "GB");
+        p1.putObject("validity").put("type", 1).put("period", 7).put("unit", "天").put("mode", 1);
+        ObjectNode p2 = datas.addObject().put("code", TOPUP_PACK).put("name", "日本100MB测试包");
+        p2.putArray("areaCodes").add("JP");
+        p2.putObject("quota").put("value", 100).put("unit", "MB");
+        p2.putObject("validity").put("type", 1).put("period", 1).put("unit", "天").put("mode", 1);
+        customDataPackages.forEach(pkg -> datas.add(pkg.deepCopy()));
+        root.put("ttlRec", datas.size());
+        return root.toString();
+    }
+
+    private void handleOssPortal(HttpExchange ex, String path, Map<String, String> headers, String body) throws IOException {
+        if ("/login".equals(path)) {
+            if (body.contains("imgint") && body.contains("imgint-admin") && body.contains("stub-oss-pass")) {
+                ex.getResponseHeaders().add("Set-Cookie", "auth=stub-session-token; Path=/; HttpOnly");
+                sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:{\"success\":true,\"isReLogin\":false}\n");
+            } else {
+                sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:{\"success\":false,\"errors\":[\"Invalid credentials\"]}\n");
+            }
+            return;
+        }
+        String cookie = headers.getOrDefault("cookie", "");
+        if (!cookie.contains("auth=stub-session-token")) {
+            sendFlight(ex, 401, "0:{\"a\":\"$@1\"}\n1:{\"errors\":[\"Unauthorized\"]}\n");
+            return;
+        }
+        if ("/data-package".equals(path)) {
+            // Parse first line or multipart JSON for state object J
+            Matcher codeMatch = Pattern.compile("\"code\":\"([^\"]+)\"").matcher(body);
+            Matcher nameMatch = Pattern.compile("name=\"_2_name\"\\r?\\n\\r?\\n([^\\r\\n]+)").matcher(body);
+            Matcher quotaMatch = Pattern.compile("\"quota\":\"?([0-9.]+)\"?").matcher(body);
+            Matcher unitMatch = Pattern.compile("\"quotaUnit\":(\\d+)").matcher(body);
+            Matcher vPrdMatch = Pattern.compile("\"vPrd\":\"?(\\d+)\"?").matcher(body);
+            Matcher areasMatch = Pattern.compile("\"areaCodes\":\\[([^\\]]+)\\]").matcher(body);
+            String suffix = codeMatch.find() ? codeMatch.group(1) : "NEW";
+            String fullCode = suffix.startsWith("imgint-") ? suffix : "imgint-" + suffix;
+            String name = nameMatch.find() ? nameMatch.group(1).trim() : fullCode;
+            double qVal = quotaMatch.find() ? Double.parseDouble(quotaMatch.group(1)) : 100;
+            int qUnit = unitMatch.find() ? Integer.parseInt(unitMatch.group(1)) : 2;
+            int days = vPrdMatch.find() ? Integer.parseInt(vPrdMatch.group(1)) : 1;
+            ObjectNode created = JSON.createObjectNode().put("code", fullCode).put("name", name);
+            ArrayNode areas = created.putArray("areaCodes");
+            if (areasMatch.find()) {
+                for (String raw : areasMatch.group(1).split(",")) {
+                    String c = raw.replace("\"", "").trim().toUpperCase();
+                    if (!c.isEmpty()) areas.add(c);
+                }
+            }
+            created.putObject("quota").put("value", qVal).put("unit", qUnit == 3 ? "GB" : "MB");
+            created.putObject("validity").put("type", 1).put("period", days).put("unit", "天").put("mode", 1);
+            customDataPackages.add(created);
+            sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:{\"success\":true,\"data\":{\"code\":\"" + fullCode + "\"}}\n");
+            return;
+        }
+        if ("/sim-info".equals(path)) {
+            ArrayNode datas = JSON.createArrayNode();
+            profiles.forEach((iccid, p) -> {
+                // In OSS Portal, status=1 means Assigned/Idle (not yet subscribed), status=3 means Provisioned
+                int ossStatus = p.status == 2 ? 1 : p.status;
+                if (body.contains("\"status\":\"1\"") && ossStatus != 1) {
+                    return;
+                }
+                ObjectNode item = datas.addObject();
+                item.put("iccid", iccid);
+                item.put("imsi", "454070059" + iccid.substring(iccid.length() - 6));
+                item.put("pvrLbl", "45407_D");
+                item.put("sType", iccid.endsWith("2") ? 2 : 1);
+                item.put("status", ossStatus);
+            });
+            ObjectNode resp = JSON.createObjectNode();
+            resp.putObject("data").put("page", 0).put("pageSize", 100).put("ttlPage", 1).put("ttlRec", datas.size()).set("datas", datas);
+            sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:" + resp.toString() + "\n");
+            return;
+        }
+        sendFlight(ex, 404, "");
+    }
+
+    private static void sendFlight(HttpExchange ex, int status, String body) throws IOException {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        ex.getResponseHeaders().add("Content-Type", "text/x-component; charset=utf-8");
+        ex.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
+        if (bytes.length > 0) {
+            try (OutputStream out = ex.getResponseBody()) {
+                out.write(bytes);
+            }
+        }
+        ex.close();
     }
 
     static String error(int code, String field, String msg, String path) {

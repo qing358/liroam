@@ -23,6 +23,7 @@
       <div class="mb_10">
         <el-button type="primary" @click="credentialImportVisible = true">导入激活码 CSV</el-button>
         <el-button @click="poolImportVisible = true">导入卡池 CSV</el-button>
+        <el-button type="primary" plain @click="openPoolSync">从上游同步空卡</el-button>
         <el-button @click="openShippingSettings">发货设置</el-button>
       </div>
       <el-table v-loading="loading" border :data="data" style="width: 100%">
@@ -217,6 +218,40 @@
         </el-select>
       </el-form-item>
     </FileImportDialog>
+
+    <el-dialog v-model="poolSyncVisible" title="从上游同步空卡入池" width="540px">
+      <el-form label-width="100px">
+        <el-form-item label="卡产品" required>
+          <el-select v-model="poolSyncForm.cardProductId" filterable placeholder="选择目标供应商与卡产品" style="width: 100%">
+            <el-option
+              v-for="p in catalogProducts"
+              :key="p.id"
+              :label="`${p.supplierCode} - ${p.name}（ID: ${p.id}）`"
+              :value="p.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="卡形态" required>
+          <el-select v-model="poolSyncForm.form" style="width: 100%">
+            <el-option v-for="item in CARD_FORMS" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <div class="liroam-hint">
+          系统将直连所选供应商远端门户拉取未开订空闲卡（Idle），按加密 ICCID 哈希自动幂等去重入库；已在池内或已出卡的卡号自动跳过，不会重复导入或覆盖。
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="poolSyncVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :disabled="!poolSyncForm.cardProductId || !poolSyncForm.form"
+          :loading="poolSyncSaving"
+          @click="handlePoolSync"
+        >
+          开始同步
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -225,8 +260,9 @@ import { onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
-  getCard, getCardTracking, getShippingSettings, importCredentials, importPool, listCards, listLogistics, reviewCardKyc, saveCardCredential, saveCardShipment,
-  saveShippingSettings as saveShippingSettingsApi,
+  getCard, getCardTracking, getShippingSettings, importCredentials, importPool, listCards, listCatalogCardProducts,
+  listLogistics, reviewCardKyc, saveCardCredential, saveCardShipment,
+  saveShippingSettings as saveShippingSettingsApi, syncPoolFromUpstream,
 } from "@/api/liroam";
 import { CARD_FORMS, CARD_STATUSES, cardActions, cardFormText, listOf, pageOf, pick } from "@/utils/liroam";
 import FileImportDialog from "../components/FileImportDialog.vue";
@@ -273,6 +309,51 @@ const credentialSaving = ref(false);
 const credentialImportVisible = ref(false);
 const poolImportVisible = ref(false);
 const poolForm = reactive({ supplierId: "", cardProductId: "", form: "" });
+
+const poolSyncVisible = ref(false);
+const poolSyncSaving = ref(false);
+const catalogProducts = ref([]);
+const poolSyncForm = reactive({ cardProductId: null, form: "PHYSICAL" });
+
+async function openPoolSync() {
+  poolSyncVisible.value = true;
+  if (!catalogProducts.value.length) {
+    try {
+      const res = await listCatalogCardProducts();
+      if (res && res.success) {
+        catalogProducts.value = listOf(res.result);
+        if (catalogProducts.value.length && !poolSyncForm.cardProductId) {
+          poolSyncForm.cardProductId = catalogProducts.value[0].id;
+        }
+      }
+    } catch {
+      // 请求层已提示错误
+    }
+  }
+}
+
+async function handlePoolSync() {
+  const product = catalogProducts.value.find((p) => p.id === poolSyncForm.cardProductId);
+  if (!product) return;
+  poolSyncSaving.value = true;
+  try {
+    const res = await syncPoolFromUpstream({
+      supplierId: product.supplierId,
+      cardProductId: product.id,
+      form: poolSyncForm.form,
+    });
+    if (res && res.success && res.result) {
+      const r = res.result;
+      ElMessage.success(`同步完成：新增入池 ${r.imported} 张，跳过重复 ${r.duplicates} 张`);
+      poolSyncVisible.value = false;
+      load();
+    }
+  } catch {
+    // 请求层已提示错误
+  } finally {
+    poolSyncSaving.value = false;
+  }
+}
 
 const shipmentVisible = ref(false);
 const shipmentCard = ref(null);

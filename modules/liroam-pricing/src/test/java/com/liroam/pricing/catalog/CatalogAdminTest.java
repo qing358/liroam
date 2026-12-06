@@ -238,4 +238,76 @@ class CatalogAdminTest {
         assertThat(f.jdbc.queryForObject("SELECT upstream_payload_json FROM lr_supplier_offering WHERE id = ?", String.class, withoutSvc))
                 .isNull();
     }
+
+    @Test
+    void supplierCatalogPortIsolatesBySupplierAndCreatesRemotePackage() {
+        long supB = f.supplier("SUP_B");
+        var createdHolder = new java.util.concurrent.atomic.AtomicReference<com.liroam.supplier.spi.SupplierCatalogPort.CreatePackageSpec>();
+        var stubPort = new com.liroam.supplier.spi.SupplierCatalogPort() {
+            @Override
+            public CatalogCapabilities catalogCapabilities() {
+                return new CatalogCapabilities(true, true, true, true, java.util.List.of("svcCode"));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemotePackage>> listPackages() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of(
+                        new RemotePackage("imgint-HK-1D-100M", "香港1天100M", 100, 1, java.util.List.of("HK"))));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemoteProfileOption>> listProfileOptions() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of(
+                        new RemoteProfileOption("svcCode", "501", "DataOnly(5G)", java.util.List.of("data"), java.util.List.of("45407_D"))));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
+                createdHolder.set(spec);
+                return com.liroam.supplier.spi.Outcome.ok(new RemotePackage(
+                        "imgint-" + spec.codeSuffix(), spec.name(), spec.dataMb(), spec.validityDays(), spec.areaCodes()));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemoteIdleCard>> listIdleCards() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of());
+            }
+        };
+        var adapterWithCatalog = org.mockito.Mockito.mock(com.liroam.supplier.spi.SupplierAdapter.class);
+        org.mockito.Mockito.when(adapterWithCatalog.catalog()).thenReturn(Optional.of(stubPort));
+        var adapterWithoutCatalog = org.mockito.Mockito.mock(com.liroam.supplier.spi.SupplierAdapter.class);
+        org.mockito.Mockito.when(adapterWithoutCatalog.catalog()).thenReturn(Optional.empty());
+
+        String keyA = f.jdbc.queryForObject("SELECT adapter_key FROM lr_supplier WHERE id = ?", String.class, c.supplier);
+        String keyB = f.jdbc.queryForObject("SELECT adapter_key FROM lr_supplier WHERE id = ?", String.class, supB);
+        var registry = new com.liroam.catalog.SupplierAdapterRegistry(
+                Map.of(keyA, adapterWithCatalog, keyB, adapterWithoutCatalog), java.util.Set.of(), true);
+        var adminWithAdapters = new CatalogAdmin(f.client, f.tx, f.bindings, f.prices,
+                id -> Optional.ofNullable(shell.get(id)), f.audit, new com.liroam.catalog.SupplierDirectory(f.client), registry);
+
+        // SUP_A supports remote catalog & package creation
+        assertThat(adminWithAdapters.upstreamCapabilities(c.supplier).canListPackages()).isTrue();
+        assertThat(adminWithAdapters.upstreamCapabilities(c.supplier).canCreatePackage()).isTrue();
+        assertThat(adminWithAdapters.remotePackages(c.supplier)).singleElement()
+                .extracting(com.liroam.supplier.spi.SupplierCatalogPort.RemotePackage::packageCode).isEqualTo("imgint-HK-1D-100M");
+        assertThat(adminWithAdapters.remoteProfileOptions(c.supplier)).singleElement()
+                .extracting(com.liroam.supplier.spi.SupplierCatalogPort.RemoteProfileOption::code).isEqualTo("501");
+
+        long group = f.regionGroup("JP_HK_G", "JP", "HK");
+        var created = adminWithAdapters.createRemotePackage(c.supplier,
+                new CatalogAdmin.CreateRemotePackageRequest("JPHK-7D-3G", "日港7天3GB", 3072, 7, null, group, null), "op1");
+        assertThat(created.packageCode()).isEqualTo("imgint-JPHK-7D-3G");
+        assertThat(createdHolder.get().areaCodes()).containsExactlyInAnyOrder("JP", "HK");
+        assertThat(f.count("SELECT COUNT(*) FROM lr_audit_log WHERE action = 'UPSTREAM_PACKAGE_CREATE'")).isEqualTo(1);
+
+        // SUP_B does not support remote catalog -> gracefully returns false / empty / friendly error
+        assertThat(adminWithAdapters.upstreamCapabilities(supB).canListPackages()).isFalse();
+        assertThat(adminWithAdapters.upstreamCapabilities(supB).canCreatePackage()).isFalse();
+        assertThat(adminWithAdapters.remotePackages(supB)).isEmpty();
+        assertThat(adminWithAdapters.remoteProfileOptions(supB)).isEmpty();
+        assertThatThrownBy(() -> adminWithAdapters.createRemotePackage(supB,
+                new CatalogAdmin.CreateRemotePackageRequest("X-1D-1G", "测试", 1024, 1, f.regionId("JP"), null, null), "op1"))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessage("该供应商不支持在后台直建上游流量包");
+    }
 }
