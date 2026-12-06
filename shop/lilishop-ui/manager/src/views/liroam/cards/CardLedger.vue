@@ -11,7 +11,9 @@
           </el-select>
         </el-form-item>
         <el-form-item label="供应商">
-          <el-input v-model="searchForm.supplierCode" placeholder="供应商编码" clearable style="width: 160px" />
+          <el-select v-model="searchForm.supplierCode" placeholder="全部供应商" clearable filterable style="width: 180px">
+            <el-option v-for="s in suppliers" :key="s.id" :label="supplierText(s)" :value="s.code" />
+          </el-select>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" class="search-btn" @click="handleSearch">搜索</el-button>
@@ -22,7 +24,7 @@
     <el-card>
       <div class="mb_10">
         <el-button type="primary" @click="credentialImportVisible = true">导入激活码 CSV</el-button>
-        <el-button @click="poolImportVisible = true">导入卡池 CSV</el-button>
+        <el-button @click="openPoolImport">导入卡池 CSV</el-button>
         <el-button type="primary" plain @click="openPoolSync">从上游同步空卡</el-button>
         <el-button @click="openShippingSettings">发货设置</el-button>
       </div>
@@ -74,7 +76,7 @@
         <template v-if="detail">
           <el-descriptions :column="2" border>
             <el-descriptions-item v-for="field in DETAIL_FIELDS" :key="field.key" :label="field.label">
-              {{ field.format ? field.format(detail) : pick(detail, ...field.keys) || "—" }}
+              {{ field.format ? field.format(detail) : pick(detail, ...field.keys) || "-" }}
             </el-descriptions-item>
           </el-descriptions>
           <h4 class="liroam-section-title">套餐</h4>
@@ -85,15 +87,15 @@
             </el-table-column>
             <el-table-column prop="remainingText" label="流量剩余" min-width="100" />
             <el-table-column label="语音" min-width="130">
-              <template #default="{ row }">{{ row.voiceUsageText || row.voiceRemainingText || "—" }}</template>
+              <template #default="{ row }">{{ row.voiceUsageText || row.voiceRemainingText || "-" }}</template>
             </el-table-column>
             <el-table-column label="短信" min-width="120">
-              <template #default="{ row }">{{ row.smsUsageText || row.smsRemainingText || "—" }}</template>
+              <template #default="{ row }">{{ row.smsUsageText || row.smsRemainingText || "-" }}</template>
             </el-table-column>
             <el-table-column prop="expiresText" label="到期" min-width="140" />
           </el-table>
           <template v-if="track">
-            <h4 class="liroam-section-title">物流 · {{ track.logisticsCompany }} {{ track.logisticsNo }}（{{ track.shippedText }} 寄出）</h4>
+            <h4 class="liroam-section-title">物流信息：{{ track.logisticsCompany }} {{ track.logisticsNo }}（{{ track.shippedText }} 寄出）</h4>
             <el-timeline v-if="listOf(track.events).length">
               <el-timeline-item v-for="(e, i) in track.events" :key="i" :timestamp="e.timeText" :type="i === 0 ? 'primary' : ''">{{ e.description }}</el-timeline-item>
             </el-timeline>
@@ -141,7 +143,7 @@
         <el-form-item label="运单号" required>
           <el-input v-model="shipmentForm.logisticsNo" placeholder="运单号" />
         </el-form-item>
-        <div class="liroam-hint">保存即视为该卡已交付；整单都交付后自动在订单上发货（同一运单），买家在「我的卡」看到物流。</div>
+        <div class="liroam-hint">保存即视为该卡已交付；整单都交付后自动在订单上发货（同一运单），买家在我的卡中查看物流。</div>
       </el-form>
       <template #footer>
         <el-button @click="shipmentVisible = false">取消</el-button>
@@ -182,7 +184,7 @@
           <el-select v-model="shippingForm.trackingSource" style="width: 220px">
             <el-option v-for="key in shippingSources" :key="key" :label="TRACKING_SOURCE_TEXT[key] || key" :value="key" />
           </el-select>
-          <div class="liroam-hint">壳物流插件需在「设置 › 物流设置」选快递鸟或快递100并填账号；未配好时买家只看到运单号。</div>
+          <div class="liroam-hint">物流轨迹服务需在物流设置中配置快递鸟或快递100账号；未配置时仅展示运单号。</div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -206,11 +208,15 @@
       :upload="(file) => importPool(file, poolForm.supplierId, poolForm.cardProductId, poolForm.form)"
       @done="load"
     >
-      <el-form-item label="供应商 ID" required>
-        <el-input v-model="poolForm.supplierId" placeholder="供应商 ID" />
-      </el-form-item>
-      <el-form-item label="卡产品 ID" required>
-        <el-input v-model="poolForm.cardProductId" placeholder="卡产品 ID" />
+      <el-form-item label="卡产品" required>
+        <el-select v-model="poolForm.cardProductId" filterable placeholder="选择目标供应商与卡产品" style="width: 100%" @change="onPoolProductChange">
+          <el-option
+            v-for="p in catalogProducts"
+            :key="p.id"
+            :label="`${p.supplierCode} - ${p.name}（ID: ${p.id}）`"
+            :value="p.id"
+          />
+        </el-select>
       </el-form-item>
       <el-form-item label="卡形态">
         <el-select v-model="poolForm.form" placeholder="默认 eSIM" clearable style="width: 100%">
@@ -237,7 +243,7 @@
           </el-select>
         </el-form-item>
         <div class="liroam-hint">
-          系统将直连所选供应商远端门户拉取未开订空闲卡（Idle），按加密 ICCID 哈希自动幂等去重入库；已在池内或已出卡的卡号自动跳过，不会重复导入或覆盖。
+          系统将直连所选供应商远端拉取未开订空闲卡，自动去重入库；已在池内或已出卡的卡号自动跳过，不会重复导入或覆盖。
         </div>
       </el-form>
       <template #footer>
@@ -261,10 +267,10 @@ import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
   getCard, getCardTracking, getShippingSettings, importCredentials, importPool, listCards, listCatalogCardProducts,
-  listLogistics, reviewCardKyc, saveCardCredential, saveCardShipment,
+  listLogistics, listSuppliers, reviewCardKyc, saveCardCredential, saveCardShipment,
   saveShippingSettings as saveShippingSettingsApi, syncPoolFromUpstream,
 } from "@/api/liroam";
-import { CARD_FORMS, CARD_STATUSES, cardActions, cardFormText, listOf, pageOf, pick } from "@/utils/liroam";
+import { CARD_FORMS, CARD_STATUSES, cardActions, cardFormText, listOf, pageOf, pick, supplierText } from "@/utils/liroam";
 import FileImportDialog from "../components/FileImportDialog.vue";
 
 defineOptions({ name: "liroam-card-ledger" });
@@ -313,22 +319,41 @@ const poolForm = reactive({ supplierId: "", cardProductId: "", form: "" });
 const poolSyncVisible = ref(false);
 const poolSyncSaving = ref(false);
 const catalogProducts = ref([]);
+const suppliers = ref([]);
 const poolSyncForm = reactive({ cardProductId: null, form: "PHYSICAL" });
+
+async function ensureCatalogProducts() {
+  if (catalogProducts.value.length) return;
+  try {
+    const res = await listCatalogCardProducts();
+    if (res && res.success) {
+      catalogProducts.value = listOf(res.result);
+    }
+  } catch {
+    // 请求层已提示错误
+  }
+}
+
+function onPoolProductChange(cardProductId) {
+  const product = catalogProducts.value.find((p) => p.id === cardProductId);
+  poolForm.supplierId = product ? product.supplierId : "";
+}
+
+async function openPoolImport() {
+  Object.assign(poolForm, { supplierId: "", cardProductId: "", form: "" });
+  poolImportVisible.value = true;
+  await ensureCatalogProducts();
+  if (catalogProducts.value.length && !poolForm.cardProductId) {
+    poolForm.cardProductId = catalogProducts.value[0].id;
+    onPoolProductChange(poolForm.cardProductId);
+  }
+}
 
 async function openPoolSync() {
   poolSyncVisible.value = true;
-  if (!catalogProducts.value.length) {
-    try {
-      const res = await listCatalogCardProducts();
-      if (res && res.success) {
-        catalogProducts.value = listOf(res.result);
-        if (catalogProducts.value.length && !poolSyncForm.cardProductId) {
-          poolSyncForm.cardProductId = catalogProducts.value[0].id;
-        }
-      }
-    } catch {
-      // 请求层已提示错误
-    }
+  await ensureCatalogProducts();
+  if (catalogProducts.value.length && !poolSyncForm.cardProductId) {
+    poolSyncForm.cardProductId = catalogProducts.value[0].id;
   }
 }
 
@@ -361,7 +386,7 @@ const shipmentForm = reactive({ logisticsId: "", logisticsNo: "" });
 const shipmentSaving = ref(false);
 const logistics = ref([]);
 
-const TRACKING_SOURCE_TEXT = { shell: "壳物流插件（快递鸟/快递100）", mock: "模拟轨迹（仅本机/测试）" };
+const TRACKING_SOURCE_TEXT = { shell: "系统物流服务（快递鸟/快递100）", mock: "模拟轨迹（仅本机/测试）" };
 const shippingVisible = ref(false);
 const shippingSaving = ref(false);
 const shippingSources = ref([]);
@@ -513,9 +538,15 @@ async function saveKyc() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (typeof route.query.status === "string") searchForm.status = route.query.status;
   load();
+  try {
+    const res = await listSuppliers();
+    if (res && res.success) suppliers.value = listOf(res.result);
+  } catch {
+    // 请求层已提示错误
+  }
 });
 watch(() => route.query.keyword, (keyword) => {
   if (keyword === undefined) return;

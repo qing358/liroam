@@ -21,7 +21,7 @@
           <template #default="{ row }">{{ row.policy.includeChannelOrders ? "计佣" : "不计" }}</template>
         </el-table-column>
         <el-table-column label="底价" width="80" align="center">
-          <template #default="{ row }">{{ row.policy.mode === "FLOOR_DIFF" ? row.floorPrices.length : "—" }}</template>
+          <template #default="{ row }">{{ row.policy.mode === "FLOOR_DIFF" ? row.floorPrices.length : "-" }}</template>
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
@@ -31,7 +31,7 @@
         </el-table-column>
       </el-table>
       <div class="liroam-hint mt_10">
-        每次保存都生成新版本，已产生的佣金按当时版本计，不回溯。同一笔订单按「SKU &gt; 代理等级 &gt; 全局」取一条策略；一级 = 成交的分销员，二级 = 其邀请人。
+        保存后将按新规则计算后续佣金，历史订单不受影响。优先级：指定商品 &gt; 代理等级 &gt; 全局。
       </div>
     </el-card>
 
@@ -46,11 +46,31 @@
           </el-select>
         </el-form-item>
         <el-form-item label="作用域" required>
-          <el-select v-model="form.scopeType" :disabled="!form.isNew" style="width: 160px" class="mr_10">
+          <el-select v-model="form.scopeType" :disabled="!form.isNew" style="width: 160px" class="mr_10" @change="form.scopeRef = ''">
             <el-option v-for="s in COMMISSION_SCOPES" :key="s.value" :label="s.label" :value="s.value" />
           </el-select>
-          <el-input v-if="form.scopeType !== 'GLOBAL'" v-model="form.scopeRef" :disabled="!form.isNew" style="width: 200px"
-            :placeholder="form.scopeType === 'SKU' ? 'SKU 绑定 ID' : '代理等级'" />
+          <el-select
+            v-if="form.scopeType === 'SKU'"
+            v-model="form.scopeRef"
+            filterable
+            :disabled="!form.isNew"
+            placeholder="搜索并选择旅行卡 SKU"
+            style="width: 260px"
+          >
+            <el-option v-for="s in skus" :key="s.id" :value="String(s.id)" :label="skuLabel(s.id)" />
+          </el-select>
+          <el-select
+            v-else-if="form.scopeType === 'AGENT_GRADE'"
+            v-model="form.scopeRef"
+            filterable
+            allow-create
+            default-first-option
+            :disabled="!form.isNew"
+            placeholder="选择或输入代理等级"
+            style="width: 220px"
+          >
+            <el-option v-for="g in agentGrades" :key="g" :value="g" :label="g" />
+          </el-select>
         </el-form-item>
         <template v-if="form.mode !== 'NONE'">
           <el-form-item v-if="form.mode === 'PAID_RATE'" label="抽成比例（%）" required>
@@ -75,13 +95,13 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="floorDialog" :title="`底价 · ${floorPolicy && floorPolicy.policy.code}`" width="680px">
+    <el-dialog v-model="floorDialog" :title="`底价设置 - ${floorPolicy && floorPolicy.policy.code}`" width="720px">
       <el-table border :data="floorPolicy ? floorPolicy.floorPrices : []" style="width: 100%" class="mb_10">
         <el-table-column label="SKU" min-width="200">
           <template #default="{ row }">{{ skuLabel(row.skuBindingId) }}</template>
         </el-table-column>
         <el-table-column label="适用" width="160">
-          <template #default="{ row }">{{ row.agentRef ? `分销员 ${row.agentRef}` : `等级 ${row.agentGrade}` }}</template>
+          <template #default="{ row }">{{ row.agentRef ? agentLabel(row.agentRef) : `等级 ${row.agentGrade}` }}</template>
         </el-table-column>
         <el-table-column label="底价（元）" width="110" align="right">
           <template #default="{ row }">{{ fenToYuan(row.floorPriceFen) }}</template>
@@ -96,8 +116,30 @@
             <el-option v-for="s in skus" :key="s.id" :value="s.id" :label="skuLabel(s.id)" />
           </el-select>
         </el-form-item>
-        <el-form-item label="代理等级"><el-input v-model="floorForm.agentGrade" placeholder="与分销员二选一" style="width: 140px" /></el-form-item>
-        <el-form-item label="分销员"><el-input v-model="floorForm.agentRef" placeholder="分销员 ID" style="width: 140px" /></el-form-item>
+        <el-form-item label="代理等级">
+          <el-select
+            v-model="floorForm.agentGrade"
+            filterable
+            allow-create
+            default-first-option
+            clearable
+            placeholder="与分销员二选一"
+            style="width: 150px"
+          >
+            <el-option v-for="g in agentGrades" :key="g" :value="g" :label="g" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="分销员">
+          <el-select
+            v-model="floorForm.agentRef"
+            filterable
+            clearable
+            placeholder="搜索并选择分销员"
+            style="width: 180px"
+          >
+            <el-option v-for="a in agents" :key="a.agentRef" :value="a.agentRef" :label="`${a.name}（${a.agentRef}）`" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="底价（元）"><el-input-number v-model="floorForm.floorYuan" :min="0" :precision="2" /></el-form-item>
         <el-form-item><el-button type="primary" :loading="saving" @click="saveFloor">保存</el-button></el-form-item>
       </el-form>
@@ -107,9 +149,16 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { listCatalogSkus, listCommissionModes, listCommissionPolicies, saveCommissionFloorPrice, saveCommissionPolicy } from "@/api/liroam";
+import {
+  listCatalogSkus,
+  listCommissionAgents,
+  listCommissionModes,
+  listCommissionPolicies,
+  saveCommissionFloorPrice,
+  saveCommissionPolicy,
+} from "@/api/liroam";
 import { COMMISSION_SCOPES, SETTLE_ANCHORS, fenToYuan, labelOf, listOf, percentToRate, policySummary, yuanToFen } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-commission-policies" });
@@ -119,21 +168,39 @@ const saving = ref(false);
 const rows = ref([]);
 const modes = ref([]);
 const skus = ref([]);
+const agents = ref([]);
 const policyDialog = ref(false);
 const floorDialog = ref(false);
 const floorPolicy = ref(null);
 const form = reactive({});
 const floorForm = reactive({ skuBindingId: null, agentGrade: "", agentRef: "", floorYuan: null });
 
+const agentGrades = computed(() => {
+  const set = new Set(["DEFAULT", "GOLD", "PLATINUM", "PARTNER"]);
+  for (const r of rows.value) {
+    if (r.policy?.scopeType === "AGENT_GRADE" && r.policy.scopeRef) set.add(r.policy.scopeRef);
+    for (const f of r.floorPrices || []) {
+      if (f.agentGrade) set.add(f.agentGrade);
+    }
+  }
+  return Array.from(set);
+});
+
 const percent = (rate) => (rate === null || rate === undefined ? null : Number((Number(rate) * 100).toFixed(2)));
 
 async function load() {
   loading.value = true;
   try {
-    const [m, p, s] = await Promise.all([listCommissionModes(), listCommissionPolicies(), listCatalogSkus()]);
+    const [m, p, s, a] = await Promise.all([
+      listCommissionModes(),
+      listCommissionPolicies(),
+      listCatalogSkus(),
+      listCommissionAgents(),
+    ]);
     if (m && m.success) modes.value = m.result || [];
     if (p && p.success) rows.value = p.result || [];
     if (s && s.success) skus.value = listOf(s.result);
+    if (a && a.success) agents.value = listOf(a.result);
     if (floorPolicy.value) floorPolicy.value = rows.value.find((r) => r.policy.code === floorPolicy.value.policy.code) || null;
   } catch {
     // 请求层已提示错误
@@ -144,7 +211,12 @@ async function load() {
 
 function skuLabel(id) {
   const s = skus.value.find((x) => x.id === id);
-  return s ? `#${s.id} ${s.cardProductName || ""} · ${s.planName || ""}` : `#${id}`;
+  return s ? `#${s.id} ${s.cardProductName || ""} / ${s.planName || ""}` : `#${id}`;
+}
+
+function agentLabel(ref) {
+  const a = agents.value.find((x) => x.agentRef === ref);
+  return a ? `${a.name}（${a.agentRef}）` : `分销员 ${ref}`;
 }
 
 function fill(p) {

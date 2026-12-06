@@ -113,5 +113,23 @@ class FxSyncTest {
 
         assertThat(quote.rate()).isEqualByComparingTo("0.9312");
         assertThat(f.mockFx.key()).isEqualTo("mock");
+        assertThat(f.fxSync.availableSources()).containsExactly("mock");
+    }
+
+    @Test
+    void manualRateActivatesNewVersionRepricesAndAudits() {
+        f.setFx("0.90");
+        FxSyncResult first = f.fxSync.run("system:fx");
+        f.prices.activateManual(sku, 3000, "manager:ops");
+
+        FxSyncResult manual = f.fxSync.setManualRate(new BigDecimal("0.9600"), "manager:fin");
+
+        assertThat(manual.ok()).isTrue();
+        assertThat(manual.sourceKey()).isEqualTo("manual");
+        assertThat(manual.rate()).isEqualByComparingTo("0.9600");
+        assertThat(f.fxRates.active().orElseThrow().id()).isEqualTo(manual.versionId());
+        assertThat(f.jdbc.queryForObject("SELECT status FROM lr_fx_rate_version WHERE id = ?", String.class, first.versionId())).isEqualTo("SUPERSEDED");
+        assertThat(f.costVersions.latest(sku).orElseThrow().fxRateVersionId()).isEqualTo(manual.versionId());
+        assertThat(f.count("SELECT COUNT(*) FROM lr_audit_log WHERE action = 'FX_MANUAL_SET' AND actor = 'manager:fin'")).isEqualTo(1);
     }
 }

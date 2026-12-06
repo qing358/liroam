@@ -3,6 +3,17 @@
     <el-tabs v-model="tab" @tab-change="loadProducts">
       <el-tab-pane label="卡产品" name="products">
         <el-card>
+          <div class="products-toolbar mb_10">
+            <span class="liroam-hint">卡产品随资费表导入自动生成；开启含号码或软卡前请确认资费表已支持对应能力。</span>
+            <div class="numbered-gate-switch">
+              <span class="switch-label">号码卡全局可售</span>
+              <el-switch
+                :model-value="numberedSkuEnabled"
+                :loading="settingsSaving"
+                @change="toggleNumberedSkuEnabled"
+              />
+            </div>
+          </div>
           <el-table v-loading="loading" border :data="products" style="width: 100%">
             <el-table-column prop="id" label="ID" width="80" />
             <el-table-column prop="supplierCode" label="供应商" width="100" />
@@ -15,7 +26,7 @@
             </el-table-column>
             <el-table-column label="开卖软卡" width="110" align="center">
               <template #default="{ row }">
-                <el-tooltip :disabled="row.softFeeAvailable || isSoft(row)" content="当前资费表没有「纯软件卡 Profile」卡费" placement="top">
+                <el-tooltip :disabled="row.softFeeAvailable || isSoft(row)" content="当前资费表未配置软卡费用" placement="top">
                   <el-switch :model-value="isSoft(row)" :disabled="!row.softFeeAvailable && !isSoft(row)" @change="(v) => toggleSoft(row, v)" />
                 </el-tooltip>
               </template>
@@ -26,8 +37,6 @@
               </template>
             </el-table-column>
           </el-table>
-          <div class="liroam-hint mt_10">卡产品由资费表导入生成。含号码的卡产品默认挂「号码卡」闸：全局开关「号码卡可售」关闭时不可下单。</div>
-          <div class="liroam-hint">纯软卡需买家自备软卡设备，按资费表「纯软件卡 Profile」卡费计成本；资费表注明不支持软卡的区域不能绑软卡 SKU。</div>
         </el-card>
       </el-tab-pane>
       <el-tab-pane label="资费表与区域" name="tariffs" lazy>
@@ -42,7 +51,13 @@ import { onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import TariffSheets from "../pricing/TariffSheets.vue";
-import { listCatalogCardProducts, setCardProductHasNumber, setCardProductSoft } from "@/api/liroam";
+import {
+  getCatalogSettings,
+  listCatalogCardProducts,
+  saveCatalogSettings,
+  setCardProductHasNumber,
+  setCardProductSoft,
+} from "@/api/liroam";
 import { CARD_FORMS, labelOf, listOf } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-card-products" });
@@ -50,25 +65,45 @@ defineOptions({ name: "liroam-card-products" });
 const tab = ref(useRoute().query.tab === "tariffs" ? "tariffs" : "products");
 const loading = ref(false);
 const products = ref([]);
+const numberedSkuEnabled = ref(false);
+const settingsSaving = ref(false);
 
 function capabilityOf(p) {
-  return [p.capData && "流量", p.capVoice && "语音", p.capSms && "短信"].filter(Boolean).join(" · ");
+  return [p.capData && "流量", p.capVoice && "语音", p.capSms && "短信"].filter(Boolean).join(" / ");
 }
 
 const formList = (forms) => (forms || "").split(",").map((f) => f.trim()).filter(Boolean);
 const isSoft = (row) => formList(row.allowedForms).includes("SOFT");
-const formsText = (forms) => formList(forms).map((f) => labelOf(CARD_FORMS, f)).join("、") || "—";
+const formsText = (forms) => formList(forms).map((f) => labelOf(CARD_FORMS, f)).join("、") || "-";
 
 async function loadProducts() {
   if (tab.value !== "products") return;
   loading.value = true;
   try {
-    const res = await listCatalogCardProducts();
-    if (res && res.success) products.value = listOf(res.result);
+    const [prodRes, setRes] = await Promise.all([listCatalogCardProducts(), getCatalogSettings()]);
+    if (prodRes && prodRes.success) products.value = listOf(prodRes.result);
+    if (setRes && setRes.success && setRes.result) {
+      numberedSkuEnabled.value = Boolean(setRes.result.numberedSkuEnabled);
+    }
   } catch {
     // 请求层已提示错误
   } finally {
     loading.value = false;
+  }
+}
+
+async function toggleNumberedSkuEnabled(enabled) {
+  settingsSaving.value = true;
+  try {
+    const res = await saveCatalogSettings({ numberedSkuEnabled: Boolean(enabled) });
+    if (res && res.success && res.result) {
+      numberedSkuEnabled.value = Boolean(res.result.numberedSkuEnabled);
+      ElMessage.success(numberedSkuEnabled.value ? "已开启号码卡全局可售" : "已关闭号码卡全局可售");
+    }
+  } catch {
+    // 请求层已提示错误
+  } finally {
+    settingsSaving.value = false;
   }
 }
 
@@ -97,4 +132,7 @@ onMounted(loadProducts);
 
 <style scoped>
 .liroam-hint { font-size: 12px; line-height: 1.6; color: var(--el-text-color-secondary); }
+.products-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.numbered-gate-switch { display: flex; align-items: center; gap: 8px; }
+.switch-label { font-size: 13px; color: var(--el-text-color-regular); }
 </style>

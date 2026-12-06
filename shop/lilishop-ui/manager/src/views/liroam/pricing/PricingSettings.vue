@@ -11,14 +11,24 @@
         </el-form-item>
         <el-form-item label="毛利率变动阈值">
           <el-input-number v-model="settings.repriceThresholdRate" :min="0.0001" :max="0.9999" :step="0.01" :precision="4" />
-          <span class="form-hint">小数，{{ rateToPercent(settings.repriceThresholdRate) || "—" }}；毛利率变动超过此值才出调价</span>
+          <span class="form-hint">小数，{{ rateToPercent(settings.repriceThresholdRate) || "-" }}；毛利率变动超过此值才出调价</span>
         </el-form-item>
         <el-form-item label="最低毛利率">
           <el-input-number v-model="settings.minMarginRate" :min="0" :max="0.9999" :step="0.01" :precision="4" />
-          <span class="form-hint">小数，{{ rateToPercent(settings.minMarginRate) || "—" }}</span>
+          <span class="form-hint">小数，{{ rateToPercent(settings.minMarginRate) || "-" }}</span>
         </el-form-item>
         <el-form-item label="汇率来源">
-          <el-input v-model="settings.fxSource" placeholder="汇率来源编码" style="width: 240px" />
+          <el-select
+            v-model="settings.fxSource"
+            filterable
+            allow-create
+            default-first-option
+            placeholder="选择汇率来源"
+            style="width: 240px"
+          >
+            <el-option v-for="src in fxSourceOptions" :key="src" :label="src" :value="src" />
+          </el-select>
+          <span class="form-hint">可选自动同步来源，也可随时手动设定汇率</span>
         </el-form-item>
         <el-form-item label="汇率同步时间">
           <el-input v-model="settings.fxCron" placeholder="0 0 9 * * *" style="width: 240px" />
@@ -40,7 +50,10 @@
             汇率（HKD → CNY）
             <el-tag v-if="fxStale" type="danger" size="small" class="ml_10">已超过 {{ settings.fxStaleHours }} 小时未更新，成本按旧汇率计算</el-tag>
           </span>
-          <el-button type="primary" :loading="syncing" @click="sync">立即同步</el-button>
+          <div>
+            <el-button @click="openManualRate">手动设置汇率</el-button>
+            <el-button type="primary" :loading="syncing" @click="sync">立即同步</el-button>
+          </div>
         </div>
       </template>
       <el-table v-loading="ratesLoading" border :data="rates" style="width: 100%">
@@ -57,17 +70,30 @@
         </el-table-column>
         <el-table-column prop="fetchedText" label="取得时间" min-width="160" />
         <el-table-column label="来源发布时间" min-width="180" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.sourcePublishedRaw || "—" }}</template>
+          <template #default="{ row }">{{ row.sourcePublishedRaw || "-" }}</template>
         </el-table-column>
       </el-table>
     </el-card>
+
+    <el-dialog v-model="manualVisible" title="手动设置汇率（HKD -> CNY）" width="440px">
+      <el-form label-width="120px" @submit.prevent="submitManualRate">
+        <el-form-item label="1 HKD 折合 CNY" required>
+          <el-input-number v-model="manualRate" :min="0.0001" :max="10" :step="0.001" :precision="4" />
+        </el-form-item>
+        <div class="form-hint">保存后将作为最新生效汇率（来源标记为 manual），并按调价规则重算在售商品成本。</div>
+      </el-form>
+      <template #footer>
+        <el-button @click="manualVisible = false">取消</el-button>
+        <el-button type="primary" :loading="manualSaving" @click="submitManualRate">保存并生效</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { getPricingSettings, listFxRates, savePricingSettings, syncFxRates } from "@/api/liroam";
+import { getPricingSettings, listFxRates, savePricingSettings, setManualFxRate, syncFxRates } from "@/api/liroam";
 import { FX_RATE_STATUSES, fxSyncOutcome, labelOf, listOf, rateToPercent } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-pricing-settings" });
@@ -84,11 +110,21 @@ const settings = reactive({
   fxStaleHours: null,
 });
 const fxStale = ref(false);
+const fxSources = ref([]);
 const settingsLoading = ref(false);
 const settingsSaving = ref(false);
 const rates = ref([]);
 const ratesLoading = ref(false);
 const syncing = ref(false);
+const manualVisible = ref(false);
+const manualRate = ref(0.92);
+const manualSaving = ref(false);
+
+const fxSourceOptions = computed(() => {
+  const set = new Set(fxSources.value);
+  if (settings.fxSource) set.add(settings.fxSource);
+  return Array.from(set);
+});
 
 function toNumber(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -107,6 +143,9 @@ function applySettings(result) {
     fxStaleHours: toNumber(result.fxStaleHours),
   });
   fxStale.value = result.fxStale === true;
+  if (Array.isArray(result.fxSources)) {
+    fxSources.value = result.fxSources;
+  }
 }
 
 /** PUT 只改传了的字段：空值不传，保持原值。 */
@@ -173,6 +212,34 @@ async function sync() {
     // 请求层已提示错误
   } finally {
     syncing.value = false;
+  }
+}
+
+function openManualRate() {
+  const active = rates.value.find((r) => r.status === "ACTIVE");
+  manualRate.value = active && Number(active.rate) > 0 ? Number(active.rate) : 0.92;
+  manualVisible.value = true;
+}
+
+async function submitManualRate() {
+  if (!manualRate.value || manualRate.value <= 0) {
+    ElMessage.warning("汇率必须大于 0");
+    return;
+  }
+  manualSaving.value = true;
+  try {
+    const res = await setManualFxRate(manualRate.value);
+    if (res && res.success) {
+      const outcome = fxSyncOutcome(res.result);
+      if (outcome.ok) ElMessage.success(outcome.message);
+      manualVisible.value = false;
+      loadRates();
+      loadSettings();
+    }
+  } catch {
+    // 请求层已提示错误
+  } finally {
+    manualSaving.value = false;
   }
 }
 

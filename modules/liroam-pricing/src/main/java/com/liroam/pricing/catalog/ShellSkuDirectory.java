@@ -1,5 +1,6 @@
 package com.liroam.pricing.catalog;
 
+import java.util.List;
 import java.util.Optional;
 
 /** 端口：按壳 SKU id 查商品（{@code li_goods_sku}），绑旅行卡时校验商品类型；由 {@code liroam-shell-bridge} 实现。 */
@@ -13,5 +14,13 @@ public interface ShellSkuDirectory {
     record ShellSku(String skuId, String goodsId, String goodsName, String goodsType) {
     }
 
+    /** 供后台「旅行卡商品 › 绑定已有壳 SKU」下拉选择的壳 SKU 摘要。 */
+    record ShellSkuOption(String skuId, String goodsId, String goodsName, String specs, String goodsType, Long priceFen) {
+    }
+
     Optional<ShellSku> find(String skuId);
+
+    default List<ShellSkuOption> listRecent(int limit) {
+        return List.of();
+    }
 }

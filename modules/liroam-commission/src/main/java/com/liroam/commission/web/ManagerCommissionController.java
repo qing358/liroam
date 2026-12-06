@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.liroam.commission.AgentDirectory;
+import com.liroam.commission.AgentDirectory.Agent;
 import com.liroam.commission.CommissionLedger;
 import com.liroam.commission.CommissionLedger.AgentBalance;
 import com.liroam.commission.CommissionLedger.EntryView;
@@ -44,12 +46,25 @@ public class ManagerCommissionController {
     private final CommissionPolicies policies;
     private final CommissionLedger ledger;
     private final Withdrawals withdrawals;
+    private final AgentDirectory agents;
 
     public ManagerCommissionController(CurrentActor actor, CommissionPolicies policies, CommissionLedger ledger, Withdrawals withdrawals) {
+        this(actor, policies, ledger, withdrawals, null);
+    }
+
+    public ManagerCommissionController(CurrentActor actor, CommissionPolicies policies, CommissionLedger ledger, Withdrawals withdrawals,
+            AgentDirectory agents) {
         this.actor = actor;
         this.policies = policies;
         this.ledger = ledger;
         this.withdrawals = withdrawals;
+        this.agents = agents;
+    }
+
+    @GetMapping("/agents")
+    public ApiResult<List<Agent>> agents() {
+        actor.requireOperator();
+        return ApiResult.ok(agents == null ? List.of() : agents.listApproved());
     }
 
     @GetMapping("/modes")

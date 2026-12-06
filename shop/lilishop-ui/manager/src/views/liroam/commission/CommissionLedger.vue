@@ -29,7 +29,7 @@
               <template #default="{ row }">{{ row.statusText || labelOf(WITHDRAWAL_STATUSES, row.status) }}</template>
             </el-table-column>
             <el-table-column label="凭证 / 备注" min-width="180" show-overflow-tooltip>
-              <template #default="{ row }">{{ [row.voucher, row.note].filter(Boolean).join(" · ") }}</template>
+              <template #default="{ row }">{{ [row.voucher, row.note].filter(Boolean).join(" / ") }}</template>
             </el-table-column>
             <el-table-column prop="createdAt" label="申请时间" min-width="140" />
             <el-table-column prop="paidAt" label="打款时间" min-width="140" />
@@ -70,7 +70,20 @@
 
         <el-tab-pane label="佣金流水" name="entries">
           <el-form inline label-width="70px" class="search-form">
-            <el-form-item label="分销员"><el-input v-model="agentRef" placeholder="分销员 ID，留空看全部" clearable style="width: 200px" @change="reload" /></el-form-item>
+            <el-form-item label="分销员">
+              <el-select
+                v-model="agentRef"
+                filterable
+                clearable
+                allow-create
+                default-first-option
+                placeholder="全部（可搜索选择分销员）"
+                style="width: 220px"
+                @change="reload"
+              >
+                <el-option v-for="a in agents" :key="a.agentRef" :value="a.agentRef" :label="`${a.name}（${a.agentRef}）`" />
+              </el-select>
+            </el-form-item>
             <el-form-item><el-button type="primary" class="search-btn" @click="reload">查询</el-button></el-form-item>
           </el-form>
           <el-table v-loading="loading" border :data="entries" style="width: 100%">
@@ -79,7 +92,7 @@
               <template #default="{ row }">{{ row.agentName || row.agentRef }}</template>
             </el-table-column>
             <el-table-column label="级别" width="70">
-              <template #default="{ row }">{{ row.level === 1 ? "一级" : row.level === 2 ? "二级" : "—" }}</template>
+              <template #default="{ row }">{{ row.level === 1 ? "一级" : row.level === 2 ? "二级" : "-" }}</template>
             </el-table-column>
             <el-table-column prop="typeText" label="类型" width="80" />
             <el-table-column label="金额（元）" width="110" align="right">
@@ -90,7 +103,7 @@
               <template #default="{ row }">{{ row.sourceType }} {{ row.sourceLineRef }}</template>
             </el-table-column>
             <el-table-column label="策略" width="120">
-              <template #default="{ row }">{{ row.policyCode ? `${row.policyCode} v${row.policyVersion}` : "—" }}</template>
+              <template #default="{ row }">{{ row.policyCode ? `${row.policyCode} v${row.policyVersion}` : "-" }}</template>
             </el-table-column>
             <el-table-column prop="settleableAt" label="可结算时间" min-width="140" />
             <el-table-column prop="createdAt" label="记账时间" min-width="140" />
@@ -118,9 +131,9 @@
 import { onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
-  approveWithdrawal, listAgentBalances, listCommissionEntries, listWithdrawals, markWithdrawalPaid, rejectWithdrawal, viewWithdrawalPayee,
+  approveWithdrawal, listAgentBalances, listCommissionAgents, listCommissionEntries, listWithdrawals, markWithdrawalPaid, rejectWithdrawal, viewWithdrawalPayee,
 } from "@/api/liroam";
-import { WITHDRAW_METHODS, WITHDRAWAL_STATUSES, fenToYuan, labelOf, pageOf, withdrawalActions } from "@/utils/liroam";
+import { WITHDRAW_METHODS, WITHDRAWAL_STATUSES, fenToYuan, labelOf, listOf, pageOf, withdrawalActions } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-commission-ledger" });
 
@@ -133,6 +146,7 @@ const agentRef = ref("");
 const withdrawals = ref([]);
 const balances = ref([]);
 const entries = ref([]);
+const agents = ref([]);
 const revealed = reactive({});
 const paidDialog = ref(false);
 const paidRow = ref(null);
@@ -237,7 +251,15 @@ async function submitPaid() {
   }
 }
 
-onMounted(load);
+onMounted(async () => {
+  load();
+  try {
+    const res = await listCommissionAgents();
+    if (res && res.success) agents.value = listOf(res.result);
+  } catch {
+    // 请求层已提示错误
+  }
+});
 </script>
 
 <style scoped>

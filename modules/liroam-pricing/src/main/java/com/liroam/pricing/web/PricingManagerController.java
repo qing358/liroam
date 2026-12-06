@@ -162,9 +162,17 @@ public class PricingManagerController {
         return ApiResult.ok(batch.apply(body, actor.requireOperator()));
     }
 
+    public record ManualFxRequest(BigDecimal rate) {
+    }
+
     @PostMapping("/fx/sync")
     public ApiResult<FxSyncResult> syncFx() {
         return ApiResult.ok(fxSync.run(actor.requireOperator()));
+    }
+
+    @PostMapping("/fx/manual")
+    public ApiResult<FxSyncResult> setManualFx(@RequestBody(required = false) ManualFxRequest body) {
+        return ApiResult.ok(fxSync.setManualRate(body == null ? null : body.rate(), actor.requireOperator()));
     }
 
     @GetMapping("/fx/rates")
@@ -174,7 +182,7 @@ public class PricingManagerController {
 
     /** 全局值；SKU/供应商级覆盖不在这里改。 */
     public record PricingSettingsView(RepriceMode repriceMode, BigDecimal repriceThresholdRate, BigDecimal minMarginRate, String fxSource,
-            String fxCron, Integer fxStaleHours, boolean fxStale) {
+            String fxCron, Integer fxStaleHours, boolean fxStale, List<String> fxSources) {
     }
 
     /** 只改传了的字段；先全部校验再写，任一不合法整笔不改。 */
@@ -225,6 +233,6 @@ public class PricingManagerController {
     private PricingSettingsView view() {
         return new PricingSettingsView(settings.get(PricingSettings.REPRICE_MODE), settings.get(PricingSettings.REPRICE_THRESHOLD_RATE),
                 settings.get(PricingSettings.MIN_MARGIN_RATE), settings.get(PricingSettings.FX_SOURCE), settings.get(PricingSettings.FX_CRON),
-                settings.get(PricingSettings.FX_STALE_HOURS), fxSync.isStale());
+                settings.get(PricingSettings.FX_STALE_HOURS), fxSync.isStale(), fxSync.availableSources());
     }
 }

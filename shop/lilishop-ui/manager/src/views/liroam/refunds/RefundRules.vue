@@ -2,8 +2,16 @@
   <div class="search">
     <el-card>
       <div class="rules-toolbar">
-        <div class="rules-tip">退款申请时按「退款时卡状态 + 对象」匹配一条规则；每次保存生成新版本并记审计。没有匹配规则时一律需人工审核。</div>
-        <div>
+        <div class="rules-tip">
+          按申请退款时的卡状态与退款对象匹配处理规则；未命中规则时默认转人工审核。
+        </div>
+        <div class="rules-actions">
+          <span class="auto-review-label">命中自动通过规则时自动审批并执行退款</span>
+          <el-switch
+            :model-value="autoReview"
+            :loading="autoReviewSaving"
+            @change="toggleAutoReview"
+          />
           <el-button @click="addRow">新增规则</el-button>
           <el-button type="primary" @click="load">刷新</el-button>
         </div>
@@ -18,7 +26,7 @@
         </el-table-column>
         <el-table-column label="对象" width="120">
           <template #default="{ row }">
-            <el-select v-model="row.targetType" placeholder="对象" @change="row._dirty = true">
+            <el-select v-model="row.targetType" placeholder="对象" @change="onTargetTypeChange(row)">
               <el-option label="卡" value="CARD" />
               <el-option label="套餐" value="PLAN" />
             </el-select>
@@ -33,10 +41,15 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="卡动作" min-width="170">
+        <el-table-column label="卡动作" min-width="210">
           <template #default="{ row }">
-            <el-select v-model="row.cardAction" filterable allow-create clearable placeholder="无" @change="row._dirty = true">
-              <el-option v-for="item in CARD_ACTIONS" :key="item.value" :label="`${item.label}（${item.value}）`" :value="item.value" />
+            <el-select v-model="row.cardAction" placeholder="请选择卡动作" @change="row._dirty = true">
+              <el-option
+                v-for="item in allowedRefundCardActions(row.targetType)"
+                :key="item.value"
+                :label="`${item.label}（${item.value}）`"
+                :value="item.value"
+              />
             </el-select>
           </template>
         </el-table-column>
@@ -69,8 +82,8 @@
 <script setup>
 import { onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { listRefundRules, saveRefundRule } from "@/api/liroam";
-import { CARD_STATUSES, listOf } from "@/utils/liroam";
+import { getRefundSettings, listRefundRules, saveRefundRule, saveRefundSettings } from "@/api/liroam";
+import { CARD_STATUSES, allowedRefundCardActions, listOf } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-refund-rules" });
 
@@ -82,15 +95,11 @@ const STATE_OPTIONS = [
   { value: "READY", label: "套餐未开始" },
   { value: "DEPLETED", label: "套餐已用尽" },
 ];
-const CARD_ACTIONS = [
-  { value: "CANCEL_COMMANDS", label: "取消未执行指令" },
-  { value: "TERMINATE", label: "终止" },
-  { value: "SUSPEND_THEN_TERMINATE", label: "停用后终止" },
-  { value: "REVOKE_PLAN", label: "撤销套餐" },
-];
 
 const loading = ref(false);
 const rows = ref([]);
+const autoReview = ref(false);
+const autoReviewSaving = ref(false);
 
 function toRow(rule) {
   return {
@@ -98,7 +107,7 @@ function toRow(rule) {
     cardState: rule.cardState ?? "",
     targetType: rule.targetType ?? "CARD",
     decision: rule.decision ?? "NEED_APPROVAL",
-    cardAction: rule.cardAction ?? "",
+    cardAction: rule.cardAction ?? "NONE",
     poolAction: rule.poolAction ?? "",
     reverseCommission: Boolean(rule.reverseCommission),
     _dirty: false,
@@ -106,12 +115,20 @@ function toRow(rule) {
   };
 }
 
+function onTargetTypeChange(row) {
+  row._dirty = true;
+  const allowed = allowedRefundCardActions(row.targetType).map((a) => a.value);
+  if (!allowed.includes(row.cardAction)) {
+    row.cardAction = "CANCEL";
+  }
+}
+
 function toPayload(row) {
   const payload = {};
   Object.keys(row).forEach((key) => {
     if (!key.startsWith("_")) payload[key] = row[key];
   });
-  payload.cardAction = payload.cardAction || null;
+  payload.cardAction = payload.cardAction || "NONE";
   payload.poolAction = payload.poolAction || null;
   return payload;
 }
@@ -119,12 +136,30 @@ function toPayload(row) {
 async function load() {
   loading.value = true;
   try {
-    const res = await listRefundRules();
-    rows.value = listOf(res && res.success ? res.result : null).map(toRow);
+    const [rulesRes, settingsRes] = await Promise.all([listRefundRules(), getRefundSettings()]);
+    rows.value = listOf(rulesRes && rulesRes.success ? rulesRes.result : null).map(toRow);
+    if (settingsRes && settingsRes.success && settingsRes.result) {
+      autoReview.value = Boolean(settingsRes.result.autoReview);
+    }
   } catch {
     // 请求层已提示错误
   } finally {
     loading.value = false;
+  }
+}
+
+async function toggleAutoReview(enabled) {
+  autoReviewSaving.value = true;
+  try {
+    const res = await saveRefundSettings({ autoReview: Boolean(enabled) });
+    if (res && res.success && res.result) {
+      autoReview.value = Boolean(res.result.autoReview);
+      ElMessage.success(autoReview.value ? "已开启自动审批退款" : "已关闭自动审批退款");
+    }
+  } catch {
+    // 请求层已提示错误
+  } finally {
+    autoReviewSaving.value = false;
   }
 }
 
@@ -161,4 +196,6 @@ onMounted(load);
 <style scoped>
 .rules-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
 .rules-tip { font-size: 12px; color: #909399; }
+.rules-actions { display: flex; align-items: center; gap: 10px; }
+.auto-review-label { font-size: 13px; color: var(--el-text-color-regular); }
 </style>

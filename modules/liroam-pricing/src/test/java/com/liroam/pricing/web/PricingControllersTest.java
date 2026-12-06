@@ -215,7 +215,8 @@ class PricingControllersTest {
                 .andExpect(jsonPath("$.result.repriceThresholdRate").value(0.03))
                 .andExpect(jsonPath("$.result.minMarginRate").value(0.10))
                 .andExpect(jsonPath("$.result.fxSource").value("mock"))
-                .andExpect(jsonPath("$.result.fxStaleHours").value(48));
+                .andExpect(jsonPath("$.result.fxStaleHours").value(48))
+                .andExpect(jsonPath("$.result.fxSources[0]").value("mock"));
 
         mvc.perform(put("/manager/liroam/settings/pricing").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"repriceMode\":\"AUTO\",\"minMarginRate\":0.15}"))
@@ -253,6 +254,14 @@ class PricingControllersTest {
                 .andExpect(jsonPath("$.result[0].sourceKey").value("mock"))
                 .andExpect(jsonPath("$.result[0].status").value("ACTIVE"))
                 .andExpect(jsonPath("$.result[0].fetchedText").isString());
+
+        mvc.perform(post("/manager/liroam/fx/manual").contentType(MediaType.APPLICATION_JSON).content("{\"rate\":0.945}"))
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.result.ok").value(true))
+                .andExpect(jsonPath("$.result.rate").value(0.945))
+                .andExpect(jsonPath("$.result.sourceKey").value("manual"));
+        mvc.perform(post("/manager/liroam/fx/manual").contentType(MediaType.APPLICATION_JSON).content("{\"rate\":0}"))
+                .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test

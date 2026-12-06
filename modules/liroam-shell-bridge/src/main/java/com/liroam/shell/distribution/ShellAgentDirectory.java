@@ -59,6 +59,11 @@ public class ShellAgentDirectory implements AgentDirectory {
                 .map(Row::agent).collect(Collectors.toMap(Agent::agentRef, Function.identity()));
     }
 
+    @Override
+    public List<Agent> listApproved() {
+        return jdbc.sql(SELECT + " ORDER BY id DESC LIMIT 200").query(Row.class).list().stream().map(Row::agent).toList();
+    }
+
     private Optional<Row> byRef(String agentRef) {
         if (!agentRef.matches("\\d{1,20}")) {
             return Optional.empty();

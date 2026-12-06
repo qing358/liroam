@@ -66,5 +66,6 @@ class ShellAgentDirectoryTest {
         assertThat(agents.agentOfMember("m2")).hasValue(new Agent("2", "m2", "直属", "1"));
         assertThat(agents.agents(List.of("1", "2", "3"))).containsOnlyKeys("1", "2");
         assertThat(agents.agents(List.of())).isEmpty();
+        assertThat(agents.listApproved()).extracting(Agent::agentRef).containsExactly("4", "2", "1");
     }
 }

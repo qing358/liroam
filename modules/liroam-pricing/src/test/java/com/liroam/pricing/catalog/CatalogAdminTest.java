@@ -41,7 +41,20 @@ class CatalogAdminTest {
     void setUp() {
         f = PricingFixture.create("pricing_catalog_admin");
         c = PricedCatalog.seed(f);
-        admin = new CatalogAdmin(f.client, f.tx, f.bindings, f.prices, id -> Optional.ofNullable(shell.get(id)), f.audit);
+        ShellSkuDirectory dir = new ShellSkuDirectory() {
+            @Override
+            public Optional<ShellSku> find(String skuId) {
+                return Optional.ofNullable(shell.get(skuId));
+            }
+
+            @Override
+            public java.util.List<ShellSkuOption> listRecent(int limit) {
+                return shell.values().stream()
+                        .map(s -> new ShellSkuOption(s.skuId(), s.goodsId(), s.goodsName(), "默认规格", s.goodsType(), 2990L))
+                        .toList();
+            }
+        };
+        admin = new CatalogAdmin(f.client, f.tx, f.bindings, f.prices, dir, f.audit);
         shell.put("G1-ESIM", new ShellSku("G1-ESIM", "G1", "日本卡", ShellSkuDirectory.VIRTUAL_GOODS));
         shell.put("G1-SIM", new ShellSku("G1-SIM", "G1", "日本卡", ShellSkuDirectory.PHYSICAL_GOODS));
         shell.put("G2-HK", new ShellSku("G2-HK", "G2", "香港卡", ShellSkuDirectory.VIRTUAL_GOODS));
@@ -309,5 +322,15 @@ class CatalogAdminTest {
                 new CatalogAdmin.CreateRemotePackageRequest("X-1D-1G", "测试", 1024, 1, f.regionId("JP"), null, null), "op1"))
                 .isInstanceOf(UserFacingException.class)
                 .hasMessage("该供应商不支持在后台直建上游流量包");
+    }
+
+    @Test
+    void unboundShellSkusExcludesAlreadyBoundOnes() {
+        long jp = offering("JP", voicePlan());
+        admin.createSku(new NewSku("G1-ESIM", jp, "ESIM", null, null), "op1");
+
+        assertThat(admin.unboundShellSkus())
+                .extracting(ShellSkuDirectory.ShellSkuOption::skuId)
+                .containsExactlyInAnyOrder("G1-SIM", "G2-HK");
     }
 }

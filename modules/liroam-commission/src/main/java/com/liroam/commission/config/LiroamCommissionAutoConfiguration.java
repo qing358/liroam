@@ -117,8 +117,8 @@ public class LiroamCommissionAutoConfiguration {
 
         @Bean
         ManagerCommissionController liroamManagerCommissionController(CurrentActor actor, CommissionPolicies liroamCommissionPolicies,
-                CommissionLedger liroamCommissionLedger, Withdrawals liroamWithdrawals) {
-            return new ManagerCommissionController(actor, liroamCommissionPolicies, liroamCommissionLedger, liroamWithdrawals);
+                CommissionLedger liroamCommissionLedger, Withdrawals liroamWithdrawals, AgentDirectory agents) {
+            return new ManagerCommissionController(actor, liroamCommissionPolicies, liroamCommissionLedger, liroamWithdrawals, agents);
         }
     }
 }

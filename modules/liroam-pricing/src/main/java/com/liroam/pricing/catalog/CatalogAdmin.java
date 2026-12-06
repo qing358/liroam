@@ -394,6 +394,17 @@ public class CatalogAdmin {
                 """).query(SkuRow.class).list();
     }
 
+    /** 列出尚未绑定旅行卡的壳商品 SKU，供后台下拉选择。 */
+    public List<ShellSkuDirectory.ShellSkuOption> unboundShellSkus() {
+        List<ShellSkuDirectory.ShellSkuOption> recent = shell.listRecent(200);
+        if (recent.isEmpty()) {
+            return List.of();
+        }
+        java.util.Set<String> bound = new java.util.HashSet<>(
+                jdbc.sql("SELECT li_goods_sku_id FROM lr_sku_binding").query(String.class).list());
+        return recent.stream().filter(s -> s.skuId() != null && !bound.contains(s.skuId())).toList();
+    }
+
     public long createSku(NewSku n, String actor) {
         if (n == null || n.shellSkuId() == null || n.shellSkuId().isBlank()) {
             throw new UserFacingException("请填写壳商品 SKU");

@@ -55,8 +55,12 @@ test('对账差异说明：按类型给中文，金额按币种两位小数', ()
 
 test('对账范围：供应商 / 渠道按类型说明，支付对账无范围', () => {
   assert.equal(reconScopeText({ kind: 'SUPPLIER_DAILY', scopeRef: '3' }), '供应商 3');
+  assert.equal(
+    reconScopeText({ kind: 'SUPPLIER_DAILY', scopeRef: '3' }, [{ id: 3, code: 'SUP_A', name: '冠思' }]),
+    '供应商 SUP_A（冠思）',
+  );
   assert.equal(reconScopeText({ kind: 'CHANNEL_DAILY', scopeRef: 'JD_DEMO' }), '渠道 JD_DEMO');
-  assert.equal(reconScopeText({ kind: 'PAYMENT_DAILY', scopeRef: null }), '—');
+  assert.equal(reconScopeText({ kind: 'PAYMENT_DAILY', scopeRef: null }), '-');
 });
 
 test('枚举标签', () => {
