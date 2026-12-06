@@ -410,7 +410,7 @@ async function demo() {
   }
   const help = parseTsv(runSql('deploy/dev-demo-help.sql'));
   clearArticleCategoryCache();
-  console.log(`- 帮助中心演示文章 ${help.length} 篇（设备兼容为演示品牌/机型，正式清单由运营发布）`);
+  console.log(`- 帮助中心文章 ${help.length} 篇（含主流手机品牌 eSIM 兼容清单）`);
   compose(['exec', '-T', 'redis', 'sh', '-c', 'redis-cli --scan --pattern "*GOODS*" | xargs -r redis-cli DEL'], { capture: true });
   console.log('\n演示目录就绪。买家端商品页：');
   for (const [label, n] of [['纯流量 eSIM', 1], ['语音短信 eSIM', 6], ['实名后交付 eSIM', 7], ['实体卡（寄送）', 8], ['纯软卡', 9]]) {

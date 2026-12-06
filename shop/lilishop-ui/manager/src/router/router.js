@@ -73,6 +73,13 @@ export const otherRouter = {
       component: () => import("@/views/change-password/change-password.vue")
     },
     {
+      path: "ops-manual",
+      title: "运营手册",
+      name: "ops-manual",
+      meta: { title: "运营手册" },
+      component: () => import("@/views/liroam/ops-manual.vue")
+    },
+    {
       path: "category",
       title: "分类列表",
       name: "category",

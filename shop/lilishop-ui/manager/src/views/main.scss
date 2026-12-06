@@ -185,6 +185,26 @@
       height: 100%;
 
 
+      .ops-manual-entry {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-right: 20px;
+        padding: 5px 12px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--lr-primary);
+        background: var(--lr-mist);
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover {
+          background: var(--lr-primary);
+          color: var(--el-color-white);
+        }
+      }
+
       .message-con {
         display: inline-flex;
         align-items: center;

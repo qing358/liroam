@@ -46,3 +46,16 @@ test('dev-demo 幂等清洗：下架测试标题商品，并软删对应订单�
   assert.match(sql, /UPDATE li_order o\nJOIN li_order_item i ON i\.order_sn = o\.sn\nSET o\.delete_flag = b'1'/);
   assert.match(sql, /UPDATE li_goods\nSET delete_flag = b'1', market_enable = 'DOWN'/);
 });
+
+test('dev-demo 与 dev-demo-help 不再含「演示品牌甲/乙」「演示供应商 A/B」占位词，口径对齐正式命名', () => {
+  const sql = demoSql();
+  const helpSql = fs.readFileSync(path.join(repoRoot, 'deploy/dev-demo-help.sql'), 'utf8');
+  assert.doesNotMatch(sql, /演示供应商\s*[AB]|演示品牌[甲乙]/);
+  assert.doesNotMatch(helpSql, /演示品牌[甲乙]|演示机型/);
+  assert.match(sql, /'SUP_A',\s*'Quadcell（冠思）'/);
+  assert.match(sql, /'SUP_B',\s*'美区漫游供应商（待接入）'/);
+  assert.match(sql, /'轻游 Liroam'/);
+  assert.match(helpSql, /'Apple iPhone'/);
+  assert.match(helpSql, /'Samsung Galaxy'/);
+});
+

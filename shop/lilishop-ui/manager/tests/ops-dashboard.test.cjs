@@ -171,3 +171,45 @@ test('看板源码：不写色值、不用 · — 与 emoji', () => {
     assert.doesNotMatch(source, /\p{Extended_Pictographic}/u, `${file} 含 emoji`);
   }
 });
+
+test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），覆盖四大核心章节且遵守令牌样式规范', () => {
+  const mainVue = fs.readFileSync(path.join(__dirname, '../src/views/Main.vue'), 'utf8');
+  const routerJs = fs.readFileSync(path.join(__dirname, '../src/router/router.js'), 'utf8');
+  const manualPath = path.join(__dirname, '../src/views/liroam/ops-manual.vue');
+  assert.equal(fs.existsSync(manualPath), true, '缺少 views/liroam/ops-manual.vue');
+  const manualVue = fs.readFileSync(manualPath, 'utf8');
+
+  // 顶部栏右上角 user-module 最左侧为运营手册入口（位于 message-tip 之前）
+  const userModIdx = mainVue.indexOf('user-module');
+  const manualBtnIdx = mainVue.indexOf('运营手册');
+  const msgTipIdx = mainVue.indexOf('<message-tip');
+  assert.ok(userModIdx > 0 && manualBtnIdx > userModIdx && manualBtnIdx < msgTipIdx, '运营手册入口须位于顶部栏右上角最左侧');
+
+  // 路由注册在 otherRouter 下
+  assert.match(routerJs, /path:\s*["']ops-manual["']/);
+  assert.match(routerJs, /name:\s*["']ops-manual["']/);
+  assert.match(routerJs, /views\/liroam\/ops-manual\.vue/);
+
+  // 四大核心章节与关键白话业务口径齐全
+  for (const text of [
+    '上架一个套餐的先后顺序',
+    '汇率与周边配置是怎么联动的',
+    '用户从买卡到用完',
+    '日常运营每日必看清单',
+    'packCode',
+    '港币（HKD）',
+    '人民币（CNY）',
+    '仅提醒 + 人工确认',
+    '已下单锁价',
+    '同卡加包',
+    '待实名',
+  ]) {
+    assert.equal(manualVue.includes(text), true, `ops-manual.vue 缺少「${text}」`);
+  }
+
+  // 遵守令牌规范，不写死色值、不用 · — 与 emoji
+  assert.doesNotMatch(manualVue, /#[0-9a-fA-F]{3,8}\b/, 'ops-manual.vue 写了色值');
+  assert.doesNotMatch(manualVue, /\brgba?\(|\bhsla?\(/, 'ops-manual.vue 写了 rgb / hsl');
+  assert.doesNotMatch(manualVue, /[·—]/, 'ops-manual.vue 含装饰符号');
+  assert.doesNotMatch(manualVue, /\p{Extended_Pictographic}/u, 'ops-manual.vue 含 emoji');
+});

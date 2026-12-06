@@ -296,8 +296,8 @@ async function ensureSuppliersAndTariffs(mgrApi, supplierCode) {
     const adapters = await mgrApi.get('/manager/liroam/suppliers/adapters');
     const adapterKeys = new Set((adapters || []).map((a) => a.key));
     for (const [code, name, adapterKey] of [
-      ['SUP_A', '模拟供应商 A（池卡）', 'mock-shape-a'],
-      ['SUP_B', '模拟供应商 B（实时开卡）', 'mock-shape-b'],
+      ['SUP_A', 'Quadcell（冠思）', 'mock-shape-a'],
+      ['SUP_B', '美区漫游供应商（待接入）', 'mock-shape-b'],
     ]) {
       const found = suppliers.find((s) => s.code === code);
       if (!found && adapterKeys.has(adapterKey)) {

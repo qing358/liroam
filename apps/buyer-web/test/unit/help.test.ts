@@ -63,14 +63,14 @@ describe('设备兼容', () => {
   it('每篇文章是一个品牌，每段 / 列表项 / 表格行是一个机型；「机型 | 支持情况 | 说明」缺省为支持', () => {
     expect(brands).toEqual([
       {
-        brand: '演示品牌甲',
+        brand: 'Apple iPhone',
         models: [
-          { name: '演示机型 A 系列', support: 'FULL', note: null },
-          { name: '演示机型 B', support: 'PARTIAL', note: '国行版本为双实体卡槽' },
-          { name: '演示机型 C', support: 'NONE', note: null },
+          { name: 'iPhone 16 / 15 / 14 系列', support: 'FULL', note: null },
+          { name: 'iPhone 13 / 12 系列', support: 'PARTIAL', note: '国行版本为双实体卡槽' },
+          { name: 'iPhone X / 8 及更早机型', support: 'NONE', note: null },
         ],
       },
-      { brand: '演示品牌乙', models: [{ name: '演示机型 D', support: 'FULL', note: null }] },
+      { brand: 'Samsung Galaxy', models: [{ name: 'Galaxy S24 / S23 系列', support: 'FULL', note: null }] },
     ])
   })
 
@@ -79,8 +79,8 @@ describe('设备兼容', () => {
   })
 
   it('搜索跨品牌、忽略大小写与空格', () => {
-    expect(searchDevices(brands, '机型d').map((m) => `${m.brand} ${m.name}`)).toEqual(['演示品牌乙 演示机型 D'])
-    expect(searchDevices(brands, ' 演示机型 ')).toHaveLength(4)
+    expect(searchDevices(brands, 's24').map((m) => `${m.brand} ${m.name}`)).toEqual(['Samsung Galaxy Galaxy S24 / S23 系列'])
+    expect(searchDevices(brands, ' 系列 ')).toHaveLength(3)
     expect(searchDevices(brands, '不存在')).toEqual([])
   })
 })

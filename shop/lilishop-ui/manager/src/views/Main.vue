@@ -17,6 +17,10 @@
         </div>
         <div class="header-avator-con">
           <div class="flex flex-a-c user-module" style="height: 100%">
+            <div class="ops-manual-entry" @click="openOpsManual">
+              <el-icon :size="16"><Reading /></el-icon>
+              <span>运营手册</span>
+            </div>
             <message-tip v-if="tipsMessage" :res="tipsMessage" />
             <div class="user-dropdown-menu-con" style="margin-left: 24px; display: flex; align-items: center; height: 100%">
               <el-row
@@ -79,7 +83,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { UserFilled } from "@element-plus/icons-vue";
+import { Reading, UserFilled } from "@element-plus/icons-vue";
 import shrinkableMenu from "./main-parts/shrinkable-menu/shrinkable-menu.vue";
 import tagsPageOpened from "./main-parts/tags-page-opened.vue";
 import messageTip from "./main-parts/message-tip.vue";
@@ -130,6 +134,11 @@ function init() {
       appStore.notices = res.result;
     }
   });
+}
+
+function openOpsManual() {
+  util.openNewPage("ops-manual");
+  router.push({ name: "ops-manual" });
 }
 
 function handleClickUserDropdown(name) {

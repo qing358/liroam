@@ -10,8 +10,10 @@
 SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
 
 INSERT IGNORE INTO lr_supplier (code, name, adapter_key, enabled, listing_enabled) VALUES
-    ('SUP_A', '演示供应商 A（池卡 · 导入交码）', 'mock-shape-a', 1, 1),
-    ('SUP_B', '演示供应商 B（下单即建 · 接口交码）', 'mock-shape-b', 1, 1);
+    ('SUP_A', 'Quadcell（冠思）', 'mock-shape-a', 1, 1),
+    ('SUP_B', '美区漫游供应商（待接入）', 'mock-shape-b', 1, 1);
+UPDATE lr_supplier SET name = 'Quadcell（冠思）' WHERE code = 'SUP_A';
+UPDATE lr_supplier SET name = '美区漫游供应商（待接入）' WHERE code = 'SUP_B';
 
 INSERT IGNORE INTO lr_plan_template (id, name, data_quota_bytes, validity_days) VALUES
     (9100001, '7 天 5GB', 5 * 1073741824, 7),
@@ -98,6 +100,9 @@ INSERT IGNORE INTO li_category (id, create_by, create_time, delete_flag, commiss
     (9100000000000002011, 'liroam-demo', @lr_demo_ts, b'0', 0.00, 0, '旅行通讯', 0, 1, b'0'),
     (9100000000000002012, 'liroam-demo', @lr_demo_ts, b'0', 0.00, 1, '境外上网卡', 9100000000000002011, 1, b'0'),
     (9100000000000002013, 'liroam-demo', @lr_demo_ts, b'0', 0.00, 2, '旅行卡', 9100000000000002012, 1, b'0');
+INSERT IGNORE INTO li_brand (id, create_by, create_time, delete_flag, logo, name)
+VALUES (9100000000000002021, 'liroam-demo', @lr_demo_ts, b'0', '/liroam/logo.svg', '轻游 Liroam');
+UPDATE li_brand SET name = '轻游 Liroam', delete_flag = b'0' WHERE id = 9100000000000002021;
 INSERT IGNORE INTO lr_setting (setting_key, scope_type, scope_id, value_json, updated_by)
 VALUES ('listing.self_store_id', 'GLOBAL', 0, JSON_QUOTE('9100000000000002002'), 'liroam-demo');
 SET @store_id := '9100000000000002002';
@@ -107,8 +112,8 @@ SET @category_path := '9100000000000002011,9100000000000002012,91000000000000020
 INSERT IGNORE INTO li_goods (id, create_by, create_time, delete_flag, update_time, brand_id, buy_count, category_path, comment_num, cost,
                              goods_name, goods_unit, grade, intro, auth_flag, market_enable, price, quantity, recommend, sales_model,
                              self_operated, store_id, store_name, selling_point, sn, template_id, weight, params, goods_type)
-SELECT d.goods_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, @category_path, 0, 0,
-       d.goods_name, '件', 100, '<p>演示商品：使用区域与限制以页面使用区域说明为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
+SELECT d.goods_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '9100000000000002021', 0, @category_path, 0, 0,
+       d.goods_name, '件', 100, '<p>轻游 Liroam 自营境外通信卡：使用区域与限制以页面使用区域说明为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
        b'1', @store_id, @store_name,
        CASE d.form WHEN 'PHYSICAL' THEN '寄送实体卡，插卡即用' WHEN 'SOFT' THEN '写入软卡设备即用' ELSE '扫码即装，到达即用' END,
        CONCAT('LRDEMO', d.goods_id % 10000), '0', 0, '[]', d.goods_type
@@ -117,8 +122,8 @@ FROM demo_sku d;
 INSERT IGNORE INTO li_goods (id, create_by, create_time, delete_flag, update_time, brand_id, buy_count, category_path, comment_num, cost,
                              goods_name, goods_unit, grade, intro, auth_flag, market_enable, price, quantity, recommend, sales_model,
                              self_operated, store_id, store_name, selling_point, sn, template_id, weight, params, goods_type)
-SELECT d.goods_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, @category_path, 0, 0,
-       d.goods_name, '件', 100, '<p>演示商品：使用区域与限制以页面使用区域说明为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
+SELECT d.goods_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '9100000000000002021', 0, @category_path, 0, 0,
+       d.goods_name, '件', 100, '<p>轻游 Liroam 自营境外通信卡：使用区域与限制以页面使用区域说明为准。</p>', 'PASS', 'UPPER', d.price, 999, b'0', 'RETAIL',
        b'1', @store_id, @store_name, '扫码即装，到达即用',
        CONCAT('LRDEMO', d.goods_id % 10000), '0', 0, '[]', d.goods_type
 FROM demo_group_sku d;
@@ -127,7 +132,7 @@ INSERT IGNORE INTO li_goods_sku (id, create_by, create_time, delete_flag, update
                                  comment_num, cost, freight_payer, freight_template_id, goods_id, goods_name, goods_unit, auth_flag,
                                  promotion_flag, market_enable, price, quantity, recommend, sales_model, self_operated, store_id, store_name,
                                  selling_point, sn, specs, weight, simple_specs, goods_type, alert_quantity)
-SELECT d.sku_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, 0, @category_path,
+SELECT d.sku_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '9100000000000002021', 0, 0, @category_path,
        0, 0, 'STORE', '0', d.goods_id, d.goods_name, '件', 'PASS',
        b'0', 'UPPER', d.price, 999, b'0', 'RETAIL', b'1', @store_id, @store_name,
        CASE d.form WHEN 'PHYSICAL' THEN '寄送实体卡，插卡即用' WHEN 'SOFT' THEN '写入软卡设备即用' ELSE '扫码即装，到达即用' END,
@@ -138,16 +143,17 @@ INSERT IGNORE INTO li_goods_sku (id, create_by, create_time, delete_flag, update
                                  comment_num, cost, freight_payer, freight_template_id, goods_id, goods_name, goods_unit, auth_flag,
                                  promotion_flag, market_enable, price, quantity, recommend, sales_model, self_operated, store_id, store_name,
                                  selling_point, sn, specs, weight, simple_specs, goods_type, alert_quantity)
-SELECT d.sku_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '0', 0, 0, @category_path,
+SELECT d.sku_id, 'liroam-demo', @lr_demo_ts, b'0', @lr_demo_ts, '9100000000000002021', 0, 0, @category_path,
        0, 0, 'STORE', '0', d.goods_id, d.goods_name, '件', 'PASS',
        b'0', 'UPPER', d.price, 999, b'0', 'RETAIL', b'1', @store_id, @store_name, '扫码即装，到达即用',
        CONCAT('LRDEMO', d.sku_id % 10000), '{"images":[]}', 0, '', d.goods_type, 0
 FROM demo_group_sku d;
 
 -- INSERT IGNORE 不覆盖已有介绍 / 标题：演示号段按口径重写（去「演示 A/B」等买家可见测试后缀）
-UPDATE li_goods SET intro = '<p>演示商品：使用区域与限制以页面使用区域说明为准。</p>'
-WHERE id BETWEEN 9100000000000000001 AND 9100000000000000011
-  AND INSTR(intro, '「使用区域说明」') > 0;
+UPDATE li_goods SET intro = '<p>轻游 Liroam 自营境外通信卡：使用区域与限制以页面使用区域说明为准。</p>', brand_id = '9100000000000002021'
+WHERE id BETWEEN 9100000000000000001 AND 9100000000000000011;
+UPDATE li_goods_sku SET brand_id = '9100000000000002021'
+WHERE id BETWEEN 9100000000000001001 AND 9100000000000001011;
 UPDATE li_goods g
 JOIN (
     SELECT goods_id, goods_name, goods_type FROM demo_sku
