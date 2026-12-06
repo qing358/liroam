@@ -159,7 +159,7 @@ class MemberEmailIdentityTest {
         expectedToken.setAccessToken("jwt-pwd");
         when(memberTokenGenerate.createToken(existing, false)).thenReturn(expectedToken);
 
-        Token token = memberService.usernameLogin(" Login.By.Mail@QQ.com ", md5Pass);
+        Token token = memberService.usernameLogin(" Login.By.Mail&#64;QQ.com ", md5Pass);
 
         assertThat(token.getAccessToken()).isEqualTo("jwt-pwd");
         ArgumentCaptor<QueryWrapper<Member>> wrapperCaptor = ArgumentCaptor.forClass(QueryWrapper.class);

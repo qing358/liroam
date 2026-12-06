@@ -146,6 +146,15 @@ class EmailUtilSmtpImplServiceTest {
     }
 
     @Test
+    void verifyCodeUnescapesOwaspHtmlEntityAtSignFromXssFilter() {
+        String expectedKey = CachePrefix.EMAIL_CODE.getPrefix() + "LOGINuuid-xss" + NORMALIZED_EMAIL;
+        when(cache.get(expectedKey)).thenReturn("111111");
+
+        assertThat(service.verifyCode("Traveler.Test&#64;QQ.com", VerificationEnums.LOGIN, "uuid-xss", "111111")).isTrue();
+        verify(cache).remove(expectedKey);
+    }
+
+    @Test
     void smtpFailureThrowsEmailSendErrorAndDoesNotCacheCode() {
         useSetting(false);
         doThrow(new MailSendException("SMTP error")).when(mailSender).send(any(MimeMessage.class));

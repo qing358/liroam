@@ -641,7 +641,11 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
      * @return 匹配会员，无匹配时为null
      */
     private Member findMember(String userName) {
-        String trimmed = userName == null ? "" : userName.trim();
+        String trimmed = userName == null ? "" : userName.trim()
+                .replace("&#64;", "@")
+                .replace("&#x40;", "@")
+                .replace("&#X40;", "@")
+                .replace("&#43;", "+");
         String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
         QueryWrapper<Member> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("username", trimmed)
@@ -651,7 +655,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     }
 
     private static String normalizeAndValidateEmail(String email) {
-        String normalized = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+        String normalized = cn.lili.modules.email.impl.EmailUtilSmtpImplService.normalizeEmail(email);
         if (!cn.lili.common.utils.RegularUtil.email(normalized)) {
             throw new ServiceException(ResultCode.EMAIL_FORMAT_ERROR);
         }

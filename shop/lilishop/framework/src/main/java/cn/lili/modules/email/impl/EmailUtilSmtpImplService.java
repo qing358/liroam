@@ -202,7 +202,15 @@ public class EmailUtilSmtpImplService implements EmailUtil {
     }
 
     public static String normalizeEmail(String email) {
-        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+        if (email == null) {
+            return "";
+        }
+        return email.trim()
+                .replace("&#64;", "@")
+                .replace("&#x40;", "@")
+                .replace("&#X40;", "@")
+                .replace("&#43;", "+")
+                .toLowerCase(Locale.ROOT);
     }
 
     static String cacheKey(VerificationEnums verificationEnums, String normalizedEmail, String uuid) {

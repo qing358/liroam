@@ -175,7 +175,7 @@ public class MemberSecuritySupport {
      * @return 是否修改成功
      */
     public boolean changeEmail(MemberService memberService, String memberId, String email) {
-        String normalized = email == null ? null : email.trim().toLowerCase(java.util.Locale.ROOT);
+        String normalized = email == null ? null : cn.lili.modules.email.impl.EmailUtilSmtpImplService.normalizeEmail(email);
         LambdaUpdateWrapper<Member> lambdaUpdateWrapper = Wrappers.lambdaUpdate();
         lambdaUpdateWrapper.eq(Member::getId, memberId);
         lambdaUpdateWrapper.set(Member::getEmail, normalized);
@@ -191,7 +191,7 @@ public class MemberSecuritySupport {
      * @return 是否重置成功
      */
     public boolean resetByEmail(MemberService memberService, String email, String password) {
-        String normalized = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+        String normalized = cn.lili.modules.email.impl.EmailUtilSmtpImplService.normalizeEmail(email);
         Member member = memberService.findByEmail(normalized);
         if (member == null) {
             throw new ServiceException(ResultCode.USER_NOT_EXIST);

@@ -79,10 +79,11 @@ public class MemberAccountSupport {
      * @return 会员，不存在时为null
      */
     public Member findByEmail(String email) {
-        if (email == null || email.trim().isEmpty()) {
+        String normalized = cn.lili.modules.email.impl.EmailUtilSmtpImplService.normalizeEmail(email);
+        if (normalized.isEmpty()) {
             return null;
         }
-        return mapper.selectOne(new QueryWrapper<Member>().eq("email", email.trim().toLowerCase( java.util.Locale.ROOT)));
+        return mapper.selectOne(new QueryWrapper<Member>().eq("email", normalized));
     }
 
     /**
