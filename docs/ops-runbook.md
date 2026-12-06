@@ -151,6 +151,69 @@ worker 没跟上或供应商查询接口慢。看 manager-api 是否存活、wor
 3. 后台「渠道与 SKU 映射」加渠道与映射；走通 拉单 → 出卡 → 回传 → 买家认领到「我的卡」 → 日对账。
 4. 真适配器拿到资质、密钥、报文样例后替换，`adapter_key` 切过去即可。现有：京东 `mock-jd`、小红书 `mock-xhs`（均只模拟，真实字段【待核实】）。
 
+### 日常迭代、单组件发版、Flyway 增量数据库迁移与支付密钥替换 SOP
+
+#### 1. 单组件镜像打包与 ACR 推送（开发机执行）
+生产环境采用阿里云杭州 ACR 单仓库 `registry.cn-hangzhou.aliyuncs.com/qing358/liroam`，以 `<component>-<version>` Tag 区分各服务（`buyer-web`、`buyer-api`、`manager-api`、`manager-ui`）。日常迭代只需构建并推送发生变更的组件，无需全量重打 4 个镜像：
+
+```bash
+# 示例 A：仅修改了新买家站前端 apps/buyer-web，发版 v0.1.1
+node scripts/docker-release.mjs release --version=v0.1.1 --components=buyer-web
+
+# 示例 B：修改了后端公共模块或数据库迁移，同时打包推送 buyer-api 与 manager-api
+node scripts/docker-release.mjs release --version=v0.1.1 --components=buyer-api,manager-api
+
+# 示例 C：仅在本地预览即将执行的构建与推送计划（不实际执行）
+node scripts/docker-release.mjs release --version=v0.1.1 --components=buyer-web --dry-run
+```
+
+> 说明：`scripts/docker-release.mjs` 会先在本机编译对应前端/后端产物，再调用轻量运行时 Dockerfile 封装镜像并推送至 ACR。
+
+#### 2. 生产机单容器热更新（生产机 `/www/liroam` 执行）
+`deploy/compose.prod.yaml` 为 4 个服务分别提供了独立版本变量（默认回退到 `LIROAM_IMAGE_VERSION`）：
+- `LIROAM_BUYER_WEB_VERSION`（对应 `buyer-web`，宿主机 `127.0.0.1:39010`）
+- `LIROAM_BUYER_API_VERSION`（对应 `buyer-api`，宿主机 `127.0.0.1:39888`）
+- `LIROAM_MANAGER_API_VERSION`（对应 `manager-api`，宿主机 `127.0.0.1:39887`）
+- `LIROAM_MANAGER_UI_VERSION`（对应 `manager-ui`，宿主机 `127.0.0.1:39003`）
+
+在生产机 `/www/liroam` 下执行单容器升级步骤：
+```bash
+cd /www/liroam
+# 1) 更新 /www/liroam/.env.prod 中对应组件的版本号（例如仅升级 buyer-web 到 v0.1.1）
+sed -i 's/^LIROAM_BUYER_WEB_VERSION=.*/LIROAM_BUYER_WEB_VERSION=v0.1.1/' .env.prod
+
+# 2) 拉取新镜像并仅重建该容器（其余 3 个容器零中断）
+docker compose --env-file .env.prod -f compose.prod.yaml pull buyer-web
+docker compose --env-file .env.prod -f compose.prod.yaml up -d --no-deps buyer-web
+```
+
+#### 3. Flyway 增量数据库迁移规程（严禁再次全库导入导出）
+生产库（青岛 RDS `lilishop`）已完成基线初始化并由 `lr_flyway_schema_history` 接管版本控制：
+1. **后续一切表结构、索引、系统配置与菜单变更**，一律在 `modules/liroam-schema/src/main/resources/db/migration/liroam/` 下新增增量迁移脚本：
+   - 版本化迁移：`V<YYYYMMDDHHmm>__<模块与简述>.sql`（只增不改，受 `AdditiveMigrationsTest` 门禁保护，已入库执行的 `V*.sql` 严禁修改内容以免破坏 checksum）。
+   - 可重复迁移：`R__liroam_menu.sql`、`R__liroam_shell_features.sql`（内容变更时 Flyway 自动按新 checksum 重跑）。
+2. **自动增量生效**：当包含新迁移脚本的 `manager-api` / `buyer-api` 镜像在生产机启动时，Spring Boot 内置 Flyway 会自动核对 `lr_flyway_schema_history` 并仅顺序执行新增的增量 SQL，**严禁在日常迭代中对生产 RDS 执行全库 `mysqldump` 覆盖导入**。
+3. **发版顺序**：涉及数据库迁移的迭代，在生产机先升级 `manager-api`（`docker compose --env-file .env.prod -f compose.prod.yaml up -d --no-deps manager-api`），观察 `docker logs -f liroam-manager-api-1` 确认 `Successfully applied N migration(s)` 且启动成功后，再升级 `buyer-api` 与前端容器。
+
+#### 4. 生产机支付证书与密钥目录（`/www/liroam/certs/`）及正式材料平滑切换步骤
+生产机已统一建立宿主机证书目录 `/www/liroam/certs/`（目录权限 `0700`，证书文件权限 `0600`），并通过 `compose.prod.yaml` 只读挂载进 `manager-api` 与 `buyer-api` 容器内相同路径 `/www/liroam/certs:ro`：
+- **拉卡拉证书目录** `/www/liroam/certs/lakala/`：
+  - `api_private_key.pem`（商户 RSA 私钥）
+  - `api_cert.cer` / `api_public_key.pem`（商户公钥证书）
+  - `lkl-apigw-v1.cer`、`lkl-apigw-v2.cer`（拉卡拉网关验签公钥证书）
+- **支付宝证书目录** `/www/liroam/certs/alipay/`：
+  - `app_public_cert_<appId>.crt`（应用公钥证书）
+  - `alipay_public_cert_production.crt`（支付宝公钥证书）
+  - `alipay_root_cert_production.crt`（支付宝根证书）
+- **微信支付证书目录** `/www/liroam/certs/wechat/`（预留宿主机证书目录；微信直连 V3 私钥与公钥亦可直接在后台 `WECHAT_PAYMENT` 配置）。
+
+**正式支付资质下发后的平滑切换步骤**：
+1. **上传正式证书文件**：将正式证书上传至生产机 `/www/liroam/certs/lakala/` 或 `/www/liroam/certs/alipay/`，执行 `chmod 600 /www/liroam/certs/*/*`（因容器已挂载 `/www/liroam/certs:/www/liroam/certs:ro`，容器内立即可见，无需重打镜像）。
+2. **更新环境变量或后台配置**：
+   - **拉卡拉（`LAKALA`）**：修改 `/www/liroam/.env.prod` 中的 `LIROAM_LAKALA_APP_ID`、`LIROAM_LAKALA_SERIAL_NO`、`LIROAM_LAKALA_MERCHANT_NO`、`LIROAM_LAKALA_TERM_NO`、`LIROAM_LAKALA_SUB_APP_ID`（或在运营后台 `https://admin.mymanyou.com`「设置 › 系统设置 › 支付通道与路由 › 拉卡拉聚合收单」直接填入新商户号、序列号、私钥 PEM 与网关公钥证书保存，后台保存后加密落库 `lr_payment_channel_config` 立即生效），点击「连通性与验签自检」确认 `ready: true`。
+   - **支付宝直连（`ALIPAY_DIRECT`）与微信直连（`WECHAT_DIRECT`）**：在运营后台「设置 › 系统设置 › 支付设置」更新 `appId`、`mchId`、`serialNumber`、`apiKey3`、`privateKey` 及容器内证书路径 `/www/liroam/certs/alipay/...`（确认 `callbackUrl` 为 `https://api.mymanyou.com`）；若修改了 `/www/liroam/.env.prod` 中的 `LIROAM_WECHAT_MP_APP_ID` / `LIROAM_WECHAT_MP_APP_SECRET`，执行 `docker compose --env-file .env.prod -f compose.prod.yaml up -d manager-api buyer-api` 重建后端容器即可。
+   - **清理设置缓存**：若直接通过 SQL 更新了 `li_setting`，执行 `docker exec redis_tllk-redis_tLLK-1 redis-cli -a "$LIROAM_REDIS_PASSWORD" DEL "{setting}::ALIPAY_PAYMENT" "{setting}::WECHAT_PAYMENT" "{setting}::PAYMENT_SUPPORT"` 立即刷新缓存。
+
 ## 演练记录
 
 | 日期 | 环境 | 演练 | 结果 | 用时 / 备注 |

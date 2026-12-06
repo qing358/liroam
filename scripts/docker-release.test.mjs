@@ -100,10 +100,11 @@ test('deploy/docker 下的 Dockerfile、compose.prod.yaml 与宝塔反代模板�
     assert.ok(fs.existsSync(path.join(repoRoot, rel)), `缺少 ${rel}`);
   }
   const prodCompose = fs.readFileSync(path.join(repoRoot, 'deploy/compose.prod.yaml'), 'utf8');
-  assert.match(prodCompose, /registry\.cn-hangzhou\.aliyuncs\.com\/qing358\/liroam:buyer-web-\$\{LIROAM_IMAGE_VERSION:-v0\.1\.0\}/);
-  assert.match(prodCompose, /registry\.cn-hangzhou\.aliyuncs\.com\/qing358\/liroam:buyer-api-\$\{LIROAM_IMAGE_VERSION:-v0\.1\.0\}/);
-  assert.match(prodCompose, /registry\.cn-hangzhou\.aliyuncs\.com\/qing358\/liroam:manager-api-\$\{LIROAM_IMAGE_VERSION:-v0\.1\.0\}/);
-  assert.match(prodCompose, /registry\.cn-hangzhou\.aliyuncs\.com\/qing358\/liroam:manager-ui-\$\{LIROAM_IMAGE_VERSION:-v0\.1\.0\}/);
+  assert.match(prodCompose, /registry\.cn-hangzhou\.aliyuncs\.com\/qing358\/liroam:buyer-web-\$\{LIROAM_BUYER_WEB_VERSION:-\$\{LIROAM_IMAGE_VERSION:-v0\.1\.0\}\}/);
+  assert.match(prodCompose, /registry\.cn-hangzhou\.aliyuncs\.com\/qing358\/liroam:buyer-api-\$\{LIROAM_BUYER_API_VERSION:-\$\{LIROAM_IMAGE_VERSION:-v0\.1\.0\}\}/);
+  assert.match(prodCompose, /registry\.cn-hangzhou\.aliyuncs\.com\/qing358\/liroam:manager-api-\$\{LIROAM_MANAGER_API_VERSION:-\$\{LIROAM_IMAGE_VERSION:-v0\.1\.0\}\}/);
+  assert.match(prodCompose, /registry\.cn-hangzhou\.aliyuncs\.com\/qing358\/liroam:manager-ui-\$\{LIROAM_MANAGER_UI_VERSION:-\$\{LIROAM_IMAGE_VERSION:-v0\.1\.0\}\}/);
+  assert.match(prodCompose, /\/www\/liroam\/certs:\/www\/liroam\/certs:ro/);
   assert.match(prodCompose, /NUXT_SITE_URL:\s*\$\{NUXT_SITE_URL:-https:\/\/mymanyou\.com\}/);
 
   const baotaConf = fs.readFileSync(path.join(repoRoot, 'deploy/baota-nginx.conf'), 'utf8');

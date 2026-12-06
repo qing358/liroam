@@ -7,7 +7,7 @@ name: liroam
 
 services:
   manager-api:
-    image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:manager-api-${LIROAM_IMAGE_VERSION:-v0.1.0}
+    image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:manager-api-${LIROAM_MANAGER_API_VERSION:-${LIROAM_IMAGE_VERSION:-v0.1.0}}
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -24,6 +24,7 @@ services:
       LILI_JWT_SECRET: ${LILI_JWT_SECRET:?缺少 LILI_JWT_SECRET}
       JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:?缺少 JASYPT_ENCRYPTOR_PASSWORD}
       LIROAM_DATA_KEY_V1: ${LIROAM_DATA_KEY_V1:?缺少 LIROAM_DATA_KEY_V1}
+      LIROAM_DATA_KEY_V2: ${LIROAM_DATA_KEY_V2:-}
       LIROAM_DATA_HASH_KEY: ${LIROAM_DATA_HASH_KEY:?缺少 LIROAM_DATA_HASH_KEY}
       LIROAM_MAIL_HOST: ${LIROAM_MAIL_HOST:-smtp.qq.com}
       LIROAM_MAIL_PORT: ${LIROAM_MAIL_PORT:-465}
@@ -34,13 +35,25 @@ services:
       LIROAM_MAIL_TEST_MODE: ${LIROAM_MAIL_TEST_MODE:-false}
       LIROAM_SUPPLIER_QUADCELL_APIKEY: ${LIROAM_SUPPLIER_QUADCELL_APIKEY:-}
       LIROAM_SUPPLIER_QUADCELL_DEFAULTMODE: ${LIROAM_SUPPLIER_QUADCELL_DEFAULTMODE:-1}
+      LIROAM_LAKALA_BASE_URL: ${LIROAM_LAKALA_BASE_URL:-https://s2.lakala.com}
+      LIROAM_LAKALA_APP_ID: ${LIROAM_LAKALA_APP_ID:-}
+      LIROAM_LAKALA_SERIAL_NO: ${LIROAM_LAKALA_SERIAL_NO:-}
+      LIROAM_LAKALA_MERCHANT_NO: ${LIROAM_LAKALA_MERCHANT_NO:-}
+      LIROAM_LAKALA_TERM_NO: ${LIROAM_LAKALA_TERM_NO:-}
+      LIROAM_LAKALA_SUB_APP_ID: ${LIROAM_LAKALA_SUB_APP_ID:-}
+      LIROAM_LAKALA_PRIVATE_KEY_PATH: ${LIROAM_LAKALA_PRIVATE_KEY_PATH:-/www/liroam/certs/lakala/api_private_key.pem}
+      LIROAM_LAKALA_CERT_PATHS: ${LIROAM_LAKALA_CERT_PATHS:-/www/liroam/certs/lakala/lkl-apigw-v1.cer,/www/liroam/certs/lakala/lkl-apigw-v2.cer}
+      LIROAM_WECHAT_MP_APP_ID: ${LIROAM_WECHAT_MP_APP_ID:-}
+      LIROAM_WECHAT_MP_APP_SECRET: ${LIROAM_WECHAT_MP_APP_SECRET:-}
+    volumes:
+      - /www/liroam/certs:/www/liroam/certs:ro
     ports:
       - "127.0.0.1:${LIROAM_MANAGER_API_PORT:-39887}:39887"
     networks:
       - baota_net
 
   buyer-api:
-    image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:buyer-api-${LIROAM_IMAGE_VERSION:-v0.1.0}
+    image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:buyer-api-${LIROAM_BUYER_API_VERSION:-${LIROAM_IMAGE_VERSION:-v0.1.0}}
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -57,6 +70,7 @@ services:
       LILI_JWT_SECRET: ${LILI_JWT_SECRET:?缺少 LILI_JWT_SECRET}
       JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:?缺少 JASYPT_ENCRYPTOR_PASSWORD}
       LIROAM_DATA_KEY_V1: ${LIROAM_DATA_KEY_V1:?缺少 LIROAM_DATA_KEY_V1}
+      LIROAM_DATA_KEY_V2: ${LIROAM_DATA_KEY_V2:-}
       LIROAM_DATA_HASH_KEY: ${LIROAM_DATA_HASH_KEY:?缺少 LIROAM_DATA_HASH_KEY}
       LIROAM_MAIL_HOST: ${LIROAM_MAIL_HOST:-smtp.qq.com}
       LIROAM_MAIL_PORT: ${LIROAM_MAIL_PORT:-465}
@@ -67,13 +81,25 @@ services:
       LIROAM_MAIL_TEST_MODE: ${LIROAM_MAIL_TEST_MODE:-false}
       LIROAM_SUPPLIER_QUADCELL_APIKEY: ${LIROAM_SUPPLIER_QUADCELL_APIKEY:-}
       LIROAM_SUPPLIER_QUADCELL_DEFAULTMODE: ${LIROAM_SUPPLIER_QUADCELL_DEFAULTMODE:-1}
+      LIROAM_LAKALA_BASE_URL: ${LIROAM_LAKALA_BASE_URL:-https://s2.lakala.com}
+      LIROAM_LAKALA_APP_ID: ${LIROAM_LAKALA_APP_ID:-}
+      LIROAM_LAKALA_SERIAL_NO: ${LIROAM_LAKALA_SERIAL_NO:-}
+      LIROAM_LAKALA_MERCHANT_NO: ${LIROAM_LAKALA_MERCHANT_NO:-}
+      LIROAM_LAKALA_TERM_NO: ${LIROAM_LAKALA_TERM_NO:-}
+      LIROAM_LAKALA_SUB_APP_ID: ${LIROAM_LAKALA_SUB_APP_ID:-}
+      LIROAM_LAKALA_PRIVATE_KEY_PATH: ${LIROAM_LAKALA_PRIVATE_KEY_PATH:-/www/liroam/certs/lakala/api_private_key.pem}
+      LIROAM_LAKALA_CERT_PATHS: ${LIROAM_LAKALA_CERT_PATHS:-/www/liroam/certs/lakala/lkl-apigw-v1.cer,/www/liroam/certs/lakala/lkl-apigw-v2.cer}
+      LIROAM_WECHAT_MP_APP_ID: ${LIROAM_WECHAT_MP_APP_ID:-}
+      LIROAM_WECHAT_MP_APP_SECRET: ${LIROAM_WECHAT_MP_APP_SECRET:-}
+    volumes:
+      - /www/liroam/certs:/www/liroam/certs:ro
     ports:
       - "127.0.0.1:${LIROAM_BUYER_API_PORT:-39888}:39888"
     networks:
       - baota_net
 
   buyer-web:
-    image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:buyer-web-${LIROAM_IMAGE_VERSION:-v0.1.0}
+    image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:buyer-web-${LIROAM_BUYER_WEB_VERSION:-${LIROAM_IMAGE_VERSION:-v0.1.0}}
     restart: unless-stopped
     depends_on:
       - buyer-api
@@ -92,7 +118,7 @@ services:
       - baota_net
 
   manager-ui:
-    image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:manager-ui-${LIROAM_IMAGE_VERSION:-v0.1.0}
+    image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:manager-ui-${LIROAM_MANAGER_UI_VERSION:-${LIROAM_IMAGE_VERSION:-v0.1.0}}
     restart: unless-stopped
     depends_on:
       - manager-api
