@@ -9,9 +9,10 @@ afterAll(() => ssr?.stop())
 describe('默认布局', () => {
   it('页脚：简介、四列链接与公司信息在源码里，链接指向帮助分类与站内页', async () => {
     const { text } = await ssr.html('/')
-    for (const s of ['选购指南', '开卡与使用', '续费与加包', '售后服务', '设备兼容', '安装与开卡', '用量与加包', '退款与售后', '想象智能（济南）有限公司']) {
+    for (const s of ['选购指南', '开卡与使用', '续费与加包', '售后服务', '设备兼容', '安装与开卡', '用量与加包', '退款与售后', '想象智能（济南）有限公司', '鲁ICP备2026053558号-2']) {
       expect(text).toContain(s)
     }
+    expect(text).toContain('href="https://beian.miit.gov.cn/"')
     for (const href of ['/esim', '/help/devices', '/help?category=9100000000000003009', '/help?category=9100000000000003002', '/cards', '/orders']) {
       expect(text).toContain(`href="${href}"`)
     }

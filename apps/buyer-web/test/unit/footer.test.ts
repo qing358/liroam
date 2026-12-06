@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { FOOTER_COLUMNS, FOOTER_INTRO } from '../../app/utils/footer'
+import { SITE } from '../../app/utils/site'
 import { HELP_CATEGORY } from '../../app/services/help'
 
 const pagesDir = join(import.meta.dirname, '../../app/pages')
@@ -36,5 +37,10 @@ describe('页脚', () => {
     expect(new Set(links.map((l) => l.to)).size).toBe(links.length)
     const text = [FOOTER_INTRO, ...FOOTER_COLUMNS.flatMap((c) => [c.title, ...c.links.map((l) => l.label)])].join('')
     expect(text).not.toMatch(/[·—]|\p{Extended_Pictographic}/u)
+  })
+
+  it('ICP 备案号与工信部链接已对接鲁ICP备2026053558号-2', () => {
+    expect(SITE.icp).toBe('鲁ICP备2026053558号-2')
+    expect(SITE.icpUrl).toBe('https://beian.miit.gov.cn/')
   })
 })

@@ -4,6 +4,20 @@ import type { BuyerApi, RequestOptions } from '../../app/utils/buyer-api'
 import { applyRefund, cardsOfOrder, listCards, listRefunds, openTopUpIntent, topUpCheckoutPath, type CardView } from '../../app/services/cards'
 import { cancelOrder, listOrders } from '../../app/services/orders'
 import { applyWithdrawal, bindDistribution, claimChannelOrder, modifyPassword } from '../../app/services/account'
+import {
+  VERIFICATION_BIND_EMAIL,
+  VERIFICATION_BIND_MOBILE,
+  VERIFICATION_LOGIN,
+  bindEmail,
+  bindMobile,
+  emailLogin,
+  sendBindEmail,
+  sendBindSms,
+  sendLoginEmail,
+  sendLoginSms,
+  sliderChallenge,
+  verifySlider,
+} from '../../app/services/passport'
 
 interface Call { method: string, path: string, options: RequestOptions }
 
@@ -94,5 +108,59 @@ describe('账户接口', () => {
     const { api, calls } = fakeApi()
     await bindDistribution(api, 'D1')
     expect(calls[0]).toMatchObject({ method: 'GET', path: '/buyer/distribution/distribution/bindingDistribution/D1', options: { auth: 'required' } })
+  })
+
+  it('登录与绑定接口：支持邮箱验证码登录、邮箱绑定、手机号绑定及对应场景滑块', async () => {
+    const { api, calls } = fakeApi()
+    await sliderChallenge(api)
+    await sliderChallenge(api, VERIFICATION_BIND_EMAIL)
+    await verifySlider(api, 128.4, VERIFICATION_BIND_MOBILE)
+    await sendLoginSms(api, '13800138000', 'u-1')
+    await sendLoginEmail(api, ' user@example.com ', 'u-1')
+    await emailLogin(api, 'PC', ' user@example.com ', '123456', 'u-1')
+    await sendBindEmail(api, ' bind@example.com ', 'u-2')
+    await bindEmail(api, ' bind@example.com ', '654321', 'u-2')
+    await sendBindSms(api, '13900139000', 'u-3')
+    await bindMobile(api, '13900139000', '112233', 'u-3')
+
+    expect(calls[0]).toMatchObject({ method: 'GET', path: `/buyer/common/slider/${VERIFICATION_LOGIN}` })
+    expect(calls[1]).toMatchObject({ method: 'GET', path: `/buyer/common/slider/${VERIFICATION_BIND_EMAIL}` })
+    expect(calls[2]).toMatchObject({ method: 'POST', path: `/buyer/common/slider/${VERIFICATION_BIND_MOBILE}`, options: { query: { xPos: 128 } } })
+    expect(calls[3]).toMatchObject({ method: 'GET', path: '/buyer/common/sms/LOGIN/13800138000', options: { headers: { uuid: 'u-1' } } })
+    expect(calls[4]).toMatchObject({ method: 'GET', path: '/buyer/common/email/LOGIN/user%40example.com', options: { headers: { uuid: 'u-1' } } })
+    expect(calls[5]).toMatchObject({
+      method: 'POST',
+      path: '/buyer/passport/member/emailLogin',
+      options: { form: { email: 'user@example.com', code: '123456' }, headers: { clientType: 'PC', uuid: 'u-1' } },
+    })
+    expect(calls[6]).toMatchObject({ method: 'GET', path: '/buyer/common/email/BIND_EMAIL/bind%40example.com', options: { headers: { uuid: 'u-2' } } })
+    expect(calls[7]).toMatchObject({
+      method: 'POST',
+      path: '/buyer/passport/member/bindEmail',
+      options: { form: { email: 'bind@example.com', code: '654321' }, auth: 'required', headers: { uuid: 'u-2' } },
+    })
+    expect(calls[8]).toMatchObject({ method: 'GET', path: '/buyer/common/sms/BIND_MOBILE/13900139000', options: { headers: { uuid: 'u-3' } } })
+    expect(calls[9]).toMatchObject({
+      method: 'POST',
+      path: '/buyer/passport/member/bindMobile',
+      options: { form: { mobile: '13900139000', code: '112233' }, auth: 'required', headers: { uuid: 'u-3' } },
+    })
+
+    await emailLogin(api, ' direct@example.com ', '998877', 'u-4')
+    await sendLoginEmail(api, 'no-uuid@example.com')
+    await sendBindEmail(api, 'no-uuid@example.com')
+    await bindEmail(api, 'no-uuid@example.com', '123456')
+    await sendBindSms(api, '13800138000')
+    await bindMobile(api, '13800138000', '123456')
+    expect(calls[10]).toMatchObject({
+      method: 'POST',
+      path: '/buyer/passport/member/emailLogin',
+      options: { form: { email: 'direct@example.com', code: '998877' }, headers: { clientType: 'PC', uuid: 'u-4' } },
+    })
+    expect(calls[11]!.options.headers).toBeUndefined()
+    expect(calls[12]!.options.headers).toBeUndefined()
+    expect(calls[13]!.options.headers).toBeUndefined()
+    expect(calls[14]!.options.headers).toBeUndefined()
+    expect(calls[15]!.options.headers).toBeUndefined()
   })
 })

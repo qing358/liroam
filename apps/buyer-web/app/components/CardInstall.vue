@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { renderSVG } from 'uqr'
 import { cardCredential, cardTracking, declareKyc, type CardView, type TrackingView } from '~/services/cards'
+import { deliveryEmailHint } from '~/utils/account'
 import { installOpensByDefault, installPlatform, iosInstallLink, parseCredential, type Credential } from '~/utils/cards'
 
 // 卡详情的安装区（稿 10）：待安装直接展开二维码与分步指引，使用中收起成重新查看；实名闸拦着时换成实名确认；实体卡换成物流轨迹；纯软卡换成写卡说明
@@ -8,7 +9,10 @@ const props = defineProps<{ card: CardView }>()
 const emit = defineEmits<{ updated: [card: CardView] }>()
 
 const { $buyerApi } = useNuxtApp()
+const { member, load: loadMember } = useMember()
 const toast = useToast()
+
+const emailHint = computed(() => deliveryEmailHint(member.value?.email))
 
 const physical = computed(() => props.card.form === 'PHYSICAL')
 const soft = computed(() => props.card.form === 'SOFT')
@@ -69,6 +73,7 @@ async function declare() {
 
 // 查看激活码会留痕：待安装、配送中直接展示，其余点开再取
 onMounted(() => {
+  if (member.value === undefined) loadMember().catch(() => null)
   if (installOpensByDefault(props.card)) load()
 })
 </script>
@@ -182,6 +187,14 @@ onMounted(() => {
         <p class="text-xs text-muted">
           激活码仅限本人使用，请勿外传；一张 eSIM 通常只能安装一次。
         </p>
+        <UAlert
+          v-if="!soft"
+          icon="i-lucide-mail"
+          color="neutral"
+          variant="subtle"
+          :title="emailHint.title"
+          :actions="emailHint.actionTo ? [{ label: emailHint.actionLabel!, to: emailHint.actionTo, variant: 'link' }] : undefined"
+        />
       </template>
     </template>
   </UCard>

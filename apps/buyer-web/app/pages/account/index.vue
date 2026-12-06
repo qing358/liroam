@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { accountCounts } from '~/utils/account-nav'
+import { maskEmail, maskMobile } from '~/utils/account'
 
 // 我的（稿 18）：只给手机用的菜单列表页，计数与各子页入口；PC 上 /account 由 default 布局直接送到我的卡，消息在 /account/messages
 definePageMeta({ middleware: 'auth' })
@@ -28,10 +29,10 @@ onMounted(async () => {
         <UAvatar :src="member?.face" icon="i-lucide-user-round" size="lg" />
         <div class="min-w-0 flex-1">
           <p class="truncate font-medium text-highlighted">
-            {{ member?.mobile || member?.nickName || member?.username }}
+            {{ maskMobile(member?.mobile) || maskEmail(member?.email) || member?.nickName || member?.username }}
           </p>
-          <p class="text-sm text-muted">
-            轻游会员
+          <p class="text-xs text-muted">
+            手机号 {{ maskMobile(member?.mobile) || '未绑定' }}，邮箱 {{ maskEmail(member?.email) || '未绑定' }}
           </p>
         </div>
       </div>

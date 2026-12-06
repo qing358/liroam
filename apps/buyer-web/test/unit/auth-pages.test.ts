@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { resolveLoginTab } from '../../app/utils/account'
+import { deliveryEmailHint, detectLoginTarget, isValidEmail, isValidMobile, maskEmail, maskMobile, resolveLoginTab } from '../../app/utils/account'
 
 const pagesDir = join(import.meta.dirname, '../../app/pages')
 
@@ -84,5 +84,96 @@ describe('登录页 ?tab=password 查询参数支持', () => {
     const src = readFileSync(join(pagesDir, 'login.vue'), 'utf8')
     expect(src).toContain('resolveLoginTab(route.query.tab)')
     expect(src).toMatch(/watch\(\s*\(\)\s*=>\s*route\.query\.tab/)
+  })
+})
+
+describe('登录与绑定：手机号/邮箱智能分流、脱敏与交码提示', () => {
+  it('detectLoginTarget：11 位手机号走 mobile，合法邮箱走小写 email，其余返回 null', () => {
+    expect(detectLoginTarget(' 13800138000 ')).toEqual({ kind: 'mobile', value: '13800138000' })
+    expect(detectLoginTarget(' User.Name+1@Example.COM ')).toEqual({ kind: 'email', value: 'user.name+1@example.com' })
+    expect(detectLoginTarget('12345')).toBeNull()
+    expect(detectLoginTarget('not-an-email')).toBeNull()
+    expect(detectLoginTarget('')).toBeNull()
+  })
+
+  it('maskMobile 与 maskEmail：未脱敏值脱敏，已脱敏值原样保留，空值回空串', () => {
+    expect(maskMobile('13800138000')).toBe('138****8000')
+    expect(maskMobile('138****8000')).toBe('138****8000')
+    expect(maskMobile(null)).toBe('')
+    expect(maskEmail('alice@example.com')).toBe('al****@example.com')
+    expect(maskEmail('a@example.com')).toBe('a****@example.com')
+    expect(maskEmail('a****@example.com')).toBe('a****@example.com')
+    expect(maskEmail('')).toBe('')
+  })
+
+  it('deliveryEmailHint：已绑邮箱提示已同步发送，未绑邮箱引导去账号与安全绑定且无禁用符号', () => {
+    const bound = deliveryEmailHint('alice@example.com')
+    expect(bound.bound).toBe(true)
+    expect(bound.title).toContain('al****@example.com')
+    expect(bound.actionTo).toBeUndefined()
+
+    const unbound = deliveryEmailHint(null)
+    expect(unbound.bound).toBe(false)
+    expect(unbound.actionLabel).toBe('绑定邮箱')
+    expect(unbound.actionTo).toBe('/account/security')
+    expect(bound.title + unbound.title + (unbound.actionLabel ?? '')).not.toMatch(/[·—「」『』]|\p{Extended_Pictographic}/u)
+  })
+
+  it('login.vue：验证码登录支持手机号或邮箱自动分流，密码登录支持手机号 / 邮箱 / 用户名', () => {
+    const src = readFileSync(join(pagesDir, 'login.vue'), 'utf8')
+    expect(src).toContain('手机号或邮箱')
+    expect(src).toContain('手机号 / 邮箱 / 用户名')
+    expect(src).toContain('sendLoginEmail')
+    expect(src).toContain('emailLogin')
+    expect(src).toContain('detectLoginTarget')
+  })
+
+  it('account/security.vue 与 account/index.vue：同时展示手机号与邮箱状态并支持滑块发码绑定', () => {
+    const security = readFileSync(join(pagesDir, 'account/security.vue'), 'utf8')
+    expect(security).toContain('电子邮箱')
+    expect(security).toContain('绑定邮箱')
+    expect(security).toContain('绑定手机号')
+    expect(security).toContain('sendBindEmail')
+    expect(security).toContain('bindEmail')
+    expect(security).toContain('sendBindSms')
+    expect(security).toContain('bindMobile')
+    expect(security).toContain('SliderVerify')
+
+    const index = readFileSync(join(pagesDir, 'account/index.vue'), 'utf8')
+    expect(index).toContain('maskEmail')
+    expect(index).toContain('maskMobile')
+
+    const payResult = readFileSync(join(pagesDir, 'pay/result.vue'), 'utf8')
+    const cardInstall = readFileSync(join(pagesDir, '../components/CardInstall.vue'), 'utf8')
+    expect(payResult).toContain('deliveryEmailHint')
+    expect(cardInstall).toContain('deliveryEmailHint')
+  })
+
+  it('isValidMobile 与 isValidEmail 边界校验，且改动文件不含禁用符号', () => {
+    expect(isValidMobile('13800138000')).toBe(true)
+    expect(isValidMobile('23800138000')).toBe(false)
+    expect(isValidEmail('user@domain.co.jp')).toBe(true)
+    expect(isValidEmail('bad@domain')).toBe(false)
+
+    const checkedFiles = [
+      join(pagesDir, 'login.vue'),
+      join(pagesDir, 'account/security.vue'),
+      join(pagesDir, 'account/index.vue'),
+      join(pagesDir, 'pay/result.vue'),
+      join(pagesDir, '../components/CardInstall.vue'),
+      join(pagesDir, '../components/SliderVerify.vue'),
+      join(pagesDir, '../layouts/default.vue'),
+      join(pagesDir, '../utils/account.ts'),
+      join(pagesDir, '../utils/site.ts'),
+      join(pagesDir, '../services/passport.ts'),
+    ]
+    for (const file of checkedFiles) {
+      const codeOnly = readFileSync(file, 'utf8')
+        .split('\n')
+        .filter((line) => !/^\s*(\/\/|\/\*|\*|<!--)/.test(line))
+        .join('\n')
+        .replace(/©/g, '')
+      expect(codeOnly, file).not.toMatch(/[·—「」『』]|\p{Extended_Pictographic}/u)
+    }
   })
 })

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { accountCounts, accountNav, accountNavActive } from '~/utils/account-nav'
+import { maskEmail, maskMobile } from '~/utils/account'
 
 // 用户中心外壳：PC 左菜单 + 右内容，手机原样透传（页面自带返回栏与标签栏）。
 // 由 layouts/default.vue 在 route.meta.account 为真时包裹；页面用 definePageMeta({ middleware: 'auth', account: true, accountTitle: '消息' })。
@@ -32,7 +33,7 @@ onMounted(async () => {
           <UAvatar :src="member?.face" icon="i-lucide-user-round" size="lg" />
           <div class="min-w-0 flex-1">
             <p class="truncate font-medium text-highlighted">
-              {{ member?.mobile || member?.nickName || member?.username }}
+              {{ maskMobile(member?.mobile) || maskEmail(member?.email) || member?.nickName || member?.username }}
             </p>
             <p class="text-sm text-muted">
               轻游会员

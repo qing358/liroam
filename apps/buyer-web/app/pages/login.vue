@@ -2,8 +2,8 @@
 import { md5 } from 'js-md5'
 import { z } from 'zod'
 import type { TabsItem } from '@nuxt/ui'
-import { passwordLogin, sendLoginSms, smsLogin } from '~/services/passport'
-import { resolveLoginTab } from '~/utils/account'
+import { emailLogin, passwordLogin, sendLoginEmail, sendLoginSms, smsLogin } from '~/services/passport'
+import { detectLoginTarget, resolveLoginTab } from '~/utils/account'
 import { shellClientType } from '~/utils/terminal'
 
 useHead({ title: '登录' })
@@ -22,9 +22,15 @@ watch(() => route.query.tab, (tab) => {
   mode.value = resolveLoginTab(tab)
 })
 
-const mobile = z.string().regex(/^1\d{10}$/, '请输入 11 位手机号')
-const smsSchema = z.object({ mobile, code: z.array(z.string()).transform((c) => c.join('')).pipe(z.string().regex(/^\d{6}$/, '请输入 6 位短信验证码')) })
-const passwordSchema = z.object({ username: z.string().min(1, '请输入手机号或用户名'), password: z.string().min(1, '请输入密码') })
+const accountRule = z.string().refine((v) => detectLoginTarget(v) !== null, '请输入 11 位手机号或有效邮箱')
+const smsSchema = z.object({
+  mobile: accountRule,
+  code: z.array(z.string()).transform((c) => c.join('')).pipe(z.string().regex(/^\d{6}$/, '请输入 6 位验证码')),
+})
+const passwordSchema = z.object({
+  username: z.string().min(1, '请输入手机号、邮箱或用户名'),
+  password: z.string().min(1, '请输入密码'),
+})
 
 const sms = reactive({ mobile: '', code: [] as string[] })
 const password = reactive({ username: '', password: '' })
@@ -37,7 +43,7 @@ const brandPoints = [
   '流量不够可续费加包，京东、小红书订单也能认领',
 ]
 
-// 滑块通过后再做的那一步：发短信或密码登录
+// 滑块通过后再做的那一步：发短信/邮件验证码或密码登录
 const sliderOpen = ref(false)
 let afterSlider: (() => Promise<void>) | null = null
 function withSlider(next: () => Promise<void>) {
@@ -72,13 +78,15 @@ async function finish(run: () => Promise<{ accessToken: string, refreshToken: st
 }
 
 function requestCode() {
-  if (!mobile.safeParse(sms.mobile).success) {
-    toast.add({ title: '请输入 11 位手机号', color: 'warning' })
+  const target = detectLoginTarget(sms.mobile)
+  if (!target) {
+    toast.add({ title: '请输入 11 位手机号或有效邮箱', color: 'warning' })
     return
   }
   withSlider(async () => {
     try {
-      await sendLoginSms($buyerApi, sms.mobile)
+      if (target.kind === 'email') await sendLoginEmail($buyerApi, target.value)
+      else await sendLoginSms($buyerApi, target.value)
       toast.add({ title: '验证码已发送', color: 'success' })
       countdown.value = 60
       const timer = setInterval(() => {
@@ -92,7 +100,12 @@ function requestCode() {
   })
 }
 
-const submitSms = () => finish(() => smsLogin($buyerApi, clientType, sms.mobile, sms.code.join('')))
+const submitSms = () => finish(() => {
+  const target = detectLoginTarget(sms.mobile)
+  const code = sms.code.join('')
+  if (target?.kind === 'email') return emailLogin($buyerApi, clientType, target.value, code)
+  return smsLogin($buyerApi, clientType, target?.value ?? sms.mobile.trim(), code)
+})
 const submitPassword = () => withSlider(() => finish(() => passwordLogin($buyerApi, clientType, password.username, md5(password.password))))
 </script>
 
@@ -121,15 +134,15 @@ const submitPassword = () => withSlider(() => finish(() => passwordLogin($buyerA
             登录轻游
           </h1>
           <p class="mt-1 text-sm text-muted">
-            未注册的手机号验证后自动创建账号
+            未注册的手机号或邮箱验证后自动创建账号
           </p>
         </template>
 
         <UTabs v-model="mode" :items="tabs" class="w-full">
           <template #sms>
             <UForm :schema="smsSchema" :state="sms" class="space-y-4 pt-4" @submit="submitSms">
-              <UFormField label="手机号" name="mobile">
-                <UInput v-model="sms.mobile" inputmode="numeric" autocomplete="tel" placeholder="11 位手机号" class="w-full" />
+              <UFormField label="手机号或邮箱" name="mobile">
+                <UInput v-model="sms.mobile" autocomplete="username" placeholder="11 位手机号或常用邮箱" class="w-full" />
               </UFormField>
               <UFormField label="验证码" name="code">
                 <div class="flex flex-wrap items-center gap-3">
@@ -143,8 +156,8 @@ const submitPassword = () => withSlider(() => finish(() => passwordLogin($buyerA
 
           <template #password>
             <UForm :schema="passwordSchema" :state="password" class="space-y-4 pt-4" @submit="submitPassword">
-              <UFormField label="手机号或用户名" name="username">
-                <UInput v-model="password.username" autocomplete="username" class="w-full" />
+              <UFormField label="手机号 / 邮箱 / 用户名" name="username">
+                <UInput v-model="password.username" autocomplete="username" placeholder="请输入手机号、邮箱或用户名" class="w-full" />
               </UFormField>
               <UFormField label="密码" name="password">
                 <UInput v-model="password.password" type="password" autocomplete="current-password" class="w-full" />

@@ -58,3 +58,64 @@ export function resolveLoginTab(tab: unknown): 'sms' | 'password' {
   return tab === 'password' ? 'password' : 'sms'
 }
 
+export const MOBILE_RE = /^1\d{10}$/
+export const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
+
+export function isValidMobile(raw: string): boolean {
+  return MOBILE_RE.test(String(raw ?? '').trim())
+}
+
+export function isValidEmail(raw: string): boolean {
+  return EMAIL_RE.test(String(raw ?? '').trim())
+}
+
+export type LoginTarget = { kind: 'mobile', value: string } | { kind: 'email', value: string }
+
+/** 自动识别验证码登录输入：11 位手机号走短信，合法邮箱走小写邮箱，其余返回 null */
+export function detectLoginTarget(raw: string): LoginTarget | null {
+  const trimmed = String(raw ?? '').trim()
+  if (MOBILE_RE.test(trimmed)) return { kind: 'mobile', value: trimmed }
+  if (EMAIL_RE.test(trimmed)) return { kind: 'email', value: trimmed.toLowerCase() }
+  return null
+}
+
+export function maskMobile(mobile?: string | null): string {
+  const v = String(mobile ?? '').trim()
+  if (!v) return ''
+  return MOBILE_RE.test(v) ? `${v.slice(0, 3)}****${v.slice(7)}` : v
+}
+
+export function maskEmail(email?: string | null): string {
+  const v = String(email ?? '').trim()
+  if (!v) return ''
+  const at = v.indexOf('@')
+  if (at <= 0 || v.includes('*')) return v
+  const local = v.slice(0, at)
+  const domain = v.slice(at)
+  const prefix = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2)
+  return `${prefix}****${domain}`
+}
+
+export interface DeliveryEmailHint {
+  bound: boolean
+  title: string
+  actionLabel?: string
+  actionTo?: string
+}
+
+export function deliveryEmailHint(email?: string | null): DeliveryEmailHint {
+  const masked = maskEmail(email)
+  if (masked) {
+    return {
+      bound: true,
+      title: `eSIM 安装二维码已同步发送至绑定邮箱 ${masked}`,
+    }
+  }
+  return {
+    bound: false,
+    title: '绑定电子邮箱后，eSIM 安装二维码将同步发送至邮箱备查',
+    actionLabel: '绑定邮箱',
+    actionTo: '/account/security',
+  }
+}
+

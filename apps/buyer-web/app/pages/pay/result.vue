@@ -10,6 +10,7 @@ import {
 import { cardsOfOrder } from '~/services/cards'
 import { deliveryProgress, toOrderBrief, type DeliveryProgress } from '~/services/delivery'
 import { orderDetail } from '~/services/orders'
+import { deliveryEmailHint } from '~/utils/account'
 
 // 支付结果：/pay/result?sn=<交易单号>[&attemptNo=<尝试单号>]（兼容 /payDone 回跳别名）。
 // 优先按 attemptNo 轮询触发服务端原通道实时主动查单与入账补单，必要时回退整单 result，确认已付后衔接开卡交付进度。
@@ -17,8 +18,10 @@ definePageMeta({ alias: ['/payDone'], middleware: 'auth', hideTabs: true })
 useHead({ title: '支付结果' })
 
 const { $buyerApi, $terminal } = useNuxtApp()
+const { member, load: loadMember } = useMember()
 const config = useRuntimeConfig()
 const route = useRoute()
+const emailHint = computed(() => deliveryEmailHint(member.value?.email))
 
 const initialSn = typeof route.query.sn === 'string' ? route.query.sn : ''
 const initialAttemptNo = typeof route.query.attemptNo === 'string' ? route.query.attemptNo : ''
@@ -109,6 +112,7 @@ async function recheck() {
 }
 
 onMounted(async () => {
+  if (!member.value) loadMember().catch(() => null)
   if (!resolvedSn.value) {
     const recent = loadRecentPaySession()
     if (recent?.sn) {
@@ -204,6 +208,14 @@ onBeforeUnmount(() => {
           <p v-if="slow" class="text-center text-sm text-muted">
             开卡时间较长，完成后会通知你。<NuxtLink to="/help" class="text-primary">联系客服</NuxtLink>
           </p>
+          <UAlert
+            v-if="!progress?.physical"
+            icon="i-lucide-mail"
+            color="neutral"
+            variant="subtle"
+            :title="emailHint.title"
+            :actions="emailHint.actionTo ? [{ label: emailHint.actionLabel!, to: emailHint.actionTo, variant: 'link' }] : undefined"
+          />
           <UAlert v-if="error" color="warning" variant="subtle" :title="error" />
 
           <div class="flex flex-wrap justify-center gap-3">

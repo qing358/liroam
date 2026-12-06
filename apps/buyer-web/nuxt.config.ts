@@ -52,6 +52,8 @@ export default defineNuxtConfig({
       supportHours: '',
       supportPhone: '',
       supportChatUrl: '',
+      /** ICP 备案号（默认已过审备案号，支持 NUXT_PUBLIC_ICP 覆盖） */
+      icp: SITE.icp,
     },
   },
 

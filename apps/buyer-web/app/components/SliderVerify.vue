@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { sliderChallenge, verifySlider, type SliderChallenge } from '~/services/passport'
+import {
+  VERIFICATION_LOGIN,
+  sliderChallenge,
+  verifySlider,
+  type SliderChallenge,
+  type VerificationScene,
+} from '~/services/passport'
 
-// 壳登录场景的拼图滑块：密码登录与发短信前都要先通过（壳按 uuid 记住结果）
+// 壳拼图滑块：密码登录、发登录码（LOGIN）及绑定手机/邮箱发码（BIND_MOBILE / BIND_EMAIL）前都要先通过（壳按 uuid + 场景记住结果）
+const props = withDefaults(defineProps<{ scene?: VerificationScene }>(), {
+  scene: VERIFICATION_LOGIN,
+})
 const emit = defineEmits<{ passed: [] }>()
 const { $buyerApi } = useNuxtApp()
 
@@ -18,7 +27,7 @@ async function reload() {
   state.value = 'idle'
   offset.value = 0
   error.value = ''
-  challenge.value = await sliderChallenge($buyerApi).catch((e: Error) => {
+  challenge.value = await sliderChallenge($buyerApi, props.scene).catch((e: Error) => {
     error.value = e.message
     return null
   })
@@ -40,7 +49,7 @@ async function onUp() {
   if (!dragging.value) return
   dragging.value = false
   state.value = 'checking'
-  const ok = await verifySlider($buyerApi, offset.value).catch(() => false)
+  const ok = await verifySlider($buyerApi, offset.value, props.scene).catch(() => false)
   if (ok) {
     state.value = 'passed'
     emit('passed')
@@ -49,6 +58,10 @@ async function onUp() {
   state.value = 'failed'
   setTimeout(reload, 600)
 }
+
+watch(() => props.scene, () => {
+  reload()
+})
 
 onMounted(reload)
 defineExpose({ reload })
@@ -73,15 +86,15 @@ defineExpose({ reload })
           :style="{ left: `${offset}px`, top: `${challenge.randomY}px` }"
         >
       </div>
-      <div class="relative mt-2 h-10  bg-elevated border border-default">
-        <div class="absolute inset-y-0 left-0  bg-primary/15" :style="{ width: `${offset + HANDLE}px` }" />
+      <div class="relative mt-2 h-10 bg-elevated border border-default">
+        <div class="absolute inset-y-0 left-0 bg-primary/15" :style="{ width: `${offset + HANDLE}px` }" />
         <span class="absolute inset-0 flex items-center justify-center text-sm text-muted pointer-events-none">
           {{ state === 'passed' ? '验证通过' : state === 'failed' ? '没对准，再试一次' : '向右拖动滑块完成拼图' }}
         </span>
         <button
           type="button"
           aria-label="拖动滑块"
-          class="absolute top-0 h-10 w-10  bg-primary text-inverted flex items-center justify-center touch-none"
+          class="absolute top-0 h-10 w-10 bg-primary text-inverted flex items-center justify-center touch-none"
           :style="{ left: `${offset}px` }"
           @pointerdown="onDown"
           @pointermove="onMove"

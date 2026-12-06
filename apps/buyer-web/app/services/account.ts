@@ -84,3 +84,13 @@ export const canInitPassword = (api: BuyerApi) =>
 
 export const initPassword = (api: BuyerApi, password: string) =>
   api.put<unknown>('/buyer/passport/member/initPassword', { form: { password: md5(password) }, auth: 'required' })
+
+export {
+  VERIFICATION_BIND_EMAIL,
+  VERIFICATION_BIND_MOBILE,
+  bindEmail,
+  bindMobile,
+  sendBindEmail,
+  sendBindSms,
+} from './passport'
+
