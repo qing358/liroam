@@ -35,7 +35,12 @@ html:root {
   --el-button-active-border-color: var(--lr-primary-active);
 }
 
-.el-button.el-button--primary.is-plain,
+.el-button.el-button--primary.is-plain {
+  --el-button-hover-text-color: var(--el-color-white);
+  --el-button-hover-bg-color: var(--el-color-primary);
+  --el-button-hover-border-color: var(--el-color-primary);
+}
+
 .el-button.el-button--primary.is-text,
 .el-button.el-button--primary.is-link {
   --el-button-hover-text-color: var(--el-color-primary-dark-2);

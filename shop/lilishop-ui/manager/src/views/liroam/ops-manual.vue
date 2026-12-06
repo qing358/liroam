@@ -1,179 +1,291 @@
 <template>
-  <div class="ops-manual">
-    <header class="manual-hero">
-      <div class="hero-main">
-        <div class="hero-badge">轻游 Liroam 运营实操指南</div>
-        <h1>运营手册：从配货上架、汇率调价到履约售后全流程</h1>
-        <p class="hero-sub">
-          本页用大白话把「怎么上架一个套餐」「港币成本与人民币售价怎么换算」「用户买卡后前后台分别发生什么」「每天上班看哪几件事」全部串起来，点击各步骤右侧按钮可直接跳到对应工作台。
-        </p>
-      </div>
-      <nav class="chapter-nav" aria-label="章节导航">
-        <button
-          v-for="c in chapters"
-          :key="c.id"
-          type="button"
-          class="chapter-pill"
-          :class="{ active: activeChapter === c.id }"
-          @click="scrollToChapter(c.id)"
-        >
-          <span class="pill-no">{{ c.no }}</span>
-          <span>{{ c.title }}</span>
-        </button>
-      </nav>
-    </header>
-
-    <section id="sec-listing" class="manual-section">
-      <div class="sec-head">
+  <div class="search lr-ops-manual">
+    <el-card class="lr-header-card">
+      <div class="lr-header-bar">
         <div>
-          <span class="sec-kicker">第一章 / 5 步闭环</span>
-          <h2>一、上架一个套餐的先后顺序（5 步闭环）</h2>
-        </div>
-        <span class="sec-tip">记住口诀：先有供应商和卡型 -> 再定目的地和套餐模板 -> 绑上游编码并定人民币售价 -> 导卡入池 -> 前台核对</span>
-      </div>
-
-      <div class="steps-grid">
-        <article v-for="step in listingSteps" :key="step.no" class="step-card">
-          <div class="step-top">
-            <span class="step-num">步骤 {{ step.no }}</span>
-            <div class="step-links">
-              <el-button
-                v-for="act in step.actions"
-                :key="act.label"
-                size="small"
-                type="primary"
-                plain
-                @click="goRoute(act.route)"
-              >
-                {{ act.label }}
-              </el-button>
-            </div>
-          </div>
-          <h3>{{ step.title }}</h3>
-          <p class="step-desc">{{ step.desc }}</p>
-          <ul class="step-points">
-            <li v-for="pt in step.points" :key="pt">{{ pt }}</li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <section id="sec-fx" class="manual-section">
-      <div class="sec-head">
-        <div>
-          <span class="sec-kicker">第二章 / 成本与售价保护</span>
-          <h2>二、汇率与周边配置是怎么联动的</h2>
-        </div>
-        <div class="sec-actions">
-          <el-button size="small" type="primary" plain @click="goRoute('liroamPricing')">去「定价与汇率」</el-button>
-          <el-button size="small" plain @click="goRoute('liroamRepriceSuggestions')">去「调价建议」</el-button>
-        </div>
-      </div>
-
-      <div class="fx-grid">
-        <div class="fx-card">
-          <div class="fx-tag">币种分工</div>
-          <h3>上游进价是港币（HKD），前台买家看到的全部是人民币（CNY）</h3>
-          <p>
-            上游供应商（如 Quadcell 冠思）给我们的结算报价单全部按<strong>港币（HKD）</strong>计价；而在轻游网页端和微信小程序里，买家看到和支付的永远是<strong>人民币（CNY）</strong>。
+          <h2 class="lr-page-title">轻游运营手册</h2>
+          <p class="lr-page-subtitle">
+            涵盖旅行卡配货上架顺序、港币成本与人民币售价汇率联动、实名与履约全链路状态、上游控台联动观测、退款与渠道分销支付周边机制及每日巡检清单，点击各环节按钮可直接跳转对应工作台。
           </p>
         </div>
-
-        <div class="fx-card">
-          <div class="fx-tag">自动算毛利</div>
-          <h3>系统定时同步港币兑人民币汇率，自动重算进货成本与毛利率</h3>
-          <p>
-            系统按设定频率自动拉取最新港币兑人民币汇率（你也可以在「定价与汇率」里点「立即同步汇率」或手动录入汇率）。每次汇率更新后，系统会自动帮你把每个套餐的港币成本折算成最新人民币成本，算出当前毛利率。
-          </p>
-        </div>
-
-        <div class="fx-card highlight">
-          <div class="fx-tag warn">防乱改价保护</div>
-          <h3>调价策略开关：默认「仅提醒 + 人工确认」，绝不半夜偷改前台售价</h3>
-          <p>
-            当汇率波动或上游资费表涨跌超过设定阈值时，系统默认采用<strong>「仅提醒 + 人工确认」</strong>策略：只会生成一条待确认的「调价建议」并在首页提醒你，<strong>绝对不会半夜自动乱改前台正在售卖的商品价格</strong>。只有你在「调价建议」里点确认通过（或主动把策略切到自动重算），才会生成新的价格版本并写回前台。
-          </p>
-        </div>
-
-        <div class="fx-card">
-          <div class="fx-tag">历史订单安全</div>
-          <h3>已下单锁价：买家一旦下单，售价与成本快照立即锁定</h3>
-          <p>
-            坚持<strong>「已下单锁价」</strong>原则：买家只要提交了订单，当时的实付金额、港币成本、当时汇率以及分销佣金比例就立刻写入订单快照锁死。后续不管汇率怎么变、或者你后来调高/调低了商品售价，都绝对不会影响任何历史订单和财务毛利报表。
-          </p>
+        <div class="lr-header-actions">
+          <el-button type="primary" plain @click="goRoute('liroamOpsDashboard')">运营看板</el-button>
+          <el-button type="primary" plain @click="goRoute('liroamTravelCardListing')">旅行卡上架</el-button>
+          <el-button type="primary" plain @click="goRoute('liroamCards')">卡台账</el-button>
+          <el-button type="primary" plain @click="goRoute('liroamManualTasks')">人工待办</el-button>
         </div>
       </div>
-    </section>
+    </el-card>
 
-    <section id="sec-journey" class="manual-section">
-      <div class="sec-head">
-        <div>
-          <span class="sec-kicker">第三章 / 前后台全链路对照</span>
-          <h2>三、用户从买卡到用完：用户端 vs 运营后台对照全流程</h2>
-        </div>
-        <span class="sec-tip">搞清楚用户在手机上点每一步时，系统自动干了什么、什么情况下需要运营出手</span>
-      </div>
+    <el-card>
+      <el-tabs v-model="activeTab">
+        <el-tab-pane label="一、套餐上架顺序" name="onboarding">
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            title="上架一个套餐的先后顺序：先配供应商与目的地，再建卡产品与套餐模板，接着绑定上游 packCode 与港币拿货价，最后通过上架向导定人民币售价并导入卡池。"
+            class="mb_10"
+          />
+          <el-steps :active="6" finish-status="success" simple class="lr-steps mb_10">
+            <el-step title="1. 供应商与目的地" />
+            <el-step title="2. 卡产品与资费" />
+            <el-step title="3. 套餐模板与映射" />
+            <el-step title="4. 旅行卡上架" />
+            <el-step title="5. 定价与实名" />
+            <el-step title="6. 导卡入池" />
+          </el-steps>
 
-      <div class="journey-table-wrap">
-        <table class="journey-table">
-          <thead>
-            <tr>
-              <th style="width: 15%">流转阶段</th>
-              <th style="width: 28%">用户在买卡端做什么 / 看到什么</th>
-              <th style="width: 37%">系统自动做什么（正常无需人工干预）</th>
-              <th style="width: 20%">运营在后台看哪里 / 怎么处理</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in journeyRows" :key="row.stage">
-              <td class="col-stage">
-                <div class="stage-badge">{{ row.badge }}</div>
-                <div class="stage-name">{{ row.stage }}</div>
-              </td>
-              <td>{{ row.buyer }}</td>
-              <td>{{ row.system }}</td>
-              <td>
-                <div class="ops-cell">
-                  <span>{{ row.ops }}</span>
+          <el-descriptions title="三种卡形态与资费表批量导入前置须知" :column="2" border class="mb_10">
+            <el-descriptions-item label="eSIM（电子卡）">
+              <el-tag size="small" type="primary" class="mr_10">扫码安装</el-tag>
+              买家付款后无需寄快递，需在卡台账导入激活码 CSV（LPA 激活串）或由上游开卡动态返回二维码。
+            </el-descriptions-item>
+            <el-descriptions-item label="实体 SIM 卡">
+              <el-tag size="small" type="warning" class="mr_10">快递寄送</el-tag>
+              需在卡台账导入卡池 CSV（录入上游 Idle 空卡的 ICCID 与 IMSI），买家下单后运营寄出实体卡并录入快递单号。
+            </el-descriptions-item>
+            <el-descriptions-item label="纯软卡（Soft SIM）">
+              <el-tag size="small" type="info" class="mr_10">需校验区域支持</el-tag>
+              买家自备软卡设备；资费表须含纯软件卡 Profile 卡费，且资费表注明不支持软卡的区域禁止绑定纯软卡 SKU。
+            </el-descriptions-item>
+            <el-descriptions-item label="资费表 CSV 批量导入">
+              <el-tag size="small" type="success" class="mr_10">推荐批量配货</el-tag>
+              当上游提供整份港币报价单时，优先在资费表导入页上传 CSV 自动生成或更新卡产品与成本，无需逐条手建。
+            </el-descriptions-item>
+          </el-descriptions>
+
+          <el-table :data="listingSteps" border style="width: 100%">
+            <el-table-column label="步骤" width="90" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" type="primary">步骤 {{ row.no }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="title" label="配置环节" width="210" />
+            <el-table-column prop="fields" label="必填关键项与配置口径" min-width="280" />
+            <el-table-column prop="pitfall" label="配错后果与排查重点" min-width="260" />
+            <el-table-column label="关联工作台" width="230" align="center" fixed="right">
+              <template #default="{ row }">
+                <div class="lr-action-group">
                   <el-button
-                    v-if="row.route"
+                    v-for="act in row.actions"
+                    :key="act.label"
                     size="small"
-                    link
                     type="primary"
-                    @click="goRoute(row.route)"
+                    plain
+                    @click="goRoute(act.route)"
                   >
-                    {{ row.routeLabel }}
+                    {{ act.label }}
                   </el-button>
                 </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
 
-    <section id="sec-daily" class="manual-section">
-      <div class="sec-head">
-        <div>
-          <span class="sec-kicker">第四章 / 每日巡检</span>
-          <h2>四、日常运营每日必看清单</h2>
-        </div>
-        <span class="sec-tip">每天早上打开后台，按下面 7 件事顺一遍，3 分钟就能掌握全盘状态</span>
-      </div>
+        <el-tab-pane label="二、汇率与调价联动" name="fx">
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            title="汇率与周边配置是怎么联动的：上游按港币（HKD）结算拿货成本，前台商城按人民币（CNY）向买家收款；系统自动折算成本并监控毛利率，默认开启仅提醒 + 人工确认保护。"
+            class="mb_10"
+          />
+          <el-descriptions title="汇率折算与售价保护机制" :column="2" border class="mb_10">
+            <el-descriptions-item label="上游结算币种">
+              <el-tag size="small" type="warning" class="mr_10">港币（HKD）</el-tag>
+              套餐映射中录入的拿货单价为港币成本，对应上游月度采购账单。
+            </el-descriptions-item>
+            <el-descriptions-item label="前台售卖币种">
+              <el-tag size="small" type="success" class="mr_10">人民币（CNY）</el-tag>
+              买家在网页端与小程序看到并支付的价格统一为人民币。
+            </el-descriptions-item>
+            <el-descriptions-item label="默认调价模式">
+              <el-tag size="small" type="primary" class="mr_10">仅提醒 + 人工确认</el-tag>
+              汇率或上游资费变动超阈值时仅生成调价建议单，绝不自动乱改线上在售商品价格。
+            </el-descriptions-item>
+            <el-descriptions-item label="在途订单保护">
+              <el-tag size="small" type="info" class="mr_10">已下单锁价</el-tag>
+              买家一旦提交订单即锁定成交价、当时汇率与成本快照，后续调价不影响历史订单与分销佣金。
+            </el-descriptions-item>
+            <el-descriptions-item label="毛利计算公式" :span="2">
+              人民币预估拿货成本 = 港币拿货价 × 当前生效 HKD 兑 CNY 汇率；预估毛利率 =（人民币售价 - 人民币预估拿货成本）÷ 人民币售价。
+            </el-descriptions-item>
+          </el-descriptions>
 
-      <div class="daily-grid">
-        <div v-for="item in dailyChecklist" :key="item.title" class="daily-card">
-          <div class="daily-head">
-            <span class="daily-freq">{{ item.freq }}</span>
-            <el-button size="small" type="primary" link @click="goRoute(item.route)">
-              {{ item.btn }}
-            </el-button>
-          </div>
-          <h3>{{ item.title }}</h3>
-          <p>{{ item.desc }}</p>
-        </div>
-      </div>
-    </section>
+          <el-table :data="fxLinkageRows" border style="width: 100%">
+            <el-table-column prop="module" label="联动模块" width="160" />
+            <el-table-column prop="trigger" label="触发场景" width="220" />
+            <el-table-column prop="behavior" label="系统自动计算与拦截行为" min-width="280" />
+            <el-table-column prop="opsGuide" label="运营操作指引" min-width="240" />
+            <el-table-column label="快捷入口" width="140" align="center" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" type="primary" plain @click="goRoute(row.route)">{{ row.btnLabel }}</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane label="三、买卡到用完与实名" name="journey">
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            title="用户从买卡到用完：涵盖三种实名门禁策略、新购首单、待实名拦截与核验放行、同卡加包续费、用量查询与异常兜底完整流转。"
+            class="mb_10"
+          />
+          <el-descriptions title="三种实名门禁模式与号码卡开关规则" :column="2" border class="mb_10">
+            <el-descriptions-item label="不要求实名（NONE）">
+              <el-tag size="small" type="success" class="mr_10">付款即履约</el-tag>
+              适用于日本、韩国、欧美等无需实名的纯数据区域，买家付款后立即调上游开卡并出码或进入待发货。
+            </el-descriptions-item>
+            <el-descriptions-item label="提示实名（PROMPT）">
+              <el-tag size="small" type="primary" class="mr_10">出码并提示</el-tag>
+              买家付款后正常出码，同时在订单详情与卡包显著提示买家按目的地规定完成实名登记。
+            </el-descriptions-item>
+            <el-descriptions-item label="实名后交付（BEFORE_DELIVERY）">
+              <el-tag size="small" type="danger" class="mr_10">先审后开卡</el-tag>
+              港澳台等法规要求区域必选；买家提交证件并经运营在卡台账点实名核验通过前，严禁出码、严禁调上游开卡、严禁发货。
+            </el-descriptions-item>
+            <el-descriptions-item label="含号码卡全局门禁">
+              <el-tag size="small" type="warning" class="mr_10">号码卡开关</el-tag>
+              含语音或短信真实号码的卡产品默认挂号码卡门禁；当全局开关号码卡可售关闭时，前台自动拦截下单。
+            </el-descriptions-item>
+          </el-descriptions>
+
+          <el-table :data="journeyRows" border style="width: 100%">
+            <el-table-column prop="stage" label="生命周期阶段" width="160" />
+            <el-table-column prop="buyerSee" label="买家端操作与所见" min-width="220" />
+            <el-table-column prop="systemDo" label="系统后台自动流转" min-width="250" />
+            <el-table-column label="后台状态标识" width="150" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.tagType">{{ row.statusTag }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="opsDo" label="运营处理动作" min-width="240" />
+            <el-table-column label="对应页面" width="140" align="center" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" type="primary" plain @click="goRoute(row.route)">{{ row.routeLabel }}</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane label="四、上游控台联动观测" name="upstream">
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            title="日常开卡、同卡加包、流量查询与停复机均由轻游后台通过 API 自动完成；当配置新套餐、核查疑难卡状态或月度对账时，请对照上游 Quadcell MVNE 控台（mvne-oss.quadcell.com）以下页面。"
+            class="mb_10"
+          />
+          <el-descriptions title="上游 SIM 状态与轻游卡台账状态对照表" :column="2" border class="mb_10">
+            <el-descriptions-item label="Idle（状态码 2）">
+              <el-tag size="small" type="info" class="mr_10">空闲未开订</el-tag>
+              对应轻游卡池中待分配的空白卡，上游尚未挂载任何流量包，导卡入池前须确认处于此状态。
+            </el-descriptions-item>
+            <el-descriptions-item label="Provisioned（状态码 3）">
+              <el-tag size="small" type="primary" class="mr_10">已挂包待登网</el-tag>
+              轻游后台已调上游接口完成开订挂包（对应卡台账已开卡），等待买家到达目的地插卡或扫 eSIM 登网激活。
+            </el-descriptions-item>
+            <el-descriptions-item label="Activated（状态码 4）">
+              <el-tag size="small" type="success" class="mr_10">已登网使用中</el-tag>
+              买家手机已在漫游网络产生数据会话，套餐正式开始计费倒计时；仅在此状态下上游才允许调用停机与复机接口。
+            </el-descriptions-item>
+            <el-descriptions-item label="Suspended（状态码 5）与 2004 规则">
+              <el-tag size="small" type="warning" class="mr_10">已停机 / 状态限制</el-tag>
+              上游执行停机后变为 Suspended；若卡尚在 Idle 或 Provisioned（未登网激活）阶段调用停复机，上游会返回错误码 2004 拒绝执行。
+            </el-descriptions-item>
+          </el-descriptions>
+
+          <el-table :data="upstreamConsoleRows" border style="width: 100%">
+            <el-table-column prop="menuName" label="上游控台菜单" width="160" />
+            <el-table-column prop="urlPath" label="控台路径（mvne-oss.quadcell.com）" width="250" />
+            <el-table-column prop="upstreamCheck" label="在上游控台看什么" min-width="260" />
+            <el-table-column prop="liroamSync" label="在轻游后台怎么配合与核对" min-width="280" />
+            <el-table-column label="轻游对应页面" width="140" align="center" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" type="primary" plain @click="goRoute(row.route)">{{ row.routeLabel }}</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane label="五、退款、渠道、分销与支付" name="peripherals">
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            title="退款、渠道、分销与支付：梳理售后锁卡与卡池回收、OTA 外部渠道拉单与重放认领、二级分销底价差计佣、一清支付路由切流及功能开关五大周边运行规则。"
+            class="mb_10"
+          />
+          <el-descriptions title="周边核心机制铁律（运营防踩坑必读）" :column="2" border class="mb_10">
+            <el-descriptions-item label="退款规则矩阵与锁卡">
+              <el-tag size="small" type="warning" class="mr_10">自动锁卡与冲正</el-tag>
+              申请退款即打上售后中锁卡标记；按退款时卡状态 + 对象（整卡或单套餐）匹配退款规则，自动联动上游退订、空卡归还卡池或作废、冲正佣金并原路退回。
+            </el-descriptions-item>
+            <el-descriptions-item label="外部渠道映射与买家认领">
+              <el-tag size="small" type="primary" class="mr_10">未映射转人工可重放</el-tag>
+              飞猪、携程、抖音等渠道 SKU 须先映射本站新卡 SKU；未映射时渠道单停在转人工不丢单，补齐映射后点重放即可自动履约，买家还可凭卡号在站内完成买家认领。
+            </el-descriptions-item>
+            <el-descriptions-item label="二级分销优先级与底价差">
+              <el-tag size="small" type="success" class="mr_10">SKU 优先 / 版本锁死</el-tag>
+              计佣按 SKU 策略优先于代理等级优先于全局策略唯一命中；支持按比例提成或底价差模式（成交价减底价），历史订单按成交当时策略版本计佣绝不回溯。
+            </el-descriptions-item>
+            <el-descriptions-item label="支付通道切流与功能开关">
+              <el-tag size="small" type="info" class="mr_10">探测就绪再切流</el-tag>
+              拉卡拉一清聚合与微信、支付宝官方直连支持按终端与支付方式实时切流，历史订单退款始终按原支付通道退回；非漫游底座功能在功能开关页一键启停。
+            </el-descriptions-item>
+          </el-descriptions>
+
+          <el-table :data="peripheralRows" border style="width: 100%">
+            <el-table-column prop="domain" label="业务领域" width="160" />
+            <el-table-column prop="ruleSummary" label="核心规则与状态联动" min-width="260" />
+            <el-table-column prop="opsCaution" label="运营操作要点与常见排障" min-width="280" />
+            <el-table-column label="关联工作台" width="220" align="center" fixed="right">
+              <template #default="{ row }">
+                <div class="lr-action-group">
+                  <el-button
+                    v-for="act in row.actions"
+                    :key="act.label"
+                    size="small"
+                    type="primary"
+                    plain
+                    @click="goRoute(act.route)"
+                  >
+                    {{ act.label }}
+                  </el-button>
+                </div>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane label="六、每日必看清单" name="daily">
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            title="日常运营每日必看清单：按早班、盘中、日终固定节奏巡检以下 6 项核心队列，确保实名审核不过夜、异常指令不积压、渠道回传不漏单、财务日清日结。"
+            class="mb_10"
+          />
+          <el-table :data="dailyChecklist" border style="width: 100%">
+            <el-table-column label="建议时段" width="130" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.tagType">{{ row.freq }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="title" label="巡检事项" width="220" />
+            <el-table-column prop="detail" label="核查标准与处置动作" min-width="360" />
+            <el-table-column label="直达工作台" width="150" align="center" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" type="primary" plain @click="goRoute(row.route)">{{ row.btnLabel }}</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+      </el-tabs>
+    </el-card>
   </div>
 </template>
 
@@ -182,541 +294,402 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import util from "@/libs/util.js";
 
-const router = useRouter();
-const activeChapter = ref("sec-listing");
+defineOptions({ name: "ops-manual" });
 
-const chapters = [
-  { id: "sec-listing", no: "01", title: "上架一个套餐的先后顺序（5 步闭环）" },
-  { id: "sec-fx", no: "02", title: "汇率与周边配置是怎么联动的" },
-  { id: "sec-journey", no: "03", title: "用户从买卡到用完：前后台对照全流程" },
-  { id: "sec-daily", no: "04", title: "日常运营每日必看清单" },
-];
+const router = useRouter();
+const activeTab = ref("onboarding");
 
 const listingSteps = [
   {
-    no: "1",
-    title: "先配上游供应商与卡产品",
-    desc: "先把货源底子打好：在供应商后台建好流量包拿到套餐编码 packCode，再在轻游后台确认卡产品已就位。",
-    points: [
-      "在 Quadcell（冠思）上游后台建好流量包，记下套餐编码 packCode（例如 7 天 5GB 的上游编码）和卡资源号（如 45407_D 纯数据卡、45412_C 等）。",
-      "在轻游后台「商品 > 旅行卡配置 > 供应商」确认供应商已启用；在「卡产品与资费」上传最新港币资费报价表并激活，核对卡型支持的形态（eSIM / 实体卡）与是否带语音短信。",
-    ],
+    no: 1,
+    title: "配供应商与目的地",
+    fields:
+      "先在供应商管理确认上游通道编码（如 SUP_A 对应 Quadcell）处于启用状态；再去目的地确认国家或跨国区域组已建好，并核对该区域是否默认要求实名（如港澳台地区开启实名拦截）。",
+    pitfall: "若未先启用供应商或未配置对应目的地与使用区域，后续建套餐模板和套餐映射时下拉框会找不到对应选项。",
     actions: [
       { label: "供应商管理", route: "liroamSuppliers" },
-      { label: "卡产品与资费", route: "liroamCatalogProducts" },
+      { label: "目的地", route: "liroamDestinations" },
     ],
   },
   {
-    no: "2",
-    title: "确认目的地与套餐模板",
-    desc: "定义前台买家选卡时看到的国家/区域组，以及标准的「天数 + 流量/语音/短信」规格模板。",
-    points: [
-      "在「商品 > 旅行卡配置 > 目的地」核对国家（如日本 JP、中国香港 HK）或跨国区域组（如亚洲多国、全球通用）是否开启展示。",
-      "在「套餐模板与映射」查看或新建标准套餐模板（如「7 天 5GB」「1 天 1GB 加油包」），选定计费起算规则（激活起算）。",
-    ],
+    no: 2,
+    title: "建卡产品与销售套餐模板",
+    fields:
+      "在卡产品与资费中定义物理载体或导入资费表生成卡产品（如出境通用 eSIM、实体 SIM 卡或纯软卡）；再去套餐模板与映射中创建面向买家的规格模板（如日本 7 天 5GB、香港 3 天 2GB），填写天数、流量额度与有效天数。",
+    pitfall: "卡产品代表卡载体，销售套餐代表流量规格；一个卡产品下可挂载多个不同天数和流量的销售套餐。",
     actions: [
-      { label: "目的地管理", route: "liroamDestinations" },
-      { label: "套餐模板与映射", route: "liroamCatalogPlans" },
+      { label: "卡产品与资费", route: "liroamCardProducts" },
+      { label: "套餐模板与映射", route: "liroamPlanOfferings" },
     ],
   },
   {
-    no: "3",
-    title: "绑定供应商资费与核定人民币售价",
-    desc: "用「旅行卡上架」向导一步把「套餐模板 + 上游 packCode + 实名要求 + 人民币零售价」绑成可售商品。",
-    points: [
-      "在「套餐模板与映射」或直接用「旅行卡上架」向导，把刚才的套餐模板跟上游套餐编码 packCode 绑在一起（Quadcell 新卡填 svcCode 与 mode）。",
-      "选择该地区是否强制实名：非实名地区（如日本、韩国、欧美）选「不要求」；香港、台湾等法规要求实名地区选「实名后交付（先拦截二维码，审核通过再发码）」。",
-      "系统会根据港币成本和当前汇率给出参考毛利，填入最终面向买家售卖的人民币（CNY）零售价并上架。",
-    ],
+    no: 3,
+    title: "建套餐映射（绑 packCode 与港币拿货价）",
+    fields:
+      "在套餐模板与映射中将供应商、卡产品、使用区域、套餐模板四者绑定，填入上游真实流量包编码（packCode，须与上游控台完全一致，含客户前缀如 imgint-xxx）及港币（HKD）拿货成本价。",
+    pitfall: "packCode 大小写或前缀填错会导致买家付款后自动开卡报上游编码不存在，直接落入人工待办。",
     actions: [
-      { label: "旅行卡上架向导", route: "liroamListingWizard" },
-      { label: "定价与汇率", route: "liroamPricing" },
+      { label: "套餐模板与映射", route: "liroamPlanOfferings" },
+      { label: "卡产品与资费", route: "liroamCardProducts" },
     ],
   },
   {
-    no: "4",
-    title: "往卡池导入卡库存",
-    desc: "池卡供应商（如 Quadcell）必须先往卡池里导进空白卡，买家下单时系统才能自动抓卡发码。",
-    points: [
-      "在「订单 > 卡与履约 > 卡台账」（卡池导入）按供应商和卡产品批量导入空白 ICCID 与对应的 eSIM 二维码激活串（LPA 串）。",
-      "eSIM 虚拟商品下单后由系统自动从卡池取卡并在线发码；实体 SIM 卡商品下单后由系统分配空白实体卡，运营在卡台账录入顺丰等快递单号发货。",
-    ],
+    no: 4,
+    title: "用旅行卡上架向导发布商品",
+    fields:
+      "打开旅行卡上架页的上架向导，选择上一步建好的套餐映射，填写前台商品名称、买点说明、卡形态（eSIM 或实体卡）并完成发布，系统会自动同步生成商城壳商品与 SKU。",
+    pitfall: "不要去普通商城底座手工硬建空壳商品；统一用旅行卡上架向导可一次性自动完成壳 SKU 与通信套餐映射绑定。",
+    actions: [{ label: "旅行卡上架", route: "liroamTravelCardListing" }],
+  },
+  {
+    no: 5,
+    title: "设人民币售价与实名号码门禁",
+    fields:
+      "在旅行卡上架的 SKU 绑定列表点击定价，参考港币折算成本设置买家支付的人民币（CNY）售价；点击实名或号码可单独调整该 SKU 的实名拦截策略（不要求、提示实名、实名后交付）。",
+    pitfall: "未设置人民币售价或未点上架的 SKU 不会在买家端展示；港澳台等法规要求区域请务必保持实名后交付。",
     actions: [
-      { label: "卡台账与导池卡", route: "liroamCards" },
+      { label: "旅行卡上架", route: "liroamTravelCardListing" },
+      { label: "定价与汇率", route: "liroamPricingSettings" },
     ],
   },
   {
-    no: "5",
-    title: "前台核对上架结果",
-    desc: "上架导卡完成后，去买家站对应国家页看一眼展示价格、规格说明与可售状态，确保万无一失。",
-    points: [
-      "打开轻游买家站 mymanyou.com（或微信小程序），进入刚才上架的国家/地区页面。",
-      "核对前台展示的人民币价格、天数流量标签、使用区域说明、以及是否提示「需实名认证」与预期完全一致。",
-    ],
-    actions: [
-      { label: "平台商品列表", route: "managerGoods" },
-    ],
+    no: 6,
+    title: "导入卡池或激活码并验证可售",
+    fields:
+      "打开卡台账，按卡形态点击导入卡池 CSV（录入上游 Idle 状态的 ICCID 与 IMSI）或导入激活码 CSV（录入 eSIM 的 LPA 激活串）；导完后前往新买家站或小程序确认商品正常展示可下单。",
+    pitfall: "若只上架了 SKU 但卡池与激活码库存为 0，买家付款后无法自动分配卡号，会触发缺货待办告警。",
+    actions: [{ label: "卡台账", route: "liroamCards" }],
+  },
+];
+
+const fxLinkageRows = [
+  {
+    module: "套餐映射（港币成本）",
+    trigger: "新增套餐映射或导入上游最新港币资费表",
+    behavior: "记录每个套餐对应的港币（HKD）原始拿货价；若资费表更新导致成本涨跌，自动触发毛利重算。",
+    opsGuide: "核对上游报价单，确保录入的港币金额与上游一致。",
+    route: "liroamPlanOfferings",
+    btnLabel: "套餐模板与映射",
+  },
+  {
+    module: "定价设置（汇率基准）",
+    trigger: "系统按 cron 定时拉取汇率，或运营点击立即同步",
+    behavior: "更新当前生效的 HKD 兑 CNY 汇率版本；若超过设定小时数未更新，页面顶部会显示汇率过期红字提醒。",
+    opsGuide: "发现汇率过期告警时，进入定价与汇率点击立即同步，并检查毛利率变动阈值与最低毛利率红线。",
+    route: "liroamPricingSettings",
+    btnLabel: "定价与汇率",
+  },
+  {
+    module: "调价建议（毛利守门）",
+    trigger: "汇率波动或港币成本调整导致毛利率变化超阈值",
+    behavior: "在仅提醒 + 人工确认模式下自动生成待处理调价建议，列出原售价、建议新售价与新旧毛利率对比。",
+    opsGuide: "逐条审阅调价建议，确认合理后点击采纳，新人民币售价立即同步至前台商品；不合理可驳回保持原价。",
+    route: "liroamRepriceSuggestions",
+    btnLabel: "调价建议",
+  },
+  {
+    module: "交易锁价与日对账",
+    trigger: "买家提交订单并完成微信或支付宝付款",
+    behavior: "已下单锁价：订单表固化下单瞬间的人民币实付金额、港币成本与当时汇率快照，后续汇率怎么变都不改历史账。",
+    opsGuide: "每日在日对账与报表中核对实收人民币、折算成本与真实毛利。",
+    route: "liroamReconciliation",
+    btnLabel: "日对账",
   },
 ];
 
 const journeyRows = [
   {
-    badge: "阶段 1",
-    stage: "用户下单并支付",
-    buyer: "用户在网页或小程序选定国家与套餐，登录账号并绑定接收二维码的电子邮箱，通过微信或支付宝完成人民币付款；若是老卡续费则选择「同卡加包」。",
-    system: "收到支付成功通知后自动生成订单与履约单：新买卡会立即从卡池锁定 1 张空闲空白卡（ICCID）；若是购买「同卡加包」，则直接锁定用户选定的那张老卡。",
-    ops: "一般无需人工操作；可在「商品订单」或「卡台账」查看实时锁卡记录。",
+    stage: "1. 买家选卡下单（首单）",
+    buyerSee: "在网页或小程序按目的地选卡并完成支付；无需实名地区直接看到正在出码提示。",
+    systemDo: "锁定订单价格快照，从卡池分配空闲卡（ICCID），自动向上游发起首次开卡挂包指令（SUBSCRIBE）。",
+    statusTag: "开卡中 / 已开卡",
+    tagType: "primary",
+    opsDo: "正常全自动流转无需人工干预；可在卡台账按订单号查看分配的卡号与二维码。",
     route: "liroamCards",
-    routeLabel: "查看卡台账",
+    routeLabel: "卡台账",
   },
   {
-    badge: "阶段 2",
-    stage: "系统自动开卡与实名分流",
-    buyer: "非实名地区（如日本/韩国/欧美）：付款后几秒钟直接在「我的卡」看到 eSIM 安装二维码，同时收到带二维码图片的电子件。实名地区（如香港/台湾）：页面提示「待实名锁定」，需先上传证件。",
-    system: "自动调用上游接口（如 Quadcell 8.7）给这张卡挂载流量包。若是非实名套餐，状态直接变为「已交付」并立即发送交码邮件；若是强制实名套餐，二维码被系统安全扣住不发，状态停在「待实名拦截」。",
-    ops: "非实名订单全自动跑完；实名订单等待用户提交资料。",
+    stage: "2. 待实名拦截与审核放行",
+    buyerSee: "购买港澳台等需实名套餐后，订单详情提示待实名，二维码暂不展示，买家在线提交证件信息。",
+    systemDo: "自动拦截上游开卡指令并将卡标记为待实名阻塞状态，防止未实名先出码造成合规风险。",
+    statusTag: "待实名",
+    tagType: "danger",
+    opsDo: "在卡台账筛选待实名记录，点击实名核验审阅买家证件；点击通过后系统立即自动补发上游开卡并向买家开放二维码。",
     route: "liroamCards",
-    routeLabel: "查看履约状态",
+    routeLabel: "卡台账",
   },
   {
-    badge: "阶段 3",
-    stage: "用户提交实名 & 运营审核",
-    buyer: "购买香港/台湾等实名卡的用户，在网页或小程序「我的卡」填写姓名、证件号并上传证件照片，等待审核结果。",
-    system: "将加密保护的实名资料送入后台待审队列；当运营点击「审核通过」的瞬间，系统自动解锁该卡的 eSIM 二维码，并立即给用户绑定邮箱补发交码邮件！若驳回则通知用户重传。",
-    ops: "在「卡台账」筛选待实名卡，核对证件无误后点「通过」（或驳回写明原因）。",
+    stage: "3. 实体卡寄送与物流跟踪",
+    buyerSee: "购买实体 SIM 卡的买家在订单页查看快递单号与物流轨迹，收到实体卡后插卡使用。",
+    systemDo: "实体卡订单生成待发货任务，录入单号后自动向买家展示物流节点。",
+    statusTag: "待发货 / 已发货",
+    tagType: "warning",
+    opsDo: "在卡台账找到对应实体卡记录，点击录入物流填写快递公司与运单号。",
     route: "liroamCards",
-    routeLabel: "去审核实名",
+    routeLabel: "卡台账",
   },
   {
-    badge: "阶段 4",
-    stage: "激活使用与用量监控",
-    buyer: "用户扫码把 eSIM 装进手机，落地开启数据漫游即可上网；随时打开「我的卡」查看剩余流量、语音分钟数、短信条数和到期时间，不够用可随时点「同卡加包」。",
-    system: "定时及在用户打开页面时向上游查询最新剩余用量（8.5 接口）并更新台账；当剩余流量低于 20% 或临近到期时，自动发送站内信与邮件提醒用户续费加包。",
-    ops: "可在「卡台账」点开任意卡详情查看实时流量包明细，也可手动点「同步用量」。",
+    stage: "4. 到达目的地登网与查用量",
+    buyerSee: "买家抵达目的地插卡或扫 eSIM 激活登网，在我的卡包实时查看剩余流量、语音、短信与到期时间。",
+    systemDo: "向买家展示最近同步的用量快照；买家点击刷新或定时任务触发时，向上游查询最新流量包余量。",
+    statusTag: "使用中",
+    tagType: "success",
+    opsDo: "买家咨询用量时，可在卡台账点开详情查看套餐剩余流量与到期时间。",
     route: "liroamCards",
-    routeLabel: "查看用量明细",
+    routeLabel: "卡台账",
   },
   {
-    badge: "阶段 5",
-    stage: "售后与异常处理（停复机 / 退订 / 异常工单）",
-    buyer: "行程取消未激活使用可申请退款；手机丢失可联系客服暂停卡片；若遇到极少数发码延迟，等待客服处理后即可收到新码。",
-    system: "若上游接口偶发网络超时或卡池缺货，系统不会把错误抛给买家，而是自动转入后台「人工待办」并触发告警；确认退款后系统自动按原支付通道（微信/支付宝/拉卡拉）原路退回资金。",
-    ops: "卡没激活想退款：在「退款单」审核并终止上游套餐；卡丢了：在「卡台账」一键暂停/恢复；开卡异常：在「人工待办」补池卡后点「重试 / 换卡重发」。",
+    stage: "5. 同卡加包（老卡续费）",
+    buyerSee: "买家在我的卡包选择已有卡点击续费加包，选定同区域叠加包付款后无需换卡直接增加流量与天数。",
+    systemDo: "识别为同卡加包订单，不分配新 ICCID，直接对该卡向上游发送叠加订购指令（ADD_PACKAGE）并在同卡下新增一条套餐记录。",
+    statusTag: "同卡加包",
+    tagType: "success",
+    opsDo: "在卡台账点开该卡详情，可在套餐表格中看到同一张卡下挂载了多条套餐及各自独立的上游引用号。",
+    route: "liroamCards",
+    routeLabel: "卡台账",
+  },
+  {
+    stage: "6. 指令失败兜底与售后退款",
+    buyerSee: "极端情况下上游网络超时，买家端仍显示处理中；若买家申请退款，进入售后审核流程。",
+    systemDo: "上游接口报错或超时达上限后自动转入人工待办队列；买家发起退款时自动给卡片打上售后中锁卡标记。",
+    statusTag: "人工待办 / 售后中",
+    tagType: "warning",
+    opsDo: "在人工待办查看报错原因并一键重试指令；在退款单审核退款，退全款会自动联动上游执行退订或停机销卡。",
     route: "liroamManualTasks",
-    routeLabel: "去人工待办",
+    routeLabel: "人工待办",
+  },
+];
+
+const upstreamConsoleRows = [
+  {
+    menuName: "Service Profile",
+    urlPath: "mvne-oss.quadcell.com/service-profile",
+    upstreamCheck: "核对上游服务配置编号（如 500 代表 4G 纯数据服务、501 代表 5G 纯数据服务）及包含的漫游资源类别（如 45407_D）。",
+    liroamSync: "新开套餐前先在此确认上游已开通对应漫游地的服务配置，确保卡池 IMSI 具备该地区漫游权限。",
+    route: "liroamSuppliers",
+    routeLabel: "供应商管理",
+  },
+  {
+    menuName: "数据流量包",
+    urlPath: "mvne-oss.quadcell.com/data-package",
+    upstreamCheck: "查看或新建上游流量包，复制带客户前缀的完整流量包编码（如 imgint-xxx），核对流量额度（MB）、有效天数模式（自然天或 24 小时制）与港币单价。",
+    liroamSync: "将上游流量包编码原样粘贴到轻游后台套餐映射的 packCode 字段，并录入对应的港币（HKD）拿货价。",
+    route: "liroamPlanOfferings",
+    routeLabel: "套餐模板与映射",
+  },
+  {
+    menuName: "IMSI 库存",
+    urlPath: "mvne-oss.quadcell.com/imsi-inventory",
+    upstreamCheck: "按状态筛选 Idle（空闲）的号卡批次，核对 ICCID、IMSI 与号段归属，导出可用空卡清单。",
+    liroamSync: "将导出的 Idle 状态卡清单整理为 CSV，在轻游后台卡台账点击导入卡池 CSV 入库，严禁把已在用的卡当空卡重复导入。",
+    route: "liroamCards",
+    routeLabel: "卡台账",
+  },
+  {
+    menuName: "Sim 配置文件",
+    urlPath: "mvne-oss.quadcell.com/sim-info",
+    upstreamCheck: "按 ICCID 搜索单卡，查看当前上游 SIM 状态（Idle / Provisioned / Activated / Suspended）以及该卡当前已挂载的所有流量包实例 ID。",
+    liroamSync: "与轻游卡台账详情中的状态和上游引用号逐一比对；同卡加包成功后，上游该 ICCID 下会同时显示多条流量包记录。",
+    route: "liroamCards",
+    routeLabel: "卡台账",
+  },
+  {
+    menuName: "Sim 数据用量",
+    urlPath: "mvne-oss.quadcell.com/sim-data-usage",
+    upstreamCheck: "按 ICCID 或日期区间查询买家在漫游地基站产生的真实流量消耗明细（亦可结合 customer-data-usage 查看汇总）。",
+    liroamSync: "当买家对剩余流量有疑问或申请售后核查是否已用卡时，以此处的消耗记录与轻游卡台账详情对照定责。",
+    route: "liroamRefunds",
+    routeLabel: "退款单",
+  },
+  {
+    menuName: "流量包订单摘要",
+    urlPath: "mvne-oss.quadcell.com/package-order-summary",
+    upstreamCheck: "按天或按月汇总查看轻游向上游发起的所有开卡订购、叠加加包与退订笔数及港币结算总额。",
+    liroamSync: "每周或每月与轻游后台的日对账及报表核对总开卡数、加包数与港币采购成本，确保上下游账单完全一致。",
+    route: "liroamReconciliation",
+    routeLabel: "日对账",
+  },
+];
+
+const peripheralRows = [
+  {
+    domain: "1. 退款规则与售后单",
+    ruleSummary:
+      "按退款申请时的卡状态（如已配卡未激活、使用中、套餐未开始）+ 退款对象（整卡或单套餐）匹配一条退款规则，自动决定结论（自动通过、需人工审核、默认拒绝）、卡动作（取消指令、终止、停用后终止、撤销套餐）、池动作（归还卡池或作废）及是否冲正佣金。",
+    opsCaution:
+      "未激活空卡退款可设归还卡池以便二次销售；已登网产生流量的卡若特殊同意退款，池动作必须设为作废，严禁将已激活过的废卡归还卡池。",
+    actions: [
+      { label: "退款单", route: "liroamRefunds" },
+      { label: "退款规则", route: "liroamRefundRules" },
+    ],
+  },
+  {
+    domain: "2. 外部渠道与 SKU 映射",
+    ruleSummary:
+      "在外部渠道管理飞猪、携程、抖音等 OTA 渠道启停、拉单间隔（默认 5 分钟）、是否允许买家看用量与是否计佣，并配置渠道 SKU 到本站旅行卡新卡 SKU 的映射。",
+    opsCaution:
+      "外部渠道上架新商品后，务必第一时间在外部渠道页补齐 SKU 映射；停用映射等同于未映射，拉进来的渠道单会自动转人工。",
+    actions: [{ label: "外部渠道", route: "liroamChannels" }],
+  },
+  {
+    domain: "3. 渠道订单重放与认领",
+    ruleSummary:
+      "渠道订单拉入并完成履约后自动回传卡号或二维码给外部渠道；买家拿到卡号后可在轻游小程序或网页端凭卡号完成买家认领，认领后即可自助查用量与同卡加包。",
+    opsCaution:
+      "若渠道单因漏配 SKU 映射而停在转人工，补好映射后在渠道订单页点击重放即可继续自动开卡；若回传渠道失败，点击重试回传。",
+    actions: [{ label: "渠道订单", route: "liroamChannelOrders" }],
+  },
+  {
+    domain: "4. 二级分销与底价差计佣",
+    ruleSummary:
+      "分销计佣按指定 SKU 策略优先于代理等级策略优先于全局策略匹配；支持按成交额比例提成或底价差模式（成交价减底价即为分销员佣金），一级为成交分销员，二级为其邀请人。",
+    opsCaution:
+      "每次修改佣金策略都会生成新版本号，已成交订单按当时版本计佣不回溯；在佣金台账可按月审核并发放分销员佣金。",
+    actions: [
+      { label: "佣金策略", route: "liroamCommissionPolicies" },
+      { label: "佣金台账", route: "liroamCommissionLedger" },
+    ],
+  },
+  {
+    domain: "5. 支付通道与路由切流",
+    ruleSummary:
+      "统一管控央行持牌一清聚合收单（拉卡拉）与微信支付、支付宝官方直连通道，支持按终端（PC、H5、小程序）与支付方式实时切换收单路由，并记录每次支付尝试与原路退审计流水。",
+    opsCaution:
+      "切换收单路由前，先在支付通道页点击网关探测确认目标通道已就绪；切换路由后，历史已付款订单发生退款时仍自动走原支付通道原路退回。",
+    actions: [{ label: "支付通道与路由", route: "liroamPaymentRouting" }],
+  },
+  {
+    domain: "6. 功能开关与系统告警",
+    ruleSummary:
+      "在功能开关中可一键关闭商城底座非旅行卡能力（如优惠券、积分、拼团、直播、多店铺入驻），关闭后对应菜单与买家入口立即隐藏；运营告警实时监控卡池余量、数据库容量与失败指令。",
+    opsCaution:
+      "切换功能开关后刷新页面即可看到菜单精简效果，底层历史数据安全保留；收到运营告警时按告警提示前往对应工作台消警。",
+    actions: [
+      { label: "功能开关", route: "liroamShellFeatures" },
+      { label: "运营告警", route: "liroamOpsAlerts" },
+    ],
   },
 ];
 
 const dailyChecklist = [
   {
-    freq: "每日必看 01",
-    title: "看板待办与实名审核",
-    desc: "看首页看板有没有「待审实名」或「待录物流」的实体卡订单。香港/台湾等实名卡用户传完证件后，尽快审核通过以便系统自动解锁发码。",
-    route: "liroamCards",
-    btn: "去卡台账",
+    freq: "每日早班必看",
+    tagType: "primary",
+    title: "1. 巡检运营看板告警与待办汇总",
+    detail: "上班先看运营看板顶部的今日实收、出卡数、待处理事项与系统告警条，确认是否有卡池低库存、指令失败或对账差异告警。",
+    route: "liroamOpsDashboard",
+    btnLabel: "运营看板",
   },
   {
-    freq: "每日必看 02",
-    title: "人工待办与运营告警",
-    desc: "看「人工待办」和「运营告警」是否为 0。如果有上游超时或卡池缺货转入的工单，先补卡池或点「查档 / 重试」，一键恢复履约。",
+    freq: "每日早中晚",
+    tagType: "danger",
+    title: "2. 清零卡台账待实名审核与实体卡发货",
+    detail: "进入卡台账处理所有带待实名标记的卡片，核验通过后系统会自动完成开卡出码；当天付款的实体卡订单及时录入快递单号。",
+    route: "liroamCards",
+    btnLabel: "卡台账",
+  },
+  {
+    freq: "盘中实时响应",
+    tagType: "warning",
+    title: "3. 处置人工待办与渠道订单异常",
+    detail: "若出现上游网络抖动或渠道漏配映射，分别在人工待办点击重试指令、在渠道订单点击重放或重试回传，确保自营与渠道买家不卡单。",
     route: "liroamManualTasks",
-    btn: "去人工待办",
+    btnLabel: "人工待办",
   },
   {
-    freq: "每日必看 03",
-    title: "卡池低库存预警",
-    desc: "检查主力热销卡产品（如 Quadcell 45407_D / 45412_C）的空白池卡余量。低于安全水位时及时导出新一批 ICCID 与二维码导入卡池。",
-    route: "liroamCards",
-    btn: "检查卡池余量",
-  },
-  {
-    freq: "每日必看 04",
-    title: "汇率波动与调价建议确认",
-    desc: "看「调价建议」里是否有因汇率或上游资费变动生成的待确认建议。核对新毛利率合适后点确认生效，不合适可直接忽略。",
+    freq: "每日定时检查",
+    tagType: "success",
+    title: "4. 检查汇率同步状态与调价建议",
+    detail: "查看定价设置是否有汇率超时未更新提示，并打开调价建议审阅因汇率或资费变动触发的毛利预警，按需确认调价。",
     route: "liroamRepriceSuggestions",
-    btn: "去调价建议",
+    btnLabel: "调价建议",
   },
   {
-    freq: "每日必看 05",
-    title: "外部渠道订单（京东 / 小红书）",
-    desc: "如有京东、小红书等外部店铺订单接入，在「渠道订单」核对拉单出卡状态与回传结果，支持买家凭平台订单号自助认领。",
-    route: "liroamChannelOrders",
-    btn: "去渠道订单",
+    freq: "每日日终核对",
+    tagType: "info",
+    title: "5. 审核售后退款单与完成日对账",
+    detail: "在退款单处理买家售后申请（注意核查上游 Sim 数据用量确认是否已产生消耗），并在日对账确认当日支付流水、上游开卡与分销佣金三方平账。",
+    route: "liroamReconciliation",
+    btnLabel: "日对账",
   },
   {
-    freq: "每日必看 06",
-    title: "售后退款单与财务日对账",
-    desc: "在「退款单」处理未激活卡的退款申请（原路退回）；在「日对账」核对每日支付流水与通道账单是否平账。",
-    route: "liroamRefunds",
-    btn: "去退款单",
-  },
-  {
-    freq: "低频巡检 07",
-    title: "系统设置（邮箱 / 短信 / 支付通道）",
-    desc: "更换发件邮箱授权码去「系统设置 > 邮箱配置」；检查支付网关探针去「支付通道与路由」；调整模块显隐去「功能开关」。",
-    route: "setting",
-    btn: "去系统设置",
+    freq: "每周与月度结算",
+    tagType: "primary",
+    title: "6. 上游采购账单核对与分销佣金结算",
+    detail: "对照上游 mvne-oss.quadcell.com 的流量包订单摘要核对港币采购总额，并在佣金台账完成分销员月度佣金审核与结算登记。",
+    route: "liroamCommissionLedger",
+    btnLabel: "佣金台账",
   },
 ];
 
-function scrollToChapter(id) {
-  activeChapter.value = id;
-  const el = document.getElementById(id);
-  if (el) {
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
+function goRoute(routeName) {
+  if (!routeName) return;
+  if (!router.hasRoute(routeName)) {
+    util.initRouter();
   }
-}
-
-function goRoute(name) {
-  if (!name) return;
-  util.openNewPage(name);
-  router.push({ name });
+  util.openNewPage(routeName);
+  router.push({ name: routeName });
 }
 </script>
 
 <style scoped lang="scss">
-.ops-manual {
-  padding: 20px;
+.lr-ops-manual {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  color: var(--el-text-color-primary);
+  gap: 10px;
 }
 
-.manual-hero {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
-  padding: 24px;
+.lr-header-card :deep(.el-card__body) {
+  padding: 16px 20px;
+}
+
+.lr-header-bar {
   display: flex;
-  flex-direction: column;
-  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
-.hero-badge {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--lr-primary);
-  background: var(--lr-mist);
-  padding: 4px 10px;
-  border-radius: 6px;
-  margin-bottom: 8px;
-}
-
-.hero-main h1 {
-  margin: 0 0 8px;
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.hero-sub {
+.lr-page-title {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--lr-ink, var(--el-text-color-primary));
+}
+
+.lr-page-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--el-text-color-regular);
 }
 
-.chapter-nav {
+.lr-header-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid var(--el-border-color-extra-light);
-}
-
-.chapter-pill {
-  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  border-radius: 6px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-blank);
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s ease;
-
-  .pill-no {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--lr-primary);
-    background: var(--lr-mist);
-    padding: 2px 6px;
-    border-radius: 4px;
-  }
-
-  &:hover,
-  &.active {
-    border-color: var(--lr-primary);
-    color: var(--lr-primary);
-    background: var(--lr-mist);
-  }
-}
-
-.manual-section {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
-  padding: 22px 24px;
-  scroll-margin-top: 16px;
-}
-
-.sec-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 18px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--el-border-color-extra-light);
-
-  .sec-kicker {
-    display: block;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--lr-primary);
-    margin-bottom: 4px;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
-
-  .sec-tip {
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .sec-actions {
-    display: flex;
-    gap: 8px;
-  }
 }
 
-.steps-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 14px;
-}
-
-.step-card {
-  background: var(--el-fill-color-blank);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  padding: 16px;
+.lr-steps :deep(.el-step.is-simple) {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-
-  .step-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .step-num {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--lr-primary);
-    background: var(--lr-mist);
-    padding: 3px 8px;
-    border-radius: 6px;
-  }
-
-  .step-links {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
-
-  .step-desc {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--el-text-color-regular);
-  }
-
-  .step-points {
-    margin: 0;
-    padding-left: 18px;
-    font-size: 12.5px;
-    line-height: 1.65;
-    color: var(--el-text-color-secondary);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
+  align-items: center;
 }
 
-.fx-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.fx-card {
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  padding: 16px 18px;
-  background: var(--el-fill-color-blank);
-
-  &.highlight {
-    background: var(--lr-mist);
-    border-color: var(--lr-primary-light-5);
-  }
-
-  .fx-tag {
-    display: inline-block;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--lr-primary);
-    background: var(--lr-mist);
-    padding: 2px 8px;
-    border-radius: 6px;
-    margin-bottom: 8px;
-
-    &.warn {
-      color: var(--lr-accent-text);
-      background: var(--el-bg-color);
-    }
-  }
-
-  h3 {
-    margin: 0 0 8px;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
-
-  p {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.65;
-    color: var(--el-text-color-regular);
-  }
-}
-
-.journey-table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-}
-
-.journey-table {
-  width: 100%;
-  border-collapse: collapse;
+.lr-steps :deep(.el-step.is-simple .el-step__title) {
+  max-width: none;
+  white-space: nowrap;
+  word-break: keep-all;
   font-size: 13px;
-  line-height: 1.65;
-
-  th,
-  td {
-    padding: 14px 16px;
-    text-align: left;
-    vertical-align: top;
-    border-bottom: 1px solid var(--el-border-color-extra-light);
-  }
-
-  th {
-    background: var(--el-fill-color-light);
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
-
-  tbody tr:last-child td {
-    border-bottom: none;
-  }
-
-  .col-stage {
-    .stage-badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--lr-primary);
-      background: var(--lr-mist);
-      padding: 2px 7px;
-      border-radius: 4px;
-      margin-bottom: 4px;
-    }
-
-    .stage-name {
-      font-weight: 600;
-      color: var(--el-text-color-primary);
-    }
-  }
-
-  .ops-cell {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
+  line-height: 20px;
 }
 
-.daily-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 14px;
-}
-
-.daily-card {
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  padding: 16px;
-  background: var(--el-fill-color-blank);
+.lr-action-group {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  .daily-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .daily-freq {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--lr-primary);
-    background: var(--lr-mist);
-    padding: 2px 8px;
-    border-radius: 6px;
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
-
-  p {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--el-text-color-regular);
-  }
-}
-
-@media (max-width: 960px) {
-  .fx-grid {
-    grid-template-columns: 1fr;
-  }
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 </style>

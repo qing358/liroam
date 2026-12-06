@@ -172,7 +172,21 @@ test('看板源码：不写色值、不用 · — 与 emoji', () => {
   }
 });
 
-test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），覆盖四大核心章节且遵守令牌样式规范', () => {
+test('主题样式：plain 主色按钮悬停时保持亮白文字，不与 text/link 混用深色文字', () => {
+  const themeCss = fs.readFileSync(path.join(__dirname, '../../brand/theme.css'), 'utf8');
+  assert.doesNotMatch(
+    themeCss,
+    /\.el-button\.el-button--primary\.is-plain\s*,[\s\S]*?--el-button-hover-text-color:\s*var\(--el-color-primary-dark-2\)/,
+    'is-plain 按钮悬停底色为深青，文字不能设为深青'
+  );
+  assert.match(
+    themeCss,
+    /\.el-button\.el-button--primary\.is-plain\s*\{[\s\S]*?--el-button-hover-text-color:\s*var\(--el-color-white/,
+    'is-plain 按钮悬停文字须保持亮白色'
+  );
+});
+
+test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），与全局底座组件风格统一、含上游控台联动且无违禁符号', () => {
   const mainVue = fs.readFileSync(path.join(__dirname, '../src/views/Main.vue'), 'utf8');
   const routerJs = fs.readFileSync(path.join(__dirname, '../src/router/router.js'), 'utf8');
   const manualPath = path.join(__dirname, '../src/views/liroam/ops-manual.vue');
@@ -190,12 +204,72 @@ test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），覆
   assert.match(routerJs, /name:\s*["']ops-manual["']/);
   assert.match(routerJs, /views\/liroam\/ops-manual\.vue/);
 
-  // 四大核心章节与关键白话业务口径齐全
+  // 必须复用全局底座标准容器与 Element Plus 组件，禁止自造野路子 hero / 原生 table / pill
+  for (const requiredToken of [
+    'class="search',
+    '<el-card',
+    '<el-tabs',
+    '<el-tab-pane',
+    '<el-table',
+    '<el-table-column',
+    '<el-descriptions',
+    '<el-tag',
+    '<el-alert',
+  ]) {
+    assert.equal(manualVue.includes(requiredToken), true, `ops-manual.vue 须使用全局标准组件 ${requiredToken}`);
+  }
+  for (const forbiddenCustom of ['manual-hero', 'manual-section', 'journey-table', 'chapter-pill']) {
+    assert.equal(manualVue.includes(forbiddenCustom), false, `ops-manual.vue 禁止自造非标结构 ${forbiddenCustom}`);
+  }
+
+  // 校验手册内所有跳转路由名均在 R__liroam_menu.sql 或 router.js 中真实存在，防止点按钮无响应
+  const menuSql = fs.readFileSync(
+    path.join(__dirname, '../../../../modules/liroam-schema/src/main/resources/db/migration/liroam/R__liroam_menu.sql'),
+    'utf8'
+  );
+  const validRoutes = new Set([
+    ...[...menuSql.matchAll(/\(\d+,\s*2,\s*'([^']+)'/g)].map((m) => m[1]),
+    ...[...routerJs.matchAll(/name:\s*["']([^"']+)["']/g)].map((m) => m[1]),
+  ]);
+  const usedRoutes = [
+    ...[...manualVue.matchAll(/goRoute\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]),
+    ...[...manualVue.matchAll(/route:\s*["']([^"']+)["']/g)].map((m) => m[1]),
+  ];
+  assert.ok(usedRoutes.length >= 10, 'ops-manual.vue 应包含各业务环节跳转路由');
+  for (const r of usedRoutes) {
+    assert.equal(validRoutes.has(r), true, `ops-manual.vue 引用了不存在的路由名 ${r}`);
+  }
+
+  // 顶部快捷跳转按钮不能单独把「运营看板」设为实心激活态，所有快捷按钮须统一带 plain
+  const headerActionsBlock = manualVue.match(/<div class="lr-header-actions">([\s\S]*?)<\/div>/)?.[1] || '';
+  const headerBtns = [...headerActionsBlock.matchAll(/<el-button\b[^>]*>/g)].map((m) => m[0]);
+  assert.ok(headerBtns.length >= 4, '顶部栏应有快捷跳转按钮');
+  for (const btn of headerBtns) {
+    assert.match(btn, /\bplain\b/, `顶部快捷跳转按钮不应默认处于实心激活态: ${btn}`);
+  }
+
+  // 步骤条标题须设置 white-space: nowrap 与 max-width: none 防止断字换行
+  assert.match(manualVue, /white-space:\s*nowrap/, '步骤条标题须设置 white-space: nowrap 防止换行');
+  assert.match(manualVue, /max-width:\s*none/, '步骤条标题须解除 Element Plus 默认 max-width: 50% 限制');
+
+  // 六大核心板块（含 mvne-oss.quadcell.com 上游联动观测与退款/渠道/分销/支付周边机制）与关键白话业务口径齐全
   for (const text of [
     '上架一个套餐的先后顺序',
     '汇率与周边配置是怎么联动的',
     '用户从买卡到用完',
+    '上游控台联动观测',
+    '退款、渠道、分销与支付',
     '日常运营每日必看清单',
+    'mvne-oss.quadcell.com',
+    'service-profile',
+    'data-package',
+    'imsi-inventory',
+    'sim-info',
+    'sim-data-usage',
+    'package-order-summary',
+    'Provisioned',
+    'Activated',
+    '2004',
     'packCode',
     '港币（HKD）',
     '人民币（CNY）',
@@ -203,13 +277,21 @@ test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），覆
     '已下单锁价',
     '同卡加包',
     '待实名',
+    '实名后交付',
+    '纯软卡',
+    '退款规则',
+    '外部渠道',
+    '买家认领',
+    '底价差',
+    '支付通道',
+    '功能开关',
   ]) {
-    assert.equal(manualVue.includes(text), true, `ops-manual.vue 缺少「${text}」`);
+    assert.equal(manualVue.includes(text), true, `ops-manual.vue 缺少 ${text}`);
   }
 
-  // 遵守令牌规范，不写死色值、不用 · — 与 emoji
+  // 遵守令牌规范，不写死色值、不用 · — 「 」 与 emoji
   assert.doesNotMatch(manualVue, /#[0-9a-fA-F]{3,8}\b/, 'ops-manual.vue 写了色值');
   assert.doesNotMatch(manualVue, /\brgba?\(|\bhsla?\(/, 'ops-manual.vue 写了 rgb / hsl');
-  assert.doesNotMatch(manualVue, /[·—]/, 'ops-manual.vue 含装饰符号');
+  assert.doesNotMatch(manualVue, /[·—「」]/, 'ops-manual.vue 含禁用符号 · — 「 」');
   assert.doesNotMatch(manualVue, /\p{Extended_Pictographic}/u, 'ops-manual.vue 含 emoji');
 });
