@@ -78,7 +78,7 @@ export function kycNotice(card) {
 
 /** 语音 / 短信字段为 null 表示产品无此能力，不展示。 */
 export function quotaRows(card) {
-  const rows = [{ label: "流量剩余", value: (card && card.remainingText) || "—" }];
+  const rows = [{ label: "流量剩余", value: (card && card.remainingText) || "-" }];
   if (card && card.voiceRemainingText) rows.push({ label: "语音剩余", value: card.voiceRemainingText });
   if (card && card.smsRemainingText) rows.push({ label: "短信剩余", value: card.smsRemainingText });
   return rows;

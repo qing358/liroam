@@ -38,7 +38,7 @@
             <div v-for="(row, i) in quotaRows(card)" :key="row.label" class="travel-card__row">
               <label>{{ row.label }}</label><span :class="{ 'travel-card__strong': i === 0 }">{{ row.value }}</span>
             </div>
-            <div class="travel-card__row"><label>到期</label><span>{{ card.expiresText || "—" }}</span></div>
+            <div class="travel-card__row"><label>到期</label><span>{{ card.expiresText || "-" }}</span></div>
             <div v-if="card.updatedText" class="travel-card__updated">更新于 {{ card.updatedText }}</div>
           </div>
           <div class="travel-card__actions">

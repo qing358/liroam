@@ -51,7 +51,7 @@
         <el-form-item label="邮箱 SMTP 授权码" prop="password">
           <div class="field-item">
             <el-input v-model="formValidate.password" type="password" show-password placeholder="请输入 SMTP 授权码" />
-            <span class="field-desc">QQ 邮箱请在「设置 › 账户 › POP3/IMAP/SMTP服务」生成 16 位授权码</span>
+            <span class="field-desc">QQ 邮箱请在设置 &gt; 账户 &gt; POP3/IMAP/SMTP服务中生成 16 位授权码</span>
           </div>
         </el-form-item>
       </div>

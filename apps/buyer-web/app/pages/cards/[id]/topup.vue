@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getCard, openTopUpIntent, topUpCheckoutPath, topUpOptions, type CardView, type TopUpOption } from '~/services/cards'
+import { hasValidExpiry } from '~/utils/cards'
 import { formatFen } from '~/utils/money'
 
 // 加包（稿 11）：只列这张卡可用的加包；登记选卡意图后走立即购买与收银台
@@ -61,7 +62,7 @@ onMounted(async () => {
           <p class="text-sm text-muted">
             <template v-if="card.iccidLast4">
               卡号尾号 {{ card.iccidLast4 }}，
-            </template>剩余 {{ card.remainingText }}<template v-if="card.expiresText !== '—'">
+            </template>剩余 {{ card.remainingText }}<template v-if="hasValidExpiry(card.expiresText)">
               ，{{ card.expiresText }} 到期
             </template>
           </p>

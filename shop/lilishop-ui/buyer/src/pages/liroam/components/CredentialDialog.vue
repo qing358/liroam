@@ -18,7 +18,7 @@
     <div v-else-if="credential" class="credential">
       <div v-if="credential.lpa && isLpa" class="credential-qr">
         <vue-qr :text="credential.lpa" :margin="0" colorDark="#000" colorLight="#fff" :size="200" />
-        <p>{{ guide ? "在软卡设备的配套 App 中扫描此二维码" : "在手机「设置 › 蜂窝网络 › 添加 eSIM」中扫描此二维码" }}</p>
+        <p>{{ guide ? "在软卡设备的配套 App 中扫描此二维码" : "在手机设置 > 蜂窝网络 > 添加 eSIM 中扫描此二维码" }}</p>
       </div>
       <p v-if="guide" class="credential-guide">{{ guide }}</p>
       <dl class="credential-fields">

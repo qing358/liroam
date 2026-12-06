@@ -102,9 +102,15 @@ export function installPlatform(userAgent: string | undefined): 'ios' | 'android
 
 const BEFORE_DELIVERY = new Set(['CREATED', 'ALLOCATED', 'PROVISIONED', 'EXCEPTION'])
 
-/** 已交付（激活码已发或实体卡已寄出）；之前都是「开通中 / 待交付」 */
+/** 已交付（激活码已发或实体卡已寄出）；之前都是开通中或待交付 */
 export function cardDelivered(card: Pick<CardView, 'status'>): boolean {
   return !BEFORE_DELIVERY.has(card.status)
+}
+
+/** 是否已有确定的到期时间（未激活的卡后端返回占位符，不作为日期展示） */
+export function hasValidExpiry(expiresText: string | null | undefined): boolean {
+  const s = String(expiresText ?? '').trim()
+  return Boolean(s) && !/^[\u2014-]+$/.test(s)
 }
 
 export interface Credential {

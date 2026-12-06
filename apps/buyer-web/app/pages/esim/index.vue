@@ -73,7 +73,7 @@ function continentQuery(next: string) {
         </div>
         <div v-else-if="status !== 'pending'" class="py-12 text-center">
           <p class="font-medium text-highlighted">
-            没有找到「{{ q }}」
+            没有找到 {{ q }}
           </p>
           <UButton class="mt-4" variant="outline" :to="{ path: '/esim', query: { tab: 'GLOBAL' } }" label="查看全球通用" />
         </div>

@@ -74,7 +74,7 @@ const BADGE: Record<DeviceSupport, 'primary' | 'warning' | 'neutral'> = { FULL: 
             </li>
           </ul>
           <p v-else class="py-6 text-center text-muted">
-            没有找到「{{ keyword.trim() }}」
+            没有找到 {{ keyword.trim() }}
           </p>
         </template>
 

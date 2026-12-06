@@ -3,7 +3,7 @@
     <el-card>
       <div class="mb_10 ops-head">
         <el-button type="primary" :loading="loading" @click="load">刷新</el-button>
-        <span class="liroam-hint">阈值取 liroam 设置项 alert.*（默认值见上线清单）；后台每 5 分钟巡检一次并写日志，这里看当前快照。</span>
+        <span class="liroam-hint">每 5 分钟自动巡检卡池余量、容量与异常任务。</span>
       </div>
       <el-empty v-if="!loading && !alerts.length" description="当前没有告警" />
       <el-table v-else v-loading="loading" border :data="alerts" style="width: 100%">

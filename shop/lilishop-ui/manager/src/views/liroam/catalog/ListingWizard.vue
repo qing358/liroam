@@ -9,7 +9,7 @@
         <span v-if="!options.selfOperatedStores.length" class="hint">还没有营业中的自营店，请先在店铺管理里开通。</span>
       </div>
     </el-alert>
-    <div v-else-if="options.selfStore" class="hint mb_10">以「{{ options.selfStore.name }}」上架，一次建好商品、套餐规格、绑定与售价。</div>
+    <div v-else-if="options.selfStore" class="hint mb_10">当前上架店铺：{{ options.selfStore.name }}</div>
 
     <el-steps :active="step" finish-status="success" simple class="mb_10">
       <el-step title="卡产品与形态" />
@@ -53,7 +53,7 @@
       </template>
 
       <template v-if="step === 2">
-        <div class="hint mb_10">每个勾选的套餐生成一个规格；没有的套餐先到「套餐映射」里添加。</div>
+        <div class="hint mb_10">勾选要上架的套餐并填写售价；缺少套餐请先在套餐映射中添加。</div>
         <el-table v-loading="loading" border :data="plans" style="width: 100%">
           <el-table-column width="55" align="center">
             <template #default="{ row }">
@@ -91,7 +91,7 @@
           <upload-pic-thumb v-model="form.images" :limit="5" />
         </el-form-item>
         <el-form-item label="详情">
-          <el-input v-model="form.intro" type="textarea" :rows="4" style="width: 480px" placeholder="使用区域与限制由页面「使用区域说明」自动展示，这里写购买与安装须知" />
+          <el-input v-model="form.intro" type="textarea" :rows="4" style="width: 480px" placeholder="填写购买与安装须知，适用地区说明会自动展示" />
         </el-form-item>
         <el-form-item v-if="form.form === 'PHYSICAL'" label="运费模板">
           <el-select v-model="form.freightTemplateId" placeholder="选择运费模板" style="width: 320px">

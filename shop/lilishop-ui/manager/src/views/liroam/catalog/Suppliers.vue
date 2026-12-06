@@ -2,7 +2,7 @@
   <div class="search">
     <el-card>
       <div class="liroam-supplier-head">
-        <span>供应商：启停、可否上架、对接的适配器与限流；新增的供应商默认停用，核对资费与套餐映射后再启用。</span>
+        <span>管理供应商启停、上架权限与请求限流；新增供应商核对资费后再启用。</span>
         <div>
           <el-button @click="load">刷新</el-button>
           <el-button type="primary" @click="openCreate">新增供应商</el-button>
@@ -11,10 +11,10 @@
       <el-table v-loading="loading" border :data="suppliers" style="width: 100%">
         <el-table-column prop="code" label="代号" width="110" />
         <el-table-column prop="name" label="名称" min-width="160" />
-        <el-table-column label="适配器" min-width="170">
+        <el-table-column label="对接通道" min-width="170">
           <template #default="{ row }">
             <span>{{ row.adapterKey }}</span>
-            <el-tag v-if="!row.adapterWired" type="danger" size="small" class="liroam-supplier-tag">未装配</el-tag>
+            <el-tag v-if="!row.adapterWired" type="danger" size="small" class="liroam-supplier-tag">未接入</el-tag>
             <el-tag v-else-if="row.adapterSimulated" type="warning" size="small" class="liroam-supplier-tag">模拟</el-tag>
           </template>
         </el-table-column>
@@ -34,7 +34,7 @@
         <el-table-column prop="listedSkuCount" label="在售 SKU" width="90" align="center" />
         <el-table-column label="对接人" min-width="160">
           <template #default="{ row }">
-            <div>{{ row.contactName || "—" }}</div>
+            <div>{{ row.contactName || "-" }}</div>
             <div v-if="row.contactInfo" class="liroam-supplier-sub">{{ row.contactInfo }}</div>
           </template>
         </el-table-column>
@@ -42,7 +42,7 @@
         <el-table-column label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="primary" @click="openSwitch(row)">切换适配器</el-button>
+            <el-button link type="primary" @click="openSwitch(row)">切换通道</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -56,13 +56,13 @@
         <el-form-item label="名称" required>
           <el-input v-model="form.name" maxlength="128" />
         </el-form-item>
-        <el-form-item v-if="!form.id" label="适配器" required>
-          <el-select v-model="form.adapterKey" placeholder="选择本进程已装配的适配器" style="width: 100%">
+        <el-form-item v-if="!form.id" label="对接通道" required>
+          <el-select v-model="form.adapterKey" placeholder="选择对接通道" style="width: 100%">
             <el-option v-for="a in adapters" :key="a.key" :label="adapterLabel(a)" :value="a.key" />
           </el-select>
         </el-form-item>
         <el-form-item label="限流">
-          <el-input-number v-model="form.rateLimitPerMin" :min="1" :max="60000" :controls="false" placeholder="留空用适配器默认值" style="width: 100%" />
+          <el-input-number v-model="form.rateLimitPerMin" :min="1" :max="60000" :controls="false" placeholder="留空使用通道默认值" style="width: 100%" />
         </el-form-item>
         <el-form-item label="对接人">
           <el-input v-model="form.contactName" maxlength="64" />
@@ -80,14 +80,14 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="switchVisible" :title="`切换适配器 ${switching.code}`" width="520px">
+    <el-dialog v-model="switchVisible" :title="`切换对接通道 ${switching.code}`" width="520px">
       <el-alert type="warning" :closable="false" show-icon class="liroam-supplier-alert">
-        切换后，该供应商的开卡、交码、用量查询与加包都改由新适配器处理，已有的卡也一样。请确认新适配器对接的是同一家供应商的同一套账号。
+        切换后，该供应商的开卡、交码、用量查询与加包均改走新通道，请确认新通道对应同一供应商账号。
       </el-alert>
       <el-form label-width="110px">
-        <el-form-item label="当前适配器">{{ switching.adapterKey }}</el-form-item>
+        <el-form-item label="当前通道">{{ switching.adapterKey }}</el-form-item>
         <el-form-item label="切换到" required>
-          <el-select v-model="switching.target" placeholder="选择本进程已装配的适配器" style="width: 100%">
+          <el-select v-model="switching.target" placeholder="选择对接通道" style="width: 100%">
             <el-option
               v-for="a in adapters"
               :key="a.key"
@@ -146,11 +146,11 @@ function emptyForm() {
 
 function rateText(row) {
   if (row.rateLimitPerMin) return String(row.rateLimitPerMin);
-  return row.defaultRateLimitPerMin ? `${row.defaultRateLimitPerMin}（默认）` : "—";
+  return row.defaultRateLimitPerMin ? `${row.defaultRateLimitPerMin}（默认）` : "-";
 }
 
 function adapterLabel(a) {
-  return `${a.key}${a.simulated ? "（模拟）" : ""} · 默认 ${a.defaultRateLimitPerMin} 次/分钟`;
+  return `${a.key}${a.simulated ? "（模拟）" : ""} / 默认 ${a.defaultRateLimitPerMin} 次/分钟`;
 }
 
 async function load() {

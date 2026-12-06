@@ -52,7 +52,7 @@ async function submit() {
       Message.warning(failureMessage(res, "认领失败"));
       return;
     }
-    Message.success(`认领成功，${res.result?.cardCount || 0} 张卡已加入「我的卡」`);
+    Message.success(`认领成功，${res.result?.cardCount || 0} 张卡已加入我的卡`);
     emit("update:modelValue", false);
     emit("done", res.result);
   } catch {

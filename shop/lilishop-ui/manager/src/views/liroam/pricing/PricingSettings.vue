@@ -11,18 +11,18 @@
         </el-form-item>
         <el-form-item label="毛利率变动阈值">
           <el-input-number v-model="settings.repriceThresholdRate" :min="0.0001" :max="0.9999" :step="0.01" :precision="4" />
-          <span class="form-hint">小数，{{ rateToPercent(settings.repriceThresholdRate) || "—" }}；毛利率变动超过此值才出调价</span>
+          <span class="form-hint">小数，{{ rateToPercent(settings.repriceThresholdRate) || "-" }}；毛利率变动超过此值才出调价</span>
         </el-form-item>
         <el-form-item label="最低毛利率">
           <el-input-number v-model="settings.minMarginRate" :min="0" :max="0.9999" :step="0.01" :precision="4" />
-          <span class="form-hint">小数，{{ rateToPercent(settings.minMarginRate) || "—" }}</span>
+          <span class="form-hint">小数，{{ rateToPercent(settings.minMarginRate) || "-" }}</span>
         </el-form-item>
         <el-form-item label="汇率来源">
           <el-input v-model="settings.fxSource" placeholder="汇率来源编码" style="width: 240px" />
         </el-form-item>
         <el-form-item label="汇率同步时间">
           <el-input v-model="settings.fxCron" placeholder="0 0 9 * * *" style="width: 240px" />
-          <span class="form-hint">cron：秒 分 时 日 月 周</span>
+          <span class="form-hint">定时规则：秒 分 时 日 月 周</span>
         </el-form-item>
         <el-form-item label="汇率过期告警（小时）">
           <el-input-number v-model="settings.fxStaleHours" :min="1" :step="1" />
@@ -57,7 +57,7 @@
         </el-table-column>
         <el-table-column prop="fetchedText" label="取得时间" min-width="160" />
         <el-table-column label="来源发布时间" min-width="180" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.sourcePublishedRaw || "—" }}</template>
+          <template #default="{ row }">{{ row.sourcePublishedRaw || "-" }}</template>
         </el-table-column>
       </el-table>
     </el-card>

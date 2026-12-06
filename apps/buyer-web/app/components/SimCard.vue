@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CardView } from '~/services/cards'
-import { cardActions, cardGroup } from '~/utils/cards'
+import { cardActions, cardGroup, hasValidExpiry } from '~/utils/cards'
 
 // 我的卡列表里的一张卡：卡名取卡投影的展示名；按钮由 cardActions 按状态给，流量不多时加包升为主按钮
 const props = defineProps<{ card: CardView, highlight?: boolean }>()
@@ -36,7 +36,7 @@ const badgeClass = computed(() => (group.value === 'install' ? 'text-(--lr-accen
       <template v-if="group === 'active'">
         <CardUsage :card="card" />
         <p class="mt-2 text-xs text-muted">
-          更新于 {{ card.updatedText }}<template v-if="card.expiresText !== '—'">，{{ card.expiresText }} 到期</template>
+          更新于 {{ card.updatedText }}<template v-if="hasValidExpiry(card.expiresText)">，{{ card.expiresText }} 到期</template>
         </p>
       </template>
       <p v-else-if="group === 'install'" class="text-sm text-muted">
@@ -46,7 +46,7 @@ const badgeClass = computed(() => (group.value === 'install' ? 'text-(--lr-accen
         实体卡寄出后可查看物流
       </p>
       <p v-else class="text-sm text-muted">
-        {{ card.expiresText !== '—' ? `${card.expiresText} 到期` : card.statusText }}
+        {{ hasValidExpiry(card.expiresText) ? `${card.expiresText} 到期` : card.statusText }}
       </p>
     </div>
 

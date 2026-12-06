@@ -36,7 +36,7 @@
       </el-table>
       <el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="total, prev, pager, next" class="mt_10" @current-change="load" />
       <div class="liroam-hint mt_10">
-        每天对一次昨天：拉卡拉对账单支持 商户订单号/out_trade_no（或 14 位 log_no）与 交易金额/amount（元）；微信与支付宝直连账单列 order_sn,trade_no,amount（元）；供应商账单列 iccid,item,amount_hkd；渠道日对账由系统自动拉渠道结算单。点一行看差异。
+        支持按日上传支付账单与供应商账单核对差异，点击对账记录可查看并处理明细。
       </div>
     </el-card>
 

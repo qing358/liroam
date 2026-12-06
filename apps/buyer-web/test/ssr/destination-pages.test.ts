@@ -108,7 +108,7 @@ describe('选卡页服务端渲染', () => {
     expect(text).toContain('¥19 起')
     expect(text.slice(text.indexOf('<main'), text.indexOf('</main>'))).not.toContain('·')
     const none = await html('/esim?q=zzz')
-    expect(none.text).toContain('没有找到「zzz」')
+    expect(none.text).toContain('没有找到 zzz')
   })
 
   it('目的地页：套餐卡片与价格在源码里，链接到套餐详情', async () => {

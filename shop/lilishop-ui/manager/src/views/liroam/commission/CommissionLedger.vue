@@ -29,7 +29,7 @@
               <template #default="{ row }">{{ row.statusText || labelOf(WITHDRAWAL_STATUSES, row.status) }}</template>
             </el-table-column>
             <el-table-column label="凭证 / 备注" min-width="180" show-overflow-tooltip>
-              <template #default="{ row }">{{ [row.voucher, row.note].filter(Boolean).join(" · ") }}</template>
+              <template #default="{ row }">{{ [row.voucher, row.note].filter(Boolean).join(" / ") }}</template>
             </el-table-column>
             <el-table-column prop="createdAt" label="申请时间" min-width="140" />
             <el-table-column prop="paidAt" label="打款时间" min-width="140" />
@@ -79,7 +79,7 @@
               <template #default="{ row }">{{ row.agentName || row.agentRef }}</template>
             </el-table-column>
             <el-table-column label="级别" width="70">
-              <template #default="{ row }">{{ row.level === 1 ? "一级" : row.level === 2 ? "二级" : "—" }}</template>
+              <template #default="{ row }">{{ row.level === 1 ? "一级" : row.level === 2 ? "二级" : "-" }}</template>
             </el-table-column>
             <el-table-column prop="typeText" label="类型" width="80" />
             <el-table-column label="金额（元）" width="110" align="right">
@@ -90,7 +90,7 @@
               <template #default="{ row }">{{ row.sourceType }} {{ row.sourceLineRef }}</template>
             </el-table-column>
             <el-table-column label="策略" width="120">
-              <template #default="{ row }">{{ row.policyCode ? `${row.policyCode} v${row.policyVersion}` : "—" }}</template>
+              <template #default="{ row }">{{ row.policyCode ? `${row.policyCode} v${row.policyVersion}` : "-" }}</template>
             </el-table-column>
             <el-table-column prop="settleableAt" label="可结算时间" min-width="140" />
             <el-table-column prop="createdAt" label="记账时间" min-width="140" />

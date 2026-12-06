@@ -22,7 +22,7 @@
           </template>
         </el-table-column>
         <el-table-column label="生效日期" width="120">
-          <template #default="{ row }">{{ row.effectiveFromText || "—" }}</template>
+          <template #default="{ row }">{{ row.effectiveFromText || "-" }}</template>
         </el-table-column>
         <el-table-column prop="importedBy" label="导入人" width="110" />
         <el-table-column prop="createdText" label="上传时间" min-width="150" />
@@ -62,10 +62,10 @@
           <template #default="{ row }">{{ row.kycRequired ? "是" : "否" }}</template>
         </el-table-column>
         <el-table-column label="流量成本（HKD/GB）" width="150" align="right">
-          <template #default="{ row }">{{ row.unitCostHkd ?? "—" }}</template>
+          <template #default="{ row }">{{ row.unitCostHkd ?? "-" }}</template>
         </el-table-column>
         <el-table-column label="备注" min-width="220" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.note || "—" }}</template>
+          <template #default="{ row }">{{ row.note || "-" }}</template>
         </el-table-column>
       </el-table>
     </el-card>

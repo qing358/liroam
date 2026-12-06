@@ -337,7 +337,7 @@ test('财务日对账通道选择：组装 channelCode 参数并正确翻译对�
 
   assert.equal(reconScopeText({ kind: 'PAYMENT_DAILY', scopeRef: 'LAKALA' }), '拉卡拉聚合收单');
   assert.equal(reconScopeText({ kind: 'PAYMENT_DAILY', scopeRef: 'WECHAT_DIRECT' }), '微信官方直连');
-  assert.equal(reconScopeText({ kind: 'PAYMENT_DAILY', scopeRef: null }), '—');
+  assert.equal(reconScopeText({ kind: 'PAYMENT_DAILY', scopeRef: null }), '-');
   assert.equal(reconScopeText({ kind: 'SUPPLIER_DAILY', scopeRef: '2' }), '供应商 2');
   assert.equal(reconScopeText({ kind: 'CHANNEL_DAILY', scopeRef: 'JD' }), '渠道 JD');
 });

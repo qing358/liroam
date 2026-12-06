@@ -84,7 +84,7 @@
                 等{{ order.orderItems.length }}件
               </span>
             </div>
-            <div class="order-meta">{{ order.createTime }} · {{ order.storeName }}</div>
+            <div class="order-meta">{{ order.createTime }} / {{ order.storeName }}</div>
           </div>
           <div class="order-side">
             <div class="order-amount">{{ $filters.unitPrice(order.flowPrice, "￥") }}</div>

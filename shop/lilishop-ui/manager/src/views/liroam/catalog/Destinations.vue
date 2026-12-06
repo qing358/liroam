@@ -2,7 +2,7 @@
   <div class="search">
     <el-card class="liroam-dest-block">
       <div class="liroam-dest-head">
-        <span>热门目的地按先后排在买家站列表前面；没有在售套餐的代码仍会保存，但买家端不标热门。改完约 60 秒内缓存生效。</span>
+        <span>排在前面的热门目的地会优先展示在买家端首页与列表。</span>
         <div>
           <el-button @click="loadHot">刷新</el-button>
           <el-button type="primary" :loading="savingHot" @click="saveHot">保存热门排序</el-button>
@@ -31,10 +31,10 @@
       <div class="liroam-dest-add-hot">
         <el-select v-model="hotPick" filterable clearable placeholder="添加国家或区域组代码" style="width: 280px">
           <el-option-group label="国家 / 地区">
-            <el-option v-for="r in regionOptions" :key="'r-' + r.code" :label="`${r.code} · ${r.nameZh}`" :value="r.code" />
+            <el-option v-for="r in regionOptions" :key="'r-' + r.code" :label="`${r.code} ${r.nameZh}`" :value="r.code" />
           </el-option-group>
           <el-option-group label="区域组">
-            <el-option v-for="g in groups" :key="'g-' + g.code" :label="`${g.code} · ${g.nameZh}`" :value="g.code" />
+            <el-option v-for="g in groups" :key="'g-' + g.code" :label="`${g.code} ${g.nameZh}`" :value="g.code" />
           </el-option-group>
         </el-select>
         <el-button class="liroam-dest-add-btn" @click="addHot">添加</el-button>
@@ -44,7 +44,7 @@
 
     <el-card>
       <div class="liroam-dest-head">
-        <span>区域组用于多国 / 全球套餐的目的地展示与搜索；至少两个成员，代码保存后不可改。</span>
+        <span>配置多国或全球套餐的目的地分组（至少包含两个国家或地区）。</span>
         <div>
           <el-button @click="loadGroups">刷新</el-button>
           <el-button type="primary" @click="openCreate">新建区域组</el-button>
@@ -92,7 +92,7 @@
         </el-form-item>
         <el-form-item label="成员" required>
           <el-select v-model="form.regionCodes" multiple filterable placeholder="至少选两个国家 / 地区" style="width: 100%">
-            <el-option v-for="r in regionOptions" :key="r.code" :label="`${r.code} · ${r.nameZh}`" :value="r.code" />
+            <el-option v-for="r in regionOptions" :key="r.code" :label="`${r.code} ${r.nameZh}`" :value="r.code" />
           </el-select>
         </el-form-item>
       </el-form>

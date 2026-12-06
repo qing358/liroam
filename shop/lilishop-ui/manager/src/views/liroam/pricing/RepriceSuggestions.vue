@@ -18,23 +18,23 @@
                     @selection-change="(rows) => (selectedSkus = rows)">
             <el-table-column type="selection" width="44" :selectable="(row) => row.priceFen !== null && row.costCnyFen !== null" />
             <el-table-column label="SKU" min-width="170" show-overflow-tooltip>
-              <template #default="{ row }">{{ row.liGoodsSkuId }}<div class="sub">绑定 #{{ row.skuBindingId }} · {{ row.supplierCode }}</div></template>
+              <template #default="{ row }">{{ row.liGoodsSkuId }}<div class="sub">绑定 #{{ row.skuBindingId }} / {{ row.supplierCode }}</div></template>
             </el-table-column>
             <el-table-column label="卡产品 / 区域 / 套餐" min-width="200" show-overflow-tooltip>
               <template #default="{ row }">
-                {{ row.cardProduct }} · {{ row.regionText || "—" }}
-                <div class="sub">{{ labelOf(CARD_FORMS, row.form) }} · {{ row.planName }}</div>
+                {{ row.cardProduct }} / {{ row.regionText || "-" }}
+                <div class="sub">{{ labelOf(CARD_FORMS, row.form) }} / {{ row.planName }}</div>
               </template>
             </el-table-column>
             <el-table-column label="售价（元）" width="100" align="right">
               <template #default="{ row }">{{ row.priceFen === null ? "未定价" : fenToYuan(row.priceFen) }}</template>
             </el-table-column>
             <el-table-column label="最近成本（元）" width="120" align="right">
-              <template #default="{ row }">{{ row.costCnyFen === null ? "—" : fenToYuan(row.costCnyFen) }}</template>
+              <template #default="{ row }">{{ row.costCnyFen === null ? "-" : fenToYuan(row.costCnyFen) }}</template>
             </el-table-column>
             <el-table-column label="毛利率 / 最低" width="140" align="center">
               <template #default="{ row }">
-                <span :class="{ danger: row.belowMin }">{{ rateToPercent(row.marginRate) || "—" }}</span>
+                <span :class="{ danger: row.belowMin }">{{ rateToPercent(row.marginRate) || "-" }}</span>
                 <span class="sub"> / {{ rateToPercent(row.minMarginRate) }}</span>
                 <div v-if="row.belowMin"><el-tag type="danger" size="small">低于最低毛利</el-tag></div>
               </template>
@@ -45,12 +45,12 @@
                   <el-button link type="primary" @click="tab = 'suggestions'; loadTab()">#{{ row.pendingSuggestionId }}</el-button>
                   <div class="sub">建议 ￥{{ fenToYuan(row.suggestedPriceFen) }}</div>
                 </template>
-                <span v-else>—</span>
+                <span v-else>-</span>
               </template>
             </el-table-column>
           </el-table>
           <div class="liroam-hint mt_10">
-            毛利率 = (售价 − 最近成本) / 售价；成本随资费表与汇率重算。未定价或缺成本的 SKU 不能批量改价，请先在「旅行卡商品」单独定价。
+            毛利率 = (售价 - 最近成本) / 售价；未定价或缺成本的 SKU 请先在旅行卡商品页面单独定价。
           </div>
         </el-tab-pane>
 
@@ -83,7 +83,7 @@
               <template #default="{ row }"><strong>{{ fenToYuan(row.suggestedPriceFen) }}</strong></template>
             </el-table-column>
             <el-table-column label="毛利率 调前 → 调后" width="170" align="center">
-              <template #default="{ row }">{{ rateToPercent(row.marginBefore) || "—" }} → {{ rateToPercent(row.marginAfter) || "—" }}</template>
+              <template #default="{ row }">{{ rateToPercent(row.marginBefore) || "-" }} → {{ rateToPercent(row.marginAfter) || "-" }}</template>
             </el-table-column>
             <el-table-column label="状态" width="90">
               <template #default="{ row }">{{ labelOf(REPRICE_STATUSES, row.status) }}</template>
@@ -92,7 +92,7 @@
             <el-table-column label="处理" min-width="160">
               <template #default="{ row }">
                 <template v-if="row.decidedText">{{ row.decidedBy }}<div class="sub">{{ row.decidedText }}</div></template>
-                <span v-else>—</span>
+                <span v-else>-</span>
               </template>
             </el-table-column>
             <el-table-column label="操作" width="130" fixed="right" align="center">
