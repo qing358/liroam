@@ -285,8 +285,20 @@ test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），与
     '底价差',
     '支付通道',
     '功能开关',
+    'svcCode',
+    'Area Group',
+    '45407_D',
+    '45407',
+    '手机号码月租费',
+    '上游服务配置码',
   ]) {
     assert.equal(manualVue.includes(text), true, `ops-manual.vue 缺少 ${text}`);
+  }
+
+  // 套餐映射页（PlanOfferings.vue）须支持录入与展示上游服务配置码 svcCode（写入 upstreamPayload）
+  const planOfferingsVue = fs.readFileSync(path.join(__dirname, '../src/views/liroam/catalog/PlanOfferings.vue'), 'utf8');
+  for (const token of ['svcCode', 'upstreamPayload', '上游服务配置码']) {
+    assert.equal(planOfferingsVue.includes(token), true, `PlanOfferings.vue 缺少 ${token}`);
   }
 
   // 遵守令牌规范，不写死色值、不用 · — 「 」 与 emoji

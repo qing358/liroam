@@ -219,4 +219,23 @@ class CatalogAdminTest {
         assertThat(bound.regionGroupId()).isEqualTo(validGroup);
         assertThat(bound.kycGateMode()).as("组内含香港需实名，默认提示").isEqualTo(KycGateMode.PROMPT);
     }
+
+    @Test
+    void offeringPersistsAndReturnsOptionalUpstreamPayloadForServiceProfile() {
+        long plan = voicePlan();
+        long withSvc = admin.createOffering(new NewOffering(c.supplier, c.product, f.regionId("JP"), null, plan, "BASE",
+                "JP-VOICE-PACK", Map.of("svcCode", "501", "mode", "1", "blankIgnored", "  ")), "op1");
+        long withoutSvc = admin.createOffering(new NewOffering(c.supplier, c.product, f.regionId("HK"), null, plan, "TOP_UP",
+                "HK-TOPUP-PACK", Map.of("svcCode", " ")), "op1");
+
+        assertThat(admin.offerings()).filteredOn(o -> o.id() == withSvc).singleElement().satisfies(o -> {
+            assertThat(o.upstreamPackageCode()).isEqualTo("JP-VOICE-PACK");
+            assertThat(o.upstreamPayload()).isEqualTo(Map.of("svcCode", "501", "mode", "1"));
+        });
+        assertThat(admin.offerings()).filteredOn(o -> o.id() == withoutSvc).singleElement().satisfies(o -> {
+            assertThat(o.upstreamPayload()).isEmpty();
+        });
+        assertThat(f.jdbc.queryForObject("SELECT upstream_payload_json FROM lr_supplier_offering WHERE id = ?", String.class, withoutSvc))
+                .isNull();
+    }
 }

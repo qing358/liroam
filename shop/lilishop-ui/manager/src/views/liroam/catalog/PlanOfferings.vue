@@ -17,6 +17,9 @@
               <template #default="{ row }">{{ row.kind === "TOP_UP" ? "加油包" : "基础套餐" }}</template>
             </el-table-column>
             <el-table-column prop="upstreamPackageCode" label="上游套餐码" min-width="180" show-overflow-tooltip />
+            <el-table-column label="上游服务配置码" width="150" show-overflow-tooltip>
+              <template #default="{ row }">{{ (row.upstreamPayload && row.upstreamPayload.svcCode) || "默认" }}</template>
+            </el-table-column>
           </el-table>
         </el-tab-pane>
 
@@ -56,7 +59,10 @@
             <el-radio value="TOP_UP">加油包</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="上游套餐码" required><el-input v-model="offeringForm.upstreamPackageCode" /></el-form-item>
+        <el-form-item label="上游套餐码" required><el-input v-model="offeringForm.upstreamPackageCode" placeholder="对应上游数据流量包编码（packCode）" /></el-form-item>
+        <el-form-item v-if="offeringForm.kind === 'BASE'" label="上游服务配置码">
+          <el-input v-model="offeringForm.svcCode" clearable placeholder="可选，对应上游 svcCode（如 500、501 或含语音短信配置码），留空用默认" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="offeringDialog = false">取消</el-button>
@@ -97,7 +103,7 @@ const products = ref([]);
 const regions = ref([]);
 
 const offeringDialog = ref(false);
-const offeringForm = reactive({ cardProductId: null, regionId: null, planTemplateId: null, kind: "BASE", upstreamPackageCode: "" });
+const offeringForm = reactive({ cardProductId: null, regionId: null, planTemplateId: null, kind: "BASE", upstreamPackageCode: "", svcCode: "" });
 const templateDialog = ref(false);
 const templateForm = reactive({ name: "", dataGb: 0, voiceMinutes: 0, smsCount: 0, validityDays: 7 });
 
@@ -138,7 +144,7 @@ async function run(call, message, after) {
 }
 
 function openOfferingCreate() {
-  Object.assign(offeringForm, { cardProductId: null, regionId: null, planTemplateId: null, kind: "BASE", upstreamPackageCode: "" });
+  Object.assign(offeringForm, { cardProductId: null, regionId: null, planTemplateId: null, kind: "BASE", upstreamPackageCode: "", svcCode: "" });
   regions.value = [];
   offeringDialog.value = true;
 }
@@ -156,7 +162,17 @@ async function loadRegions(cardProductId) {
 
 function saveOffering() {
   const product = products.value.find((p) => p.id === offeringForm.cardProductId);
-  run(() => createOffering({ ...offeringForm, supplierId: product.supplierId, upstreamPackageCode: offeringForm.upstreamPackageCode.trim() }),
+  const svcCode = offeringForm.kind === "BASE" && offeringForm.svcCode ? offeringForm.svcCode.trim() : "";
+  const upstreamPayload = svcCode ? { svcCode } : null;
+  run(() => createOffering({
+    cardProductId: offeringForm.cardProductId,
+    regionId: offeringForm.regionId,
+    planTemplateId: offeringForm.planTemplateId,
+    kind: offeringForm.kind,
+    supplierId: product.supplierId,
+    upstreamPackageCode: offeringForm.upstreamPackageCode.trim(),
+    upstreamPayload,
+  }),
     "映射已新增", () => { offeringDialog.value = false; });
 }
 

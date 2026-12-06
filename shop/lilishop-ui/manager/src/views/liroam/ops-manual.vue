@@ -55,6 +55,25 @@
             </el-descriptions-item>
           </el-descriptions>
 
+          <el-descriptions title="流量、语音、短信与国家区域灵活搭配机制（上下游四层配合）" :column="2" border class="mb_10">
+            <el-descriptions-item label="1. 底层卡池资源边界">
+              <el-tag size="small" type="danger" class="mr_10">45407_D vs 45407</el-tag>
+              45407_D 为纯数据卡池（仅支持 500 或 501 纯流量服务，不可开语音和短信）；售卖含语音或收发短信套餐必须采购并导入 45407 全功能卡池（对应资费表 45407 语音短信单价及每月 1.2 HKD 手机号码月租费）。
+            </el-descriptions-item>
+            <el-descriptions-item label="2. 上游服务配置（svcCode）">
+              <el-tag size="small" type="primary" class="mr_10">控制语音/短信/区域</el-tag>
+              在上游控台先用 Area Group（地区群组）圈定目标国家，再在 Service Profile 勾选允许开启的语音（voice）、短信（sms）与 4G/5G 数据服务，生成对应的上游服务配置码（svcCode）。
+            </el-descriptions-item>
+            <el-descriptions-item label="3. 上游流量包（packCode）">
+              <el-tag size="small" type="warning" class="mr_10">控制流量额度与天数</el-tag>
+              在上游控台 Data Package 配置数据流量配额（MB/GB）与有效天数，生成带客户前缀的 packCode；语音和短信不在流量包里定义，而是由 svcCode 开启权限后按实际话单（CDR）计费。
+            </el-descriptions-item>
+            <el-descriptions-item label="4. 轻游模板与映射双码绑定">
+              <el-tag size="small" type="success" class="mr_10">packCode + svcCode</el-tag>
+              在轻游后台套餐模板自由组合流量 GB、语音分钟与短信条数；新增基础套餐映射时同时填入上游套餐码（packCode）与上游服务配置码（svcCode），开卡时系统自动将双码一并下发上游。
+            </el-descriptions-item>
+          </el-descriptions>
+
           <el-table :data="listingSteps" border style="width: 100%">
             <el-table-column label="步骤" width="90" align="center">
               <template #default="{ row }">
@@ -315,8 +334,8 @@ const listingSteps = [
     no: 2,
     title: "建卡产品与销售套餐模板",
     fields:
-      "在卡产品与资费中定义物理载体或导入资费表生成卡产品（如出境通用 eSIM、实体 SIM 卡或纯软卡）；再去套餐模板与映射中创建面向买家的规格模板（如日本 7 天 5GB、香港 3 天 2GB），填写天数、流量额度与有效天数。",
-    pitfall: "卡产品代表卡载体，销售套餐代表流量规格；一个卡产品下可挂载多个不同天数和流量的销售套餐。",
+      "在卡产品与资费中定义物理载体或导入资费表生成卡产品（若卖含语音或短信套餐，需开启卡产品的含号码属性并采用 45407 全功能卡池）；再去套餐模板与映射中创建面向买家的规格模板，可自由组合流量（GB）、语音（分钟）、短信（条数）与有效天数。",
+    pitfall: "卡产品代表卡载体，套餐模板代表展示给买家的流量、语音、短信组合规格；一个卡产品下可挂载多个不同区域和额度的套餐模板。",
     actions: [
       { label: "卡产品与资费", route: "liroamCardProducts" },
       { label: "套餐模板与映射", route: "liroamPlanOfferings" },
@@ -324,10 +343,10 @@ const listingSteps = [
   },
   {
     no: 3,
-    title: "建套餐映射（绑 packCode 与港币拿货价）",
+    title: "建套餐映射（绑 packCode 与 svcCode）",
     fields:
-      "在套餐模板与映射中将供应商、卡产品、使用区域、套餐模板四者绑定，填入上游真实流量包编码（packCode，须与上游控台完全一致，含客户前缀如 imgint-xxx）及港币（HKD）拿货成本价。",
-    pitfall: "packCode 大小写或前缀填错会导致买家付款后自动开卡报上游编码不存在，直接落入人工待办。",
+      "在套餐模板与映射中将供应商、卡产品、使用区域（或跨国区域组）、套餐模板绑定，填入上游真实流量包编码（packCode，如 imgint-xxx）及可选的上游服务配置码（svcCode，如 500 纯 4G、501 纯 5G 或开通了指定国家语音短信的 svcCode）。",
+    pitfall: "packCode 填错会导致自动开卡失败转人工待办；若卖含语音短信套餐却未填开启语音短信的 svcCode 或误用 45407_D 纯数据卡，买家将无法拨打电话和收发短信。",
     actions: [
       { label: "套餐模板与映射", route: "liroamPlanOfferings" },
       { label: "卡产品与资费", route: "liroamCardProducts" },
@@ -462,18 +481,18 @@ const journeyRows = [
 
 const upstreamConsoleRows = [
   {
-    menuName: "Service Profile",
+    menuName: "Area Group 与 Service Profile",
     urlPath: "mvne-oss.quadcell.com/service-profile",
-    upstreamCheck: "核对上游服务配置编号（如 500 代表 4G 纯数据服务、501 代表 5G 纯数据服务）及包含的漫游资源类别（如 45407_D）。",
-    liroamSync: "新开套餐前先在此确认上游已开通对应漫游地的服务配置，确保卡池 IMSI 具备该地区漫游权限。",
-    route: "liroamSuppliers",
-    routeLabel: "供应商管理",
+    upstreamCheck: "先在 Area Group（地区群组）圈定允许漫游的国家列表，再在 Service Profile 配置对应地区群组是否开启数据（data）、语音（voice）、短信（sms）及 4G/5G 网络，获取服务配置码 svcCode（如 500 代表 4G 纯数据、501 代表 5G 纯数据）。",
+    liroamSync: "纯数据套餐可留空走默认 svcCode 或填 500/501；含语音或短信套餐须将开启了对应国家语音短信权限的 svcCode 填入轻游后台套餐映射的上游服务配置码字段，并确保卡池为 45407 全功能卡。",
+    route: "liroamPlanOfferings",
+    routeLabel: "套餐模板与映射",
   },
   {
     menuName: "数据流量包",
     urlPath: "mvne-oss.quadcell.com/data-package",
-    upstreamCheck: "查看或新建上游流量包，复制带客户前缀的完整流量包编码（如 imgint-xxx），核对流量额度（MB）、有效天数模式（自然天或 24 小时制）与港币单价。",
-    liroamSync: "将上游流量包编码原样粘贴到轻游后台套餐映射的 packCode 字段，并录入对应的港币（HKD）拿货价。",
+    upstreamCheck: "查看或新建上游流量包，复制带客户前缀的完整流量包编码（如 imgint-xxx），核对流量额度（MB）、有效天数模式（自然天或 24 小时制）与覆盖地区群组。",
+    liroamSync: "将上游流量包编码原样粘贴到轻游后台套餐映射的上游套餐码（packCode）字段；注意语音和短信额度不在 packCode 中定义，由轻游套餐模板展示并通过上游 CDR 话单核算成本。",
     route: "liroamPlanOfferings",
     routeLabel: "套餐模板与映射",
   },

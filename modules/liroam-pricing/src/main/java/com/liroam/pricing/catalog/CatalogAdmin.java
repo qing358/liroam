@@ -2,10 +2,12 @@ package com.liroam.pricing.catalog;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.transaction.support.TransactionOperations;
@@ -35,10 +37,15 @@ public class CatalogAdmin {
 
     /** @param kind BASE / TOP_UP */
     public record NewOffering(long supplierId, long cardProductId, Long regionId, Long regionGroupId, long planTemplateId, String kind,
-            String upstreamPackageCode) {
+            String upstreamPackageCode, Map<String, String> upstreamPayload) {
+
+        public NewOffering(long supplierId, long cardProductId, Long regionId, Long regionGroupId, long planTemplateId, String kind,
+                String upstreamPackageCode) {
+            this(supplierId, cardProductId, regionId, regionGroupId, planTemplateId, kind, upstreamPackageCode, null);
+        }
 
         public NewOffering(long supplierId, long cardProductId, long regionId, long planTemplateId, String kind, String upstreamPackageCode) {
-            this(supplierId, cardProductId, regionId, null, planTemplateId, kind, upstreamPackageCode);
+            this(supplierId, cardProductId, regionId, null, planTemplateId, kind, upstreamPackageCode, null);
         }
     }
 
@@ -55,7 +62,8 @@ public class CatalogAdmin {
     }
 
     public record OfferingRow(long id, long supplierId, String supplierCode, long cardProductId, String cardProductName, Long regionId,
-            Long regionGroupId, String regionName, long planTemplateId, String planName, String kind, String upstreamPackageCode, boolean enabled) {
+            Long regionGroupId, String regionName, long planTemplateId, String planName, String kind, String upstreamPackageCode,
+            Map<String, String> upstreamPayload, boolean enabled) {
     }
 
     public record SkuRow(long id, String shellSkuId, String shellGoodsId, String skuKind, String supplierCode, String cardProductName,
@@ -165,11 +173,16 @@ public class CatalogAdmin {
         return id;
     }
 
+    private record OfferingDbRow(long id, long supplierId, String supplierCode, long cardProductId, String cardProductName, Long regionId,
+            Long regionGroupId, String regionName, long planTemplateId, String planName, String kind, String upstreamPackageCode,
+            String upstreamPayloadJson, boolean enabled) {
+    }
+
     public List<OfferingRow> offerings() {
         return jdbc.sql("""
                 SELECT o.id, o.supplier_id, s.code AS supplier_code, o.card_product_id, p.name AS card_product_name, o.region_id,
                        o.region_group_id, COALESCE(r.name_zh, g.name_zh) AS region_name, o.plan_template_id, t.name AS plan_name, o.kind,
-                       o.upstream_package_code, o.enabled
+                       o.upstream_package_code, o.upstream_payload_json, o.enabled
                   FROM lr_supplier_offering o
                   JOIN lr_supplier s ON s.id = o.supplier_id
                   JOIN lr_card_product p ON p.id = o.card_product_id
@@ -177,7 +190,11 @@ public class CatalogAdmin {
                   LEFT JOIN lr_usage_region r ON r.id = o.region_id
                   LEFT JOIN lr_region_group g ON g.id = o.region_group_id
                  ORDER BY o.id DESC
-                """).query(OfferingRow.class).list();
+                """).query(OfferingDbRow.class).list().stream()
+                .map(r -> new OfferingRow(r.id(), r.supplierId(), r.supplierCode(), r.cardProductId(), r.cardProductName(), r.regionId(),
+                        r.regionGroupId(), r.regionName(), r.planTemplateId(), r.planName(), r.kind(), r.upstreamPackageCode(),
+                        parsePayload(r.upstreamPayloadJson()), r.enabled()))
+                .toList();
     }
 
     public long createOffering(NewOffering o, String actor) {
@@ -217,15 +234,48 @@ public class CatalogAdmin {
         if (jdbc.sql("SELECT COUNT(*) FROM lr_plan_template WHERE id = ?").param(o.planTemplateId()).query(Integer.class).single() == 0) {
             throw new UserFacingException("套餐模板不存在");
         }
+        String payloadJson = toPayloadJson(o.upstreamPayload());
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("""
-                INSERT INTO lr_supplier_offering (supplier_id, card_product_id, region_id, region_group_id, plan_template_id, kind, upstream_package_code)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO lr_supplier_offering (supplier_id, card_product_id, region_id, region_group_id, plan_template_id, kind,
+                                                  upstream_package_code, upstream_payload_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON))
                 """).params(o.supplierId(), o.cardProductId(), o.regionId(), o.regionGroupId(), o.planTemplateId(), o.kind(),
-                o.upstreamPackageCode().trim()).update(keys);
+                o.upstreamPackageCode().trim(), payloadJson).update(keys);
         long id = keys.getKey().longValue();
-        audit.record(actor, "OFFERING_CREATE", "OFFERING", Long.toString(id), null, null);
+        audit.record(actor, "OFFERING_CREATE", "OFFERING", Long.toString(id), null, payloadJson);
         return id;
+    }
+
+    private static Map<String, String> parsePayload(String json) {
+        if (json == null || json.isBlank()) {
+            return Map.of();
+        }
+        return JsonParserFactory.getJsonParser().parseMap(json).entrySet().stream()
+                .filter(e -> e.getValue() != null && !String.valueOf(e.getValue()).isBlank())
+                .collect(Collectors.toMap(Map.Entry::getKey, e -> String.valueOf(e.getValue()), (a, b) -> b, LinkedHashMap::new));
+    }
+
+    private static String toPayloadJson(Map<String, String> payload) {
+        if (payload == null || payload.isEmpty()) {
+            return null;
+        }
+        Map<String, String> clean = new LinkedHashMap<>();
+        payload.forEach((k, v) -> {
+            if (k != null && !k.isBlank() && v != null && !v.isBlank()) {
+                clean.put(k.trim(), v.trim());
+            }
+        });
+        if (clean.isEmpty()) {
+            return null;
+        }
+        return clean.entrySet().stream()
+                .map(e -> "\"" + escapeJson(e.getKey()) + "\":\"" + escapeJson(e.getValue()) + "\"")
+                .collect(Collectors.joining(",", "{", "}"));
+    }
+
+    private static String escapeJson(String s) {
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     public List<SkuRow> skus() {
