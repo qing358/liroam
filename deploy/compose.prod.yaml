@@ -1,67 +1,30 @@
 # 轻游 Liroam 生产环境容器编排（青岛生产机 iZm5e0vhif1prasdf7c9l2Z / 118.190.145.121）
 # 阿里云 ACR 单仓库：registry.cn-hangzhou.aliyuncs.com/qing358/liroam:<component>-${LIROAM_IMAGE_VERSION:-v0.1.0}
-# 宿主机由宝塔面板管理 80/443 与 SSL 证书，所有容器端口仅绑定 127.0.0.1，绝不侵占宿主机公共端口。
+# 数据库：阿里云青岛 RDS MySQL 8.0（内网 rm-m5e52rcdaaod7e632.mysql.rds.aliyuncs.com:3306，库 lilishop）
+# Redis：复用生产机宝塔 Docker Redis 实例（baota_net 网络内 redis_tLLK:6379，或宿主机 172.19.0.1:26739）
+# 宿主机由宝塔面板管理 80/443 与 SSL 证书，所有业务容器端口仅绑定 127.0.0.1，绝不侵占宿主机公共端口。
 name: liroam
 
 services:
-  mysql:
-    image: mysql:8.0.30
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: ${LIROAM_MYSQL_ROOT_PASSWORD:?缺少 LIROAM_MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: lilishop
-      TZ: Asia/Shanghai
-    ports:
-      - "127.0.0.1:${LIROAM_MYSQL_PORT:-39306}:3306"
-    volumes:
-      - mysql-data:/var/lib/mysql
-      - ../shop/docker/config/my.cnf:/etc/mysql/conf.d/my.cnf:ro
-      - ../shop/docker/init/mysql/lilishop.sql:/docker-entrypoint-initdb.d/lilishop.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "mysql -uroot -p\"$$MYSQL_ROOT_PASSWORD\" -h127.0.0.1 -e 'SELECT 1 FROM lilishop.li_admin_user LIMIT 1' >/dev/null 2>&1"]
-      interval: 5s
-      timeout: 5s
-      retries: 60
-      start_period: 30s
-
-  redis:
-    image: redis:7.0.4
-    restart: unless-stopped
-    environment:
-      REDISCLI_AUTH: ${LIROAM_REDIS_PASSWORD:?缺少 LIROAM_REDIS_PASSWORD}
-    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes"]
-    ports:
-      - "127.0.0.1:${LIROAM_REDIS_PORT:-39379}:6379"
-    volumes:
-      - redis-data:/data
-    healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   manager-api:
     image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:manager-api-${LIROAM_IMAGE_VERSION:-v0.1.0}
     restart: unless-stopped
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SERVER_PORT: 39887
       LIROAM_WORKER_ENABLED: "true"
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/lilishop?useUnicode=true&characterEncoding=utf-8&useSSL=false&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: ${LIROAM_MYSQL_ROOT_PASSWORD:?}
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: "6379"
-      SPRING_DATA_REDIS_PASSWORD: ${LIROAM_REDIS_PASSWORD:?}
-      LILI_JWT_SECRET: ${LILI_JWT_SECRET:?}
-      JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:?}
-      LIROAM_DATA_KEY_V1: ${LIROAM_DATA_KEY_V1:?}
-      LIROAM_DATA_HASH_KEY: ${LIROAM_DATA_HASH_KEY:?}
+      LIROAM_QUADCELL_LIVE_WRITES: "false"
+      SPRING_DATASOURCE_URL: jdbc:mysql://${LIROAM_MYSQL_HOST:-rm-m5e52rcdaaod7e632.mysql.rds.aliyuncs.com}:${LIROAM_MYSQL_PORT:-3306}/${LIROAM_MYSQL_DB:-lilishop}?useUnicode=true&characterEncoding=utf-8&useSSL=false&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      SPRING_DATASOURCE_USERNAME: ${LIROAM_MYSQL_USER:-liroamroot}
+      SPRING_DATASOURCE_PASSWORD: ${LIROAM_MYSQL_PASSWORD:?缺少 LIROAM_MYSQL_PASSWORD}
+      SPRING_DATA_REDIS_HOST: ${LIROAM_REDIS_HOST:-redis_tLLK}
+      SPRING_DATA_REDIS_PORT: ${LIROAM_REDIS_PORT:-6379}
+      SPRING_DATA_REDIS_PASSWORD: ${LIROAM_REDIS_PASSWORD:?缺少 LIROAM_REDIS_PASSWORD}
+      SPRING_DATA_REDIS_DATABASE: ${LIROAM_REDIS_DATABASE:-0}
+      LILI_JWT_SECRET: ${LILI_JWT_SECRET:?缺少 LILI_JWT_SECRET}
+      JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:?缺少 JASYPT_ENCRYPTOR_PASSWORD}
+      LIROAM_DATA_KEY_V1: ${LIROAM_DATA_KEY_V1:?缺少 LIROAM_DATA_KEY_V1}
+      LIROAM_DATA_HASH_KEY: ${LIROAM_DATA_HASH_KEY:?缺少 LIROAM_DATA_HASH_KEY}
       LIROAM_MAIL_HOST: ${LIROAM_MAIL_HOST:-smtp.qq.com}
       LIROAM_MAIL_PORT: ${LIROAM_MAIL_PORT:-465}
       LIROAM_MAIL_USERNAME: ${LIROAM_MAIL_USERNAME:-}
@@ -73,29 +36,28 @@ services:
       LIROAM_SUPPLIER_QUADCELL_DEFAULTMODE: ${LIROAM_SUPPLIER_QUADCELL_DEFAULTMODE:-1}
     ports:
       - "127.0.0.1:${LIROAM_MANAGER_API_PORT:-39887}:39887"
+    networks:
+      - baota_net
 
   buyer-api:
     image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:buyer-api-${LIROAM_IMAGE_VERSION:-v0.1.0}
     restart: unless-stopped
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SERVER_PORT: 39888
       LIROAM_WORKER_ENABLED: "false"
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/lilishop?useUnicode=true&characterEncoding=utf-8&useSSL=false&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: ${LIROAM_MYSQL_ROOT_PASSWORD:?}
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: "6379"
-      SPRING_DATA_REDIS_PASSWORD: ${LIROAM_REDIS_PASSWORD:?}
-      LILI_JWT_SECRET: ${LILI_JWT_SECRET:?}
-      JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:?}
-      LIROAM_DATA_KEY_V1: ${LIROAM_DATA_KEY_V1:?}
-      LIROAM_DATA_HASH_KEY: ${LIROAM_DATA_HASH_KEY:?}
+      LIROAM_QUADCELL_LIVE_WRITES: "false"
+      SPRING_DATASOURCE_URL: jdbc:mysql://${LIROAM_MYSQL_HOST:-rm-m5e52rcdaaod7e632.mysql.rds.aliyuncs.com}:${LIROAM_MYSQL_PORT:-3306}/${LIROAM_MYSQL_DB:-lilishop}?useUnicode=true&characterEncoding=utf-8&useSSL=false&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      SPRING_DATASOURCE_USERNAME: ${LIROAM_MYSQL_USER:-liroamroot}
+      SPRING_DATASOURCE_PASSWORD: ${LIROAM_MYSQL_PASSWORD:?缺少 LIROAM_MYSQL_PASSWORD}
+      SPRING_DATA_REDIS_HOST: ${LIROAM_REDIS_HOST:-redis_tLLK}
+      SPRING_DATA_REDIS_PORT: ${LIROAM_REDIS_PORT:-6379}
+      SPRING_DATA_REDIS_PASSWORD: ${LIROAM_REDIS_PASSWORD:?缺少 LIROAM_REDIS_PASSWORD}
+      SPRING_DATA_REDIS_DATABASE: ${LIROAM_REDIS_DATABASE:-0}
+      LILI_JWT_SECRET: ${LILI_JWT_SECRET:?缺少 LILI_JWT_SECRET}
+      JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:?缺少 JASYPT_ENCRYPTOR_PASSWORD}
+      LIROAM_DATA_KEY_V1: ${LIROAM_DATA_KEY_V1:?缺少 LIROAM_DATA_KEY_V1}
+      LIROAM_DATA_HASH_KEY: ${LIROAM_DATA_HASH_KEY:?缺少 LIROAM_DATA_HASH_KEY}
       LIROAM_MAIL_HOST: ${LIROAM_MAIL_HOST:-smtp.qq.com}
       LIROAM_MAIL_PORT: ${LIROAM_MAIL_PORT:-465}
       LIROAM_MAIL_USERNAME: ${LIROAM_MAIL_USERNAME:-}
@@ -107,6 +69,8 @@ services:
       LIROAM_SUPPLIER_QUADCELL_DEFAULTMODE: ${LIROAM_SUPPLIER_QUADCELL_DEFAULTMODE:-1}
     ports:
       - "127.0.0.1:${LIROAM_BUYER_API_PORT:-39888}:39888"
+    networks:
+      - baota_net
 
   buyer-web:
     image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:buyer-web-${LIROAM_IMAGE_VERSION:-v0.1.0}
@@ -124,6 +88,8 @@ services:
       NUXT_PUBLIC_SUPPORT_CHAT_URL: ${NUXT_PUBLIC_SUPPORT_CHAT_URL:-}
     ports:
       - "127.0.0.1:${LIROAM_BUYER_WEB_PORT:-39010}:39010"
+    networks:
+      - baota_net
 
   manager-ui:
     image: registry.cn-hangzhou.aliyuncs.com/qing358/liroam:manager-ui-${LIROAM_IMAGE_VERSION:-v0.1.0}
@@ -132,7 +98,9 @@ services:
       - manager-api
     ports:
       - "127.0.0.1:${LIROAM_MANAGER_UI_PORT:-39003}:80"
+    networks:
+      - baota_net
 
-volumes:
-  mysql-data:
-  redis-data:
+networks:
+  baota_net:
+    external: true

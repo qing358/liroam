@@ -5,10 +5,13 @@ import cn.lili.common.exception.ServiceException;
 import cn.lili.modules.file.entity.enums.OssEnum;
 import cn.lili.modules.file.plugin.FilePlugin;
 import cn.lili.modules.system.entity.dto.OssSetting;
+import com.aliyun.oss.ClientBuilderConfiguration;
 import com.aliyun.oss.ClientException;
 import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSClientBuilder;
 import com.aliyun.oss.OSSException;
+import com.aliyun.oss.common.auth.DefaultCredentialProvider;
+import com.aliyun.oss.common.comm.SignVersion;
 import com.aliyun.oss.model.DeleteObjectsRequest;
 import com.aliyun.oss.model.ObjectMetadata;
 import lombok.extern.slf4j.Slf4j;
@@ -37,16 +40,38 @@ public class AliFilePlugin implements FilePlugin {
         return OssEnum.ALI_OSS;
     }
 
+    static String resolveRegion(String endpoint) {
+        if (endpoint == null || endpoint.isBlank()) {
+            return "cn-qingdao";
+        }
+        String host = endpoint.trim().replaceFirst("^https?://", "");
+        int dot = host.indexOf('.');
+        String first = (dot > 0 ? host.substring(0, dot) : host)
+                .replaceFirst("^oss-", "")
+                .replaceFirst("-internal$", "");
+        return first.isBlank() ? "cn-qingdao" : first;
+    }
+
+    ClientBuilderConfiguration buildClientConfiguration() {
+        ClientBuilderConfiguration config = new ClientBuilderConfiguration();
+        config.setSignatureVersion(SignVersion.V4);
+        return config;
+    }
+
     /**
      * 获取oss client
      *
      * @return
      */
     private OSS getOssClient() {
-        return new OSSClientBuilder().build(
-                ossSetting.getAliyunOSSEndPoint(),
-                ossSetting.getAliyunOSSAccessKeyId(),
-                ossSetting.getAliyunOSSAccessKeySecret());
+        return OSSClientBuilder.create()
+                .endpoint(ossSetting.getAliyunOSSEndPoint())
+                .credentialsProvider(new DefaultCredentialProvider(
+                        ossSetting.getAliyunOSSAccessKeyId(),
+                        ossSetting.getAliyunOSSAccessKeySecret()))
+                .clientConfiguration(buildClientConfiguration())
+                .region(resolveRegion(ossSetting.getAliyunOSSEndPoint()))
+                .build();
     }
 
 
@@ -55,8 +80,11 @@ public class AliFilePlugin implements FilePlugin {
      *
      * @return
      */
-    private String getUrlPrefix() {
-        return "https://" + ossSetting.getAliyunOSSBucketName() + "." + ossSetting.getAliyunOSSEndPoint() + "/";
+    String getUrlPrefix() {
+        String endpoint = ossSetting.getAliyunOSSEndPoint() == null ? "" : ossSetting.getAliyunOSSEndPoint().trim()
+                .replaceFirst("^https?://", "")
+                .replaceFirst("-internal(?=\\.aliyuncs\\.com$)", "");
+        return "https://" + ossSetting.getAliyunOSSBucketName() + "." + endpoint + "/";
     }
 
     @Override
