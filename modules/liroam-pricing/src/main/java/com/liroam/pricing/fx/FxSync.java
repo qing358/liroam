@@ -1,5 +1,6 @@
 package com.liroam.pricing.fx;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,6 +14,7 @@ import org.springframework.transaction.support.TransactionOperations;
 
 import com.liroam.common.audit.AuditLog;
 import com.liroam.common.setting.Settings;
+import com.liroam.common.web.UserFacingException;
 import com.liroam.pricing.Json;
 import com.liroam.pricing.PricingSettings;
 import com.liroam.pricing.price.RepriceTrigger;
@@ -82,6 +84,28 @@ public class FxSync {
     public boolean isStale() {
         Duration limit = Duration.ofHours(settings.get(PricingSettings.FX_STALE_HOURS));
         return rates.active().map(v -> Duration.between(v.fetchedAt(), clock.instant()).compareTo(limit) > 0).orElse(true);
+    }
+
+    /** 当前已装配的汇率来源 key 列表。 */
+    public List<String> availableSources() {
+        return sources.get().stream().map(FxRateSource::key).distinct().toList();
+    }
+
+    /** 运营手动设置最新 HKD→CNY 汇率（写 source_key = manual 的新版本并触发重算）。 */
+    public FxSyncResult setManualRate(BigDecimal rate, String actor) {
+        if (rate == null || rate.signum() <= 0) {
+            throw new UserFacingException("汇率必须大于 0");
+        }
+        Instant now = clock.instant();
+        FxQuote quote = new FxQuote(rate, now, null);
+        long versionId = tx.execute(status -> {
+            long id = rates.activate(quote, "manual", now);
+            audit.record(actor, "FX_MANUAL_SET", "FX_RATE_VERSION", String.valueOf(id), null,
+                    Json.write(Map.of("rate", rate, "sourceKey", "manual")));
+            return id;
+        });
+        repricing.recomputeAll(RepriceTrigger.FX, actor);
+        return FxSyncResult.success(versionId, rate, "manual");
     }
 
 }

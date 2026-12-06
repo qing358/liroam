@@ -52,7 +52,23 @@
 
     <el-dialog v-model="skuDialog" title="绑定已有商城 SKU" width="560px">
       <el-form label-width="100px">
-        <el-form-item label="商城 SKU ID" required><el-input v-model="skuForm.shellSkuId" placeholder="商品管理里的 SKU ID" /></el-form-item>
+        <el-form-item label="商城 SKU" required>
+          <el-select
+            v-model="skuForm.shellSkuId"
+            filterable
+            allow-create
+            default-first-option
+            placeholder="选择未绑定的商城商品 SKU 或输入编号"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in unboundShellSkus"
+              :key="item.skuId"
+              :label="`${item.goodsName || ''} / ${item.specs || '默认规格'}（#${item.skuId}）`"
+              :value="String(item.skuId)"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="套餐映射" required>
           <el-select v-model="skuForm.offeringId" filterable placeholder="选择映射" style="width: 100%">
             <el-option v-for="o in offerings" :key="o.id" :value="o.id"
@@ -110,7 +126,17 @@ import { onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import ListingWizard from "./ListingWizard.vue";
-import { createCatalogSku, deleteSku, delistSku, listCatalogSkus, listOfferings, listSku, setSkuPrice, updateSkuGates } from "@/api/liroam";
+import {
+  createCatalogSku,
+  deleteSku,
+  delistSku,
+  listCatalogSkus,
+  listOfferings,
+  listSku,
+  listUnboundShellSkus,
+  setSkuPrice,
+  updateSkuGates,
+} from "@/api/liroam";
 import { CARD_FORMS, KYC_GATE_MODES, LISTING_STATES, SKU_KINDS, fenToYuan, labelOf, listOf, skuActions, yuanToFen } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-travel-card-listing" });
@@ -120,6 +146,7 @@ const loading = ref(false);
 const saving = ref(false);
 const skus = ref([]);
 const offerings = ref([]);
+const unboundShellSkus = ref([]);
 const current = ref(null);
 
 const skuDialog = ref(false);
@@ -162,9 +189,14 @@ async function run(call, message, after) {
   }
 }
 
-function openSkuCreate() {
+async function openSkuCreate() {
   Object.assign(skuForm, { shellSkuId: "", offeringId: null, form: "ESIM", kycGateMode: "" });
   skuDialog.value = true;
+  try {
+    await fetchList(listUnboundShellSkus, unboundShellSkus);
+  } catch {
+    // 请求层已提示错误
+  }
 }
 
 function saveSku() {

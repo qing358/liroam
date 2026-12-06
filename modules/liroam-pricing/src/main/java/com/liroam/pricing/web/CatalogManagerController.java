@@ -12,7 +12,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.liroam.catalog.CatalogSettings;
 import com.liroam.catalog.SkuBinding.KycGateMode;
+import com.liroam.common.setting.SettingScope;
+import com.liroam.common.setting.Settings;
 import com.liroam.common.web.ApiResult;
 import com.liroam.common.web.CurrentActor;
 import com.liroam.common.web.UserFacingException;
@@ -30,6 +33,7 @@ import com.liroam.pricing.catalog.ListingWizard.NewListing;
 import com.liroam.pricing.catalog.ListingWizard.Options;
 import com.liroam.pricing.catalog.ListingWizard.PlanOption;
 import com.liroam.pricing.catalog.ListingWizard.RegionOption;
+import com.liroam.pricing.catalog.ShellSkuDirectory.ShellSkuOption;
 
 /** 后台「旅行卡商品」：卡产品（含号码）、套餐模板、套餐映射、SKU 绑定与上下架，以及旅行卡上架向导（{@code /listing}）。售价仍走 {@code /manager/liroam/sku-bindings/{id}/price}。 */
 @RestController
@@ -48,14 +52,51 @@ public class CatalogManagerController {
     public record SelfStoreRequest(String storeId) {
     }
 
+    public record CatalogSettingsView(boolean numberedSkuEnabled) {
+    }
+
+    public record CatalogSettingsRequest(Boolean numberedSkuEnabled) {
+    }
+
     private final CurrentActor actor;
     private final CatalogAdmin admin;
     private final ListingWizard wizard;
+    private final Settings settings;
 
     public CatalogManagerController(CurrentActor actor, CatalogAdmin admin, ListingWizard wizard) {
+        this(actor, admin, wizard, null);
+    }
+
+    public CatalogManagerController(CurrentActor actor, CatalogAdmin admin, ListingWizard wizard, Settings settings) {
         this.actor = actor;
         this.admin = admin;
         this.wizard = wizard;
+        this.settings = settings;
+    }
+
+    @GetMapping("/settings")
+    public ApiResult<CatalogSettingsView> getSettings() {
+        actor.requireOperator();
+        boolean enabled = settings != null && settings.get(CatalogSettings.NUMBERED_SKU_ENABLED);
+        return ApiResult.ok(new CatalogSettingsView(enabled));
+    }
+
+    @PutMapping("/settings")
+    public ApiResult<CatalogSettingsView> updateSettings(@RequestBody(required = false) CatalogSettingsRequest body) {
+        String operator = actor.requireOperator();
+        if (body == null || body.numberedSkuEnabled() == null) {
+            throw new UserFacingException("请指定号码卡可售开关状态");
+        }
+        if (settings != null) {
+            settings.set(CatalogSettings.NUMBERED_SKU_ENABLED, SettingScope.GLOBAL, body.numberedSkuEnabled(), operator);
+        }
+        return ApiResult.ok(new CatalogSettingsView(body.numberedSkuEnabled()));
+    }
+
+    @GetMapping("/shell-skus")
+    public ApiResult<List<ShellSkuOption>> unboundShellSkus() {
+        actor.requireOperator();
+        return ApiResult.ok(admin.unboundShellSkus());
     }
 
     @GetMapping("/card-products")

@@ -11,7 +11,8 @@ function load() {
   return new Function(source + '; return { fenToYuan, yuanToFen, rateToPercent, listOf, pageOf, pick, cardFormText, labelOf, '
     + 'REPRICE_STATUSES, REPRICE_TRIGGERS, TARIFF_SHEET_STATUSES, FX_RATE_STATUSES, describeTariffImport, fxSyncOutcome, '
     + 'KYC_GATE_MODES, LISTING_STATES, planQuotaText, skuActions, cardActions, alertLevelTag, percentToRate, describeBatchDecision, '
-    + 'REPRICE_ADJUST_MODES, channelOrderActions, reconTagType, writebackTagType, simulatedChannelOf, bytesText, capacityUsage };')();
+    + 'REPRICE_ADJUST_MODES, channelOrderActions, reconTagType, writebackTagType, simulatedChannelOf, bytesText, capacityUsage, '
+    + 'REFUND_CARD_ACTIONS, allowedRefundCardActions, supplierText, channelSkuOptionText, offeringScopePayload };')();
 }
 
 const {
@@ -19,6 +20,7 @@ const {
   REPRICE_STATUSES, REPRICE_TRIGGERS, TARIFF_SHEET_STATUSES, FX_RATE_STATUSES, describeTariffImport, fxSyncOutcome,
   KYC_GATE_MODES, LISTING_STATES, planQuotaText, skuActions, cardActions, alertLevelTag, percentToRate, describeBatchDecision,
   REPRICE_ADJUST_MODES, channelOrderActions, reconTagType, writebackTagType, simulatedChannelOf, bytesText, capacityUsage,
+  REFUND_CARD_ACTIONS, allowedRefundCardActions, supplierText, channelSkuOptionText, offeringScopePayload,
 } = load();
 
 test('枚举标签：已知值翻译，未知原样，缺失为空串', () => {
@@ -238,3 +240,29 @@ test('系统设置：包含 EMAIL_SETTING 邮箱配置标签页、模板注册�
     assert.match(emailSettingVue, new RegExp(field), `EMAIL_SETTING.vue 缺少字段 ${field}`);
   }
 });
+
+test('退款规则卡动作枚举：与后端 RefundRules.CardAction (NONE/CANCEL/SUSPEND/TERMINATE) 严格对齐，加包仅允许 NONE/CANCEL', () => {
+  assert.deepEqual(REFUND_CARD_ACTIONS.map((x) => x.value), ['NONE', 'CANCEL', 'SUSPEND', 'TERMINATE']);
+  assert.equal(labelOf(REFUND_CARD_ACTIONS, 'NONE'), '无动作');
+  assert.equal(labelOf(REFUND_CARD_ACTIONS, 'CANCEL'), '取消未执行指令');
+  assert.equal(labelOf(REFUND_CARD_ACTIONS, 'SUSPEND'), '停用');
+  assert.equal(labelOf(REFUND_CARD_ACTIONS, 'TERMINATE'), '终止（不支持则降级停用）');
+  assert.deepEqual(allowedRefundCardActions('CARD').map((x) => x.value), ['NONE', 'CANCEL', 'SUSPEND', 'TERMINATE']);
+  assert.deepEqual(allowedRefundCardActions('PLAN').map((x) => x.value), ['NONE', 'CANCEL']);
+});
+
+test('供应商展示、SKU 选项摘要与区域/区域组二选一归整', () => {
+  const suppliers = [{ id: 10, code: 'SUP_A', name: 'Quadcell（冠思）' }];
+  assert.equal(supplierText(10, suppliers), 'SUP_A / Quadcell（冠思）');
+  assert.equal(supplierText('SUP_A', suppliers), 'SUP_A / Quadcell（冠思）');
+  assert.equal(supplierText(99, suppliers), '99');
+
+  assert.equal(
+    channelSkuOptionText({ id: 5, shellSkuId: '9001', regionName: '日本', planName: '7天5GB', form: 'ESIM', supplierCode: 'SUP_A' }),
+    '日本 / 7天5GB / eSIM（SUP_A / #9001）',
+  );
+
+  assert.deepEqual(offeringScopePayload({ scopeMode: 'REGION', regionId: '12', regionGroupId: '99' }), { regionId: 12, regionGroupId: null });
+  assert.deepEqual(offeringScopePayload({ scopeMode: 'GROUP', regionId: '12', regionGroupId: '99' }), { regionId: null, regionGroupId: 99 });
+});
+

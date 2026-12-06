@@ -90,8 +90,9 @@ public class LiroamRefundAutoConfiguration {
     static class ManagerWeb {
 
         @Bean
-        ManagerRefundController liroamManagerRefundController(CurrentActor actor, RefundCases liroamRefundCases, RefundRules liroamRefundRules) {
-            return new ManagerRefundController(actor, liroamRefundCases, liroamRefundRules);
+        ManagerRefundController liroamManagerRefundController(CurrentActor actor, RefundCases liroamRefundCases, RefundRules liroamRefundRules,
+                Settings liroamSettings) {
+            return new ManagerRefundController(actor, liroamRefundCases, liroamRefundRules, liroamSettings);
         }
     }
 }

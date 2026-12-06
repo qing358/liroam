@@ -305,11 +305,15 @@ export function withdrawalActions(w) {
   };
 }
 
-export function reconScopeText(run) {
+export function reconScopeText(run, suppliers) {
   if (!run || !run.scopeRef) return "-";
   if (run.kind === "PAYMENT_DAILY") {
     const hit = PAYMENT_RECON_CHANNELS.find((c) => c.value === String(run.scopeRef).toUpperCase());
     return hit ? hit.shortLabel : String(run.scopeRef);
+  }
+  if (run.kind !== "CHANNEL_DAILY" && Array.isArray(suppliers) && suppliers.length > 0) {
+    const s = suppliers.find((item) => String(item.id) === String(run.scopeRef) || item.code === String(run.scopeRef));
+    if (s) return `供应商 ${s.code}（${s.name}）`;
   }
   return `${run.kind === "CHANNEL_DAILY" ? "渠道" : "供应商"} ${run.scopeRef}`;
 }
@@ -367,3 +371,46 @@ export function capacityUsage(used, limit) {
   const status = used >= limit ? "exception" : used * 5 >= limit * 4 ? "warning" : "success";
   return { percent: Math.min(100, Math.round((used * 100) / limit)), status };
 }
+
+/** 与后端 RefundRules.CardAction 严格一致：NONE / CANCEL / SUSPEND / TERMINATE。 */
+export const REFUND_CARD_ACTIONS = [
+  { value: "NONE", label: "无动作" },
+  { value: "CANCEL", label: "取消未执行指令" },
+  { value: "SUSPEND", label: "停用" },
+  { value: "TERMINATE", label: "终止（不支持则降级停用）" },
+];
+
+/** 加包（PLAN）退款只允许 NONE / CANCEL，整卡（CARD）允许全部动作（对齐后端 RefundRules.save 校验）。 */
+export function allowedRefundCardActions(targetType) {
+  if (targetType === "PLAN") {
+    return REFUND_CARD_ACTIONS.filter((a) => a.value === "NONE" || a.value === "CANCEL");
+  }
+  return REFUND_CARD_ACTIONS;
+}
+
+/** 将供应商 ID 或代号映射为可读的「CODE / 名称」，未命中时回退原值。 */
+export function supplierText(supplierIdOrCode, suppliers) {
+  if (supplierIdOrCode === null || supplierIdOrCode === undefined || supplierIdOrCode === "") return "";
+  if (Array.isArray(suppliers)) {
+    const hit = suppliers.find((s) => String(s.id) === String(supplierIdOrCode) || s.code === String(supplierIdOrCode));
+    if (hit) return `${hit.code} / ${hit.name}`;
+  }
+  return String(supplierIdOrCode);
+}
+
+/** 渠道 SKU 映射与佣金 SKU 策略下拉选项摘要。 */
+export function channelSkuOptionText(sku) {
+  if (!sku) return "";
+  const parts = [sku.regionName || "未知区域", sku.planName || "", cardFormText(sku)].filter(Boolean);
+  const meta = [sku.supplierCode || "", sku.shellSkuId ? `#${sku.shellSkuId}` : ""].filter(Boolean).join(" / ");
+  return meta ? `${parts.join(" / ")}（${meta}）` : parts.join(" / ");
+}
+
+/** 套餐映射与上架向导：单国区域（REGION）与跨国区域组（GROUP）二选一归整。 */
+export function offeringScopePayload(form) {
+  if (form && form.scopeMode === "GROUP") {
+    return { regionId: null, regionGroupId: Number(form.regionGroupId) || null };
+  }
+  return { regionId: Number(form && form.regionId) || null, regionGroupId: null };
+}
+

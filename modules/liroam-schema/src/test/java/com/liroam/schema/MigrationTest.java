@@ -58,6 +58,36 @@ class MigrationTest {
                 Integer.class)).isEqualTo(1);
     }
 
+    @Test
+    void cleansLegacyDemoStoreNamesInShellTables() {
+        DataSource ds = ItDatabase.fresh("schema_store_clean");
+        JdbcTemplate jdbc = new JdbcTemplate(ds);
+        jdbc.execute("CREATE TABLE li_store (id BIGINT PRIMARY KEY, store_name VARCHAR(255), store_desc VARCHAR(255)) CHARACTER SET utf8mb4");
+        jdbc.execute("CREATE TABLE li_store_detail (id BIGINT PRIMARY KEY, store_id VARCHAR(64), store_name VARCHAR(255)) CHARACTER SET utf8mb4");
+        jdbc.execute("CREATE TABLE li_goods (id BIGINT PRIMARY KEY, store_name VARCHAR(255), brand_id VARCHAR(64), intro TEXT) CHARACTER SET utf8mb4");
+        jdbc.execute("CREATE TABLE li_goods_sku (id BIGINT PRIMARY KEY, store_name VARCHAR(255), brand_id VARCHAR(64), intro TEXT) CHARACTER SET utf8mb4");
+        jdbc.execute("CREATE TABLE li_order (id BIGINT PRIMARY KEY, sn VARCHAR(64), store_name VARCHAR(255)) CHARACTER SET utf8mb4");
+        jdbc.execute("CREATE TABLE li_member (id BIGINT PRIMARY KEY, username VARCHAR(64), mobile VARCHAR(64), nick_name VARCHAR(255)) CHARACTER SET utf8mb4");
+
+        jdbc.update("INSERT INTO li_store VALUES (9100000000000002002, '演示自营店', '本机演示店铺')");
+        jdbc.update("INSERT INTO li_store_detail VALUES (9100000000000002003, '9100000000000002002', '演示自营店')");
+        jdbc.update("INSERT INTO li_goods VALUES (1, '演示自营店', '0', 'test')");
+        jdbc.update("INSERT INTO li_goods_sku VALUES (2, '演示自营店', '0', 'test')");
+        jdbc.update("INSERT INTO li_order VALUES (3, 'O1', '演示自营店')");
+        jdbc.update("INSERT INTO li_member VALUES (9100000000000002001, 'liroam_demo_seller', '13900000009', '演示店主')");
+
+        MigrateResult result = LiroamMigrations.migrate(ds);
+
+        assertThat(result.success).isTrue();
+        assertThat(jdbc.queryForObject("SELECT store_name FROM li_store WHERE id = 9100000000000002002", String.class)).isEqualTo("轻游官方自营店");
+        assertThat(jdbc.queryForObject("SELECT store_desc FROM li_store WHERE id = 9100000000000002002", String.class)).isEqualTo("轻游 Liroam 官方自营店铺");
+        assertThat(jdbc.queryForObject("SELECT store_name FROM li_store_detail WHERE id = 9100000000000002003", String.class)).isEqualTo("轻游官方自营店");
+        assertThat(jdbc.queryForObject("SELECT store_name FROM li_goods WHERE id = 1", String.class)).isEqualTo("轻游官方自营店");
+        assertThat(jdbc.queryForObject("SELECT store_name FROM li_goods_sku WHERE id = 2", String.class)).isEqualTo("轻游官方自营店");
+        assertThat(jdbc.queryForObject("SELECT store_name FROM li_order WHERE id = 3", String.class)).isEqualTo("轻游官方自营店");
+        assertThat(jdbc.queryForObject("SELECT nick_name FROM li_member WHERE id = 9100000000000002001", String.class)).isEqualTo("轻游自营店长");
+    }
+
     /** 各阶段都会加迁移，按目录里的待执行数断言，不写死个数。 */
     private static int pending(DataSource ds) {
         return LiroamMigrations.flyway(ds).info().pending().length;

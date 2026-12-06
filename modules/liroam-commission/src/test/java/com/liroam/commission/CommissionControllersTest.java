@@ -56,7 +56,7 @@ class CommissionControllersTest {
         f = CommissionFixture.start("commission_web");
         buyer = MockMvcBuilders.standaloneSetup(new BuyerAgentController(actor, f.agents, f.ledger, f.withdrawals))
                 .setControllerAdvice(new LiroamApiExceptionHandler()).build();
-        manager = MockMvcBuilders.standaloneSetup(new ManagerCommissionController(actor, f.policies, f.ledger, f.withdrawals))
+        manager = MockMvcBuilders.standaloneSetup(new ManagerCommissionController(actor, f.policies, f.ledger, f.withdrawals, f.agents))
                 .setControllerAdvice(new LiroamApiExceptionHandler()).build();
     }
 
@@ -87,6 +87,8 @@ class CommissionControllersTest {
 
     @Test
     void managerConfiguresPolicyAndFloorPrice() throws Exception {
+        ok(manager.perform(get("/manager/liroam/commission/agents")))
+                .andExpect(jsonPath("$.result").isArray());
         ok(manager.perform(get("/manager/liroam/commission/modes"))).andExpect(jsonPath("$.result[0].mode").value("PAID_RATE"))
                 .andExpect(jsonPath("$.result[0].title").value("实付抽成"));
         ok(json(manager, "/manager/liroam/commission/policies", """

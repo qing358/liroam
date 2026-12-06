@@ -22,8 +22,8 @@
           <template #default="{ row }">{{ labelOf(RECON_KINDS, row.kind) }}</template>
         </el-table-column>
         <el-table-column prop="period" label="账期" width="120" />
-        <el-table-column label="范围" width="140">
-          <template #default="{ row }">{{ reconScopeText(row) }}</template>
+        <el-table-column label="范围" min-width="160">
+          <template #default="{ row }">{{ reconScopeText(row, suppliers) }}</template>
         </el-table-column>
         <el-table-column prop="matched" label="平账" width="80" align="right" />
         <el-table-column label="差异 / 未处理" width="120" align="right">
@@ -77,8 +77,10 @@
         <el-form-item label="账期" required>
           <el-date-picker v-model="upload.day" type="date" value-format="YYYY-MM-DD" placeholder="哪一天的账" />
         </el-form-item>
-        <el-form-item v-if="upload.kind === 'SUPPLIER_DAILY'" label="供应商 ID" required>
-          <el-input v-model="upload.supplierId" />
+        <el-form-item v-if="upload.kind === 'SUPPLIER_DAILY'" label="供应商" required>
+          <el-select v-model="upload.supplierId" filterable placeholder="选择供应商" style="width: 100%">
+            <el-option v-for="s in suppliers" :key="s.id" :label="`${s.code} / ${s.name}`" :value="String(s.id)" />
+          </el-select>
         </el-form-item>
         <el-form-item label="对账单" required>
           <input type="file" accept=".csv,text/csv" @change="pickFile" />
@@ -103,12 +105,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { listReconDiffs, listReconRuns, resolveReconDiff, runPaymentRecon, runSupplierRecon } from "@/api/liroam";
+import { listReconDiffs, listReconRuns, listSuppliers, resolveReconDiff, runPaymentRecon, runSupplierRecon } from "@/api/liroam";
 import {
   PAYMENT_RECON_CHANNELS,
   RECON_DIFF_KINDS,
   RECON_KINDS,
   labelOf,
+  listOf,
   pageOf,
   reconDiffText,
   reconScopeText,
@@ -121,6 +124,7 @@ const loading = ref(false);
 const page = ref(1);
 const total = ref(0);
 const runs = ref([]);
+const suppliers = ref([]);
 const current = ref(null);
 const diffs = ref([]);
 const uploadDialog = ref(false);
@@ -240,7 +244,19 @@ async function resolve(row, status) {
   }
 }
 
-onMounted(load);
+async function loadSuppliers() {
+  try {
+    const res = await listSuppliers();
+    suppliers.value = listOf(res && res.success ? res.result : null);
+  } catch {
+    // 请求层已提示错误
+  }
+}
+
+onMounted(() => {
+  loadSuppliers();
+  load();
+});
 </script>
 
 <style scoped>

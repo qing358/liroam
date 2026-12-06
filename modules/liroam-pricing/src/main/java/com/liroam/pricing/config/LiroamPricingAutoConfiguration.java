@@ -161,8 +161,9 @@ public class LiroamPricingAutoConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = WebSurface.PROPERTY, havingValue = WebSurface.MANAGER)
-    CatalogManagerController liroamCatalogManagerController(CurrentActor currentActor, CatalogAdmin liroamCatalogAdmin, ListingWizard liroamListingWizard) {
-        return new CatalogManagerController(currentActor, liroamCatalogAdmin, liroamListingWizard);
+    CatalogManagerController liroamCatalogManagerController(CurrentActor currentActor, CatalogAdmin liroamCatalogAdmin,
+            ListingWizard liroamListingWizard, Settings liroamSettings) {
+        return new CatalogManagerController(currentActor, liroamCatalogAdmin, liroamListingWizard, liroamSettings);
     }
 
     @Bean

@@ -1,6 +1,7 @@
 package com.liroam.commission;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -23,4 +24,9 @@ public interface AgentDirectory {
     Optional<Agent> agentOfMember(String memberId);
 
     Map<String, Agent> agents(Collection<String> agentRefs);
+
+    /** 列出已审核通过的分销员，供后台配置底价与筛选佣金流水时下拉选择。 */
+    default List<Agent> listApproved() {
+        return List.of();
+    }
 }

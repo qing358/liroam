@@ -210,8 +210,18 @@ class ListingWizardTest {
 
     @Test
     void httpShapeOfTheWizard() throws Exception {
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new CatalogManagerController(OPERATOR, admin, wizard))
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new CatalogManagerController(OPERATOR, admin, wizard, f.settings))
                 .setControllerAdvice(new LiroamApiExceptionHandler()).build();
+
+        mvc.perform(get("/manager/liroam/catalog/settings"))
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.result.numberedSkuEnabled").value(false));
+        mvc.perform(put("/manager/liroam/catalog/settings").contentType(MediaType.APPLICATION_JSON).content("{\"numberedSkuEnabled\":true}"))
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.result.numberedSkuEnabled").value(true));
+        assertThat(f.settings.get(CatalogSettings.NUMBERED_SKU_ENABLED)).isTrue();
+        mvc.perform(get("/manager/liroam/catalog/shell-skus"))
+                .andExpect(jsonPath("$.success").value(true));
 
         mvc.perform(get("/manager/liroam/catalog/listing/options")).andExpect(jsonPath("$.result.selfStore.name").value("轻游自营"))
                 .andExpect(jsonPath("$.result.suppliers[0].code").value("SUP_A"));

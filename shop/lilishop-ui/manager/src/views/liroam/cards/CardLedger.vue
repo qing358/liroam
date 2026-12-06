@@ -11,7 +11,9 @@
           </el-select>
         </el-form-item>
         <el-form-item label="供应商">
-          <el-input v-model="searchForm.supplierCode" placeholder="供应商编码" clearable style="width: 160px" />
+          <el-select v-model="searchForm.supplierCode" placeholder="全部供应商" clearable filterable style="width: 180px">
+            <el-option v-for="s in suppliers" :key="s.id" :label="supplierText(s)" :value="s.code" />
+          </el-select>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" class="search-btn" @click="handleSearch">搜索</el-button>
@@ -22,7 +24,7 @@
     <el-card>
       <div class="mb_10">
         <el-button type="primary" @click="credentialImportVisible = true">导入激活码 CSV</el-button>
-        <el-button @click="poolImportVisible = true">导入卡池 CSV</el-button>
+        <el-button @click="openPoolImport">导入卡池 CSV</el-button>
         <el-button type="primary" plain @click="openPoolSync">从上游同步空卡</el-button>
         <el-button @click="openShippingSettings">发货设置</el-button>
       </div>
@@ -206,11 +208,15 @@
       :upload="(file) => importPool(file, poolForm.supplierId, poolForm.cardProductId, poolForm.form)"
       @done="load"
     >
-      <el-form-item label="供应商 ID" required>
-        <el-input v-model="poolForm.supplierId" placeholder="供应商 ID" />
-      </el-form-item>
-      <el-form-item label="卡产品 ID" required>
-        <el-input v-model="poolForm.cardProductId" placeholder="卡产品 ID" />
+      <el-form-item label="卡产品" required>
+        <el-select v-model="poolForm.cardProductId" filterable placeholder="选择目标供应商与卡产品" style="width: 100%" @change="onPoolProductChange">
+          <el-option
+            v-for="p in catalogProducts"
+            :key="p.id"
+            :label="`${p.supplierCode} - ${p.name}（ID: ${p.id}）`"
+            :value="p.id"
+          />
+        </el-select>
       </el-form-item>
       <el-form-item label="卡形态">
         <el-select v-model="poolForm.form" placeholder="默认 eSIM" clearable style="width: 100%">
@@ -261,10 +267,10 @@ import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
   getCard, getCardTracking, getShippingSettings, importCredentials, importPool, listCards, listCatalogCardProducts,
-  listLogistics, reviewCardKyc, saveCardCredential, saveCardShipment,
+  listLogistics, listSuppliers, reviewCardKyc, saveCardCredential, saveCardShipment,
   saveShippingSettings as saveShippingSettingsApi, syncPoolFromUpstream,
 } from "@/api/liroam";
-import { CARD_FORMS, CARD_STATUSES, cardActions, cardFormText, listOf, pageOf, pick } from "@/utils/liroam";
+import { CARD_FORMS, CARD_STATUSES, cardActions, cardFormText, listOf, pageOf, pick, supplierText } from "@/utils/liroam";
 import FileImportDialog from "../components/FileImportDialog.vue";
 
 defineOptions({ name: "liroam-card-ledger" });
@@ -313,22 +319,41 @@ const poolForm = reactive({ supplierId: "", cardProductId: "", form: "" });
 const poolSyncVisible = ref(false);
 const poolSyncSaving = ref(false);
 const catalogProducts = ref([]);
+const suppliers = ref([]);
 const poolSyncForm = reactive({ cardProductId: null, form: "PHYSICAL" });
+
+async function ensureCatalogProducts() {
+  if (catalogProducts.value.length) return;
+  try {
+    const res = await listCatalogCardProducts();
+    if (res && res.success) {
+      catalogProducts.value = listOf(res.result);
+    }
+  } catch {
+    // 请求层已提示错误
+  }
+}
+
+function onPoolProductChange(cardProductId) {
+  const product = catalogProducts.value.find((p) => p.id === cardProductId);
+  poolForm.supplierId = product ? product.supplierId : "";
+}
+
+async function openPoolImport() {
+  Object.assign(poolForm, { supplierId: "", cardProductId: "", form: "" });
+  poolImportVisible.value = true;
+  await ensureCatalogProducts();
+  if (catalogProducts.value.length && !poolForm.cardProductId) {
+    poolForm.cardProductId = catalogProducts.value[0].id;
+    onPoolProductChange(poolForm.cardProductId);
+  }
+}
 
 async function openPoolSync() {
   poolSyncVisible.value = true;
-  if (!catalogProducts.value.length) {
-    try {
-      const res = await listCatalogCardProducts();
-      if (res && res.success) {
-        catalogProducts.value = listOf(res.result);
-        if (catalogProducts.value.length && !poolSyncForm.cardProductId) {
-          poolSyncForm.cardProductId = catalogProducts.value[0].id;
-        }
-      }
-    } catch {
-      // 请求层已提示错误
-    }
+  await ensureCatalogProducts();
+  if (catalogProducts.value.length && !poolSyncForm.cardProductId) {
+    poolSyncForm.cardProductId = catalogProducts.value[0].id;
   }
 }
 
@@ -513,9 +538,15 @@ async function saveKyc() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (typeof route.query.status === "string") searchForm.status = route.query.status;
   load();
+  try {
+    const res = await listSuppliers();
+    if (res && res.success) suppliers.value = listOf(res.result);
+  } catch {
+    // 请求层已提示错误
+  }
 });
 watch(() => route.query.keyword, (keyword) => {
   if (keyword === undefined) return;

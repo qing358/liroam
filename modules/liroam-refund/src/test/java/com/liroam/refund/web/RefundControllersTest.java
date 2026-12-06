@@ -3,6 +3,7 @@ package com.liroam.refund.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -97,7 +98,7 @@ class RefundControllersTest {
         cases = new RefundCases(tx, jdbc, rules, h.bean(CardActions.class), h.bean(CardRefresh.class), new AuditOnlyCommissionReversal(audit),
                 gateway, h.bean(ManualTasks.class), h.bean(Settings.class), audit, h.clock);
         buyer = MockMvcBuilders.standaloneSetup(new BuyerRefundController(actor, cases)).setControllerAdvice(new LiroamApiExceptionHandler()).build();
-        manager = MockMvcBuilders.standaloneSetup(new ManagerRefundController(actor, cases, rules))
+        manager = MockMvcBuilders.standaloneSetup(new ManagerRefundController(actor, cases, rules, h.bean(Settings.class)))
                 .setControllerAdvice(new LiroamApiExceptionHandler()).build();
     }
 
@@ -329,5 +330,22 @@ class RefundControllersTest {
                 """)), "这条规则已被修改，请刷新后再改");
         actor.operator = null;
         refused(manager.perform(post("/manager/liroam/refund-rules").contentType(MediaType.APPLICATION_JSON).content("{}")), "请先登录");
+    }
+
+    @Test
+    void managerReadsAndTogglesAutoReviewSetting() throws Exception {
+        ok(manager.perform(get("/manager/liroam/refund-settings")))
+                .andExpect(jsonPath("$.result.autoReview").value(false));
+
+        ok(manager.perform(put("/manager/liroam/refund-settings").contentType(MediaType.APPLICATION_JSON).content("{\"autoReview\":true}")))
+                .andExpect(jsonPath("$.result.autoReview").value(true));
+
+        ok(manager.perform(get("/manager/liroam/refund-settings")))
+                .andExpect(jsonPath("$.result.autoReview").value(true));
+        assertThat(h.count("lr_audit_log WHERE action = 'SETTING_SET' AND target_id = 'refund.auto_review@GLOBAL:0'")).isEqualTo(1);
+
+        refused(manager.perform(put("/manager/liroam/refund-settings").contentType(MediaType.APPLICATION_JSON).content("{}")), "请指定是否开启自动审核");
+        actor.operator = null;
+        refused(manager.perform(get("/manager/liroam/refund-settings")), "请先登录");
     }
 }

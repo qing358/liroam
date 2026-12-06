@@ -5,7 +5,7 @@
         <el-tab-pane label="套餐映射" name="offerings">
           <div class="mb_10">
             <el-button type="primary" @click="openOfferingCreate">新增映射</el-button>
-            <span class="liroam-hint">供应商 × 卡产品 × 使用区域 × 套餐模板 → 上游套餐码；使用区域取自该卡产品当前生效资费表。上架向导按映射生成 SKU 规格。</span>
+            <span class="liroam-hint">配置供应商、卡产品、使用区域（或区域组）与套餐模板的对应关系；上架向导按映射生成商品规格。</span>
           </div>
           <el-table v-loading="loading" border :data="offerings" style="width: 100%">
             <el-table-column prop="id" label="ID" width="80" />
@@ -40,12 +40,23 @@
       <el-form label-width="115px">
         <el-form-item label="卡产品" required>
           <el-select v-model="offeringForm.cardProductId" filterable style="width: 100%" @change="loadRegions">
-            <el-option v-for="p in products" :key="p.id" :label="`${p.supplierCode} · ${p.name}`" :value="p.id" />
+            <el-option v-for="p in products" :key="p.id" :label="`${p.supplierCode} / ${p.name}`" :value="p.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="使用区域" required>
+        <el-form-item label="适用范围" required>
+          <el-radio-group v-model="offeringForm.scopeMode" @change="onScopeModeChange">
+            <el-radio-button value="REGION">单国家/地区</el-radio-button>
+            <el-radio-button value="GROUP">多国区域组/全球</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="offeringForm.scopeMode === 'REGION'" label="使用区域" required>
           <el-select v-model="offeringForm.regionId" filterable style="width: 100%" :disabled="!regions.length" @change="prefillRemotePackageForm">
             <el-option v-for="r in regions" :key="r.regionId" :label="`${r.name}${r.kycRequired ? '（需实名）' : ''}`" :value="r.regionId" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-else label="多国区域组" required>
+          <el-select v-model="offeringForm.regionGroupId" filterable style="width: 100%" :disabled="!regionGroups.length" @change="prefillRemotePackageForm">
+            <el-option v-for="g in regionGroups" :key="g.id" :label="`${g.nameZh}（${g.code}）`" :value="g.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="套餐模板" required>
@@ -96,7 +107,7 @@
           </div>
           <div v-if="showRemoteCreate && upstreamCaps.canCreatePackage" class="liroam-remote-create-box">
             <div class="liroam-hint mb_10">
-              直接在本系统向当前供应商远端创建数据流量包（自动补齐客户前缀并关联所选国家/地区），创建成功后自动填入上方套餐码。
+              直接在本系统向当前供应商远端创建数据流量包（自动补齐客户前缀并关联所选国家/地区或区域组），创建成功后自动填入上方套餐码。
             </div>
             <el-form-item label="编码后缀" label-width="85px" style="margin-bottom: 8px">
               <el-input v-model="remoteCreateForm.codeSuffix" placeholder="3~20 位后缀，如 JP-7D-3G（系统自动补前缀）" />
@@ -115,7 +126,7 @@
                 size="small"
                 type="primary"
                 :loading="remoteCreating"
-                :disabled="!remoteCreateForm.codeSuffix.trim() || !remoteCreateForm.name.trim() || !offeringForm.regionId"
+                :disabled="!remoteCreateForm.codeSuffix.trim() || !remoteCreateForm.name.trim() || !hasSelectedScope"
                 @click="handleCreateRemotePackage"
               >
                 立即在远端创建并回填
@@ -177,10 +188,10 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import {
   createOffering, createPlanTemplate, createSupplierRemotePackage, getSupplierUpstreamCapabilities,
-  listCardProductRegions, listCatalogCardProducts, listOfferings, listPlanTemplates,
+  listCardProductRegions, listCatalogCardProducts, listDestinationGroups, listOfferings, listPlanTemplates,
   listSupplierRemotePackages, listSupplierRemoteProfileOptions,
 } from "@/api/liroam";
-import { listOf, planQuotaText } from "@/utils/liroam";
+import { listOf, offeringScopePayload, planQuotaText } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-plan-offerings" });
 
@@ -191,9 +202,19 @@ const offerings = ref([]);
 const templates = ref([]);
 const products = ref([]);
 const regions = ref([]);
+const regionGroups = ref([]);
 
 const offeringDialog = ref(false);
-const offeringForm = reactive({ cardProductId: null, regionId: null, planTemplateId: null, kind: "BASE", upstreamPackageCode: "", svcCode: "" });
+const offeringForm = reactive({
+  cardProductId: null,
+  scopeMode: "REGION",
+  regionId: null,
+  regionGroupId: null,
+  planTemplateId: null,
+  kind: "BASE",
+  upstreamPackageCode: "",
+  svcCode: "",
+});
 const upstreamLoading = ref(false);
 const upstreamCaps = reactive({ canListPackages: false, canCreatePackage: false, canListProfileOptions: false, canSyncIdleCards: false });
 const remotePackages = ref([]);
@@ -204,7 +225,10 @@ const remoteCreateForm = reactive({ codeSuffix: "", name: "", dataMb: 1024, vali
 const templateDialog = ref(false);
 const templateForm = reactive({ name: "", dataGb: 0, voiceMinutes: 0, smsCount: 0, validityDays: 7 });
 
-const offeringReady = computed(() => offeringForm.cardProductId && offeringForm.regionId && offeringForm.planTemplateId
+const hasSelectedScope = computed(() =>
+  offeringForm.scopeMode === "GROUP" ? Boolean(offeringForm.regionGroupId) : Boolean(offeringForm.regionId)
+);
+const offeringReady = computed(() => offeringForm.cardProductId && hasSelectedScope.value && offeringForm.planTemplateId
   && offeringForm.upstreamPackageCode.trim());
 
 async function fetchList(api, target) {
@@ -215,7 +239,14 @@ async function fetchList(api, target) {
 async function loadTab() {
   loading.value = true;
   try {
-    if (tab.value === "offerings") await Promise.all([fetchList(listOfferings, offerings), fetchList(listPlanTemplates, templates), fetchList(listCatalogCardProducts, products)]);
+    if (tab.value === "offerings") {
+      await Promise.all([
+        fetchList(listOfferings, offerings),
+        fetchList(listPlanTemplates, templates),
+        fetchList(listCatalogCardProducts, products),
+        fetchList(listDestinationGroups, regionGroups),
+      ]);
+    }
     if (tab.value === "templates") await fetchList(listPlanTemplates, templates);
   } catch {
     // 请求层已提示错误
@@ -240,8 +271,23 @@ async function run(call, message, after) {
   }
 }
 
+function onScopeModeChange() {
+  offeringForm.regionId = null;
+  offeringForm.regionGroupId = null;
+  prefillRemotePackageForm();
+}
+
 function openOfferingCreate() {
-  Object.assign(offeringForm, { cardProductId: null, regionId: null, planTemplateId: null, kind: "BASE", upstreamPackageCode: "", svcCode: "" });
+  Object.assign(offeringForm, {
+    cardProductId: null,
+    scopeMode: "REGION",
+    regionId: null,
+    regionGroupId: null,
+    planTemplateId: null,
+    kind: "BASE",
+    upstreamPackageCode: "",
+    svcCode: "",
+  });
   Object.assign(upstreamCaps, { canListPackages: false, canCreatePackage: false, canListProfileOptions: false, canSyncIdleCards: false });
   remotePackages.value = [];
   remoteProfileOptions.value = [];
@@ -252,6 +298,7 @@ function openOfferingCreate() {
 
 async function loadRegions(cardProductId) {
   offeringForm.regionId = null;
+  offeringForm.regionGroupId = null;
   regions.value = [];
   Object.assign(upstreamCaps, { canListPackages: false, canCreatePackage: false, canListProfileOptions: false, canSyncIdleCards: false });
   remotePackages.value = [];
@@ -289,12 +336,15 @@ async function loadRegions(cardProductId) {
 
 function prefillRemotePackageForm() {
   const tpl = templates.value.find((t) => t.id === offeringForm.planTemplateId);
-  const reg = regions.value.find((r) => r.regionId === offeringForm.regionId);
+  const reg = offeringForm.scopeMode === "GROUP"
+    ? regionGroups.value.find((g) => g.id === offeringForm.regionGroupId)
+    : regions.value.find((r) => r.regionId === offeringForm.regionId);
+  const regName = reg ? (reg.name || reg.nameZh || "") : "";
   if (tpl) {
     const mb = tpl.dataQuotaBytes ? Math.max(1, Math.round(tpl.dataQuotaBytes / (1024 * 1024))) : 1024;
     remoteCreateForm.dataMb = mb;
     remoteCreateForm.validityDays = tpl.validityDays || 7;
-    remoteCreateForm.name = reg ? `轻游${reg.name}${tpl.name}` : `轻游${tpl.name}`;
+    remoteCreateForm.name = regName ? `轻游${regName}${tpl.name}` : `轻游${tpl.name}`;
     const gbOrMb = mb >= 1024 && mb % 1024 === 0 ? `${mb / 1024}G` : `${mb}M`;
     const codePart = reg && reg.code ? reg.code.toUpperCase() : "PACK";
     remoteCreateForm.codeSuffix = `${codePart}-${tpl.validityDays || 7}D-${gbOrMb}`.slice(0, 20);
@@ -311,12 +361,13 @@ async function handleCreateRemotePackage() {
   if (!product) return;
   remoteCreating.value = true;
   try {
+    const scope = offeringScopePayload(offeringForm);
     const res = await createSupplierRemotePackage(product.supplierId, {
       codeSuffix: remoteCreateForm.codeSuffix.trim(),
       name: remoteCreateForm.name.trim(),
       dataMb: remoteCreateForm.dataMb,
       validityDays: remoteCreateForm.validityDays,
-      regionId: offeringForm.regionId,
+      ...scope,
     });
     if (res && res.success && res.result) {
       const created = res.result;
@@ -336,9 +387,10 @@ function saveOffering() {
   const product = products.value.find((p) => p.id === offeringForm.cardProductId);
   const svcCode = offeringForm.kind === "BASE" && offeringForm.svcCode ? offeringForm.svcCode.trim() : "";
   const upstreamPayload = svcCode ? { svcCode } : null;
+  const scope = offeringScopePayload(offeringForm);
   run(() => createOffering({
     cardProductId: offeringForm.cardProductId,
-    regionId: offeringForm.regionId,
+    ...scope,
     planTemplateId: offeringForm.planTemplateId,
     kind: offeringForm.kind,
     supplierId: product.supplierId,

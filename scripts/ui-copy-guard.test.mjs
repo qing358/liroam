@@ -7,12 +7,8 @@ import test from 'node:test';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const miniprogramRoot = '/mnt/c/Users/Administrator/Documents/liroam-miniprogram';
 
-// 正在由其它并行流编辑的文件（LIR-100 完成后合入时一并收口）
-const EXCLUDED_REL_PATHS = new Set([
-  'shop/lilishop-ui/manager/src/views/liroam/catalog/PlanOfferings.vue',
-  'shop/lilishop-ui/manager/src/views/liroam/fulfillment/Cards.vue',
-  'shop/lilishop-ui/manager/src/views/liroam/ops-manual.vue',
-]);
+// 全部页面均已纳入扫描门禁（0 豁免）
+const EXCLUDED_REL_PATHS = new Set([]);
 
 function walk(dir, exts, ignoreDirs = new Set(['node_modules', 'dist', '.git', 'miniprogram_npm', 'coverage', '.nuxt', '.output', 'tinymce']), out = []) {
   if (!fs.existsSync(dir)) return out;

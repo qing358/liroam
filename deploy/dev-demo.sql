@@ -86,14 +86,17 @@ INSERT INTO demo_group_sku VALUES
 SET @lr_demo_ts := '2026-11-26 12:00:00.000000';
 INSERT IGNORE INTO li_member (id, create_by, create_time, delete_flag, disabled, have_store, mobile, nick_name, password, point, sex,
                               store_id, username, client_enum, total_point)
-VALUES (9100000000000002001, 'liroam-demo', @lr_demo_ts, b'0', b'1', b'1', '13900000009', '演示店主',
+VALUES (9100000000000002001, 'liroam-demo', @lr_demo_ts, b'0', b'1', b'1', '13900000009', '轻游自营店长',
         '$2a$10$1EUGPWBsN4dPr3MDTs/M0OEWLjmENuCt5vyB8M7VYqrqNeBwxC78K', 0, 0, '9100000000000002002', 'liroam_demo_seller', 'PC', 0);
+UPDATE li_member SET nick_name = '轻游自营店长' WHERE id = 9100000000000002001 AND nick_name = '演示店主';
 INSERT IGNORE INTO li_store (id, create_by, create_time, delete_flag, member_id, member_name, self_operated, store_disable, store_name,
                              store_desc, delivery_score, description_score, service_score, goods_num, collection_num, page_show, self_pick_flag)
-VALUES (9100000000000002002, 'liroam-demo', @lr_demo_ts, b'0', '9100000000000002001', 'liroam_demo_seller', b'1', 'OPEN', '演示自营店',
-        '本机演示店铺', 5.00, 5.00, 5.00, 0, 0, b'0', b'0');
+VALUES (9100000000000002002, 'liroam-demo', @lr_demo_ts, b'0', '9100000000000002001', 'liroam_demo_seller', b'1', 'OPEN', '轻游官方自营店',
+        '轻游 Liroam 官方自营店铺', 5.00, 5.00, 5.00, 0, 0, b'0', b'0');
+UPDATE li_store SET store_name = '轻游官方自营店', store_desc = '轻游 Liroam 官方自营店铺' WHERE id = 9100000000000002002 AND store_name = '演示自营店';
 INSERT IGNORE INTO li_store_detail (id, store_id, store_name, goods_management_category, stock_warning, settlement_cycle)
-VALUES (9100000000000002003, '9100000000000002002', '演示自营店', '9100000000000002011', 0, '');
+VALUES (9100000000000002003, '9100000000000002002', '轻游官方自营店', '9100000000000002011', 0, '');
+UPDATE li_store_detail SET store_name = '轻游官方自营店' WHERE id = 9100000000000002003 AND store_name = '演示自营店';
 INSERT IGNORE INTO li_clerk (id, create_by, create_time, delete_flag, clerk_name, member_id, store_id, shopkeeper, is_super, status)
 VALUES (9100000000000002004, 'liroam-demo', @lr_demo_ts, b'0', 'liroam_demo_seller', '9100000000000002001', '9100000000000002002', b'1', b'1', b'1');
 INSERT IGNORE INTO li_category (id, create_by, create_time, delete_flag, commission_rate, level, name, parent_id, sort_order, support_channel) VALUES

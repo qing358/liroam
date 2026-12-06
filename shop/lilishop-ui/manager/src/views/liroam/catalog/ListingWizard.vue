@@ -38,12 +38,23 @@
       </template>
 
       <template v-if="step === 1">
-        <el-form-item label="使用区域">
+        <el-form-item label="适用范围">
+          <el-radio-group v-model="form.scopeMode" @change="onScopeModeChange">
+            <el-radio-button value="REGION">单国家/地区</el-radio-button>
+            <el-radio-button value="GROUP">多国区域组/全球</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="form.scopeMode === 'REGION'" label="使用区域">
           <el-select v-model="form.regionId" filterable placeholder="取自当前生效资费表" style="width: 320px" @change="resetPlans">
             <el-option v-for="r in regions" :key="r.regionId" :label="r.nameZh" :value="r.regionId" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="region" label="说明">
+        <el-form-item v-else label="多国区域组">
+          <el-select v-model="form.regionGroupId" filterable placeholder="选择多国区域组或全球" style="width: 320px" @change="resetPlans">
+            <el-option v-for="g in regionGroups" :key="g.id" :label="`${g.nameZh}（${g.code}）`" :value="g.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="region && form.scopeMode === 'REGION'" label="说明">
           <div class="hint">
             <div v-if="region.kycRequired">该区域需实名，绑定默认提示实名，可在 SKU 绑定里改。</div>
             <div v-if="region.restrictionNote" class="note">{{ region.restrictionNote }}</div>
@@ -117,9 +128,9 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { getCategoryTree } from "@/api/goods";
 import {
-  getListingOptions, listCatalogCardProducts, listListingPlans, listListingRegions, publishListing, setListingSelfStore,
+  getListingOptions, listCatalogCardProducts, listDestinationGroups, listListingPlans, listListingRegions, publishListing, setListingSelfStore,
 } from "@/api/liroam";
-import { CARD_FORMS, listOf, planQuotaText, yuanToFen } from "@/utils/liroam";
+import { CARD_FORMS, listOf, offeringScopePayload, planQuotaText, yuanToFen } from "@/utils/liroam";
 import uploadPicThumb from "@/components/lili/upload-pic-thumb.vue";
 
 const emit = defineEmits(["published"]);
@@ -132,13 +143,15 @@ const options = reactive({ selfStore: null, selfOperatedStores: [], freightTempl
 const storeChoice = ref("");
 const products = ref([]);
 const regions = ref([]);
+const regionGroups = ref([]);
 const plans = ref([]);
 const categories = ref([]);
 const form = reactive(blankForm());
 
 function blankForm() {
   return {
-    requestKey: crypto.randomUUID(), supplierId: null, cardProductId: null, form: "", regionId: null, goodsName: "", category: [],
+    requestKey: crypto.randomUUID(), supplierId: null, cardProductId: null, form: "",
+    scopeMode: "REGION", regionId: null, regionGroupId: null, goodsName: "", category: [],
     sellingPoint: "", images: [], intro: "", freightTemplateId: "", listNow: true,
   };
 }
@@ -150,11 +163,12 @@ const productForms = computed(() => {
   return CARD_FORMS.filter((f) => allowed.includes(f.value));
 });
 const region = computed(() => regions.value.find((r) => r.regionId === form.regionId) || null);
+const regionGroup = computed(() => regionGroups.value.find((g) => g.id === form.regionGroupId) || null);
 const chosen = computed(() => plans.value.filter((p) => p.selected && !p.bound));
 
 const stepReady = computed(() => {
   if (step.value === 0) return Boolean(form.supplierId && form.cardProductId && form.form);
-  if (step.value === 1) return Boolean(form.regionId);
+  if (step.value === 1) return form.scopeMode === "GROUP" ? Boolean(form.regionGroupId) : Boolean(form.regionId);
   return chosen.value.length > 0 && chosen.value.every((p) => p.priceYuan > 0);
 });
 const submitReady = computed(() => Boolean(options.selfStore && form.goodsName.trim() && form.category.length
@@ -188,7 +202,14 @@ function onSupplierChange() {
 function onProductChange() {
   form.form = productForms.value.length === 1 ? productForms.value[0].value : "";
   form.regionId = null;
+  form.regionGroupId = null;
   regions.value = [];
+  resetPlans();
+}
+
+function onScopeModeChange() {
+  form.regionId = null;
+  form.regionGroupId = null;
   resetPlans();
 }
 
@@ -200,16 +221,21 @@ async function next() {
   loading.value = true;
   try {
     if (step.value === 0) {
-      await call(() => listListingRegions(form.cardProductId), (r) => { regions.value = listOf(r); });
+      await Promise.all([
+        call(() => listListingRegions(form.cardProductId), (r) => { regions.value = listOf(r); }),
+        call(() => listDestinationGroups(), (r) => { regionGroups.value = listOf(r); }),
+      ]);
     }
     if (step.value === 1) {
-      await call(() => listListingPlans(form.cardProductId, form.regionId, form.form), (r) => {
+      const scope = offeringScopePayload(form);
+      await call(() => listListingPlans(form.cardProductId, scope, form.form), (r) => {
         plans.value = listOf(r).map((p) => ({ ...p, selected: false, priceYuan: null }));
       });
     }
     if (step.value === 2 && !form.goodsName) {
       const formLabel = productForms.value.find((f) => f.value === form.form)?.label || "";
-      form.goodsName = `${region.value?.nameZh || ""} ${formLabel}`.trim();
+      const scopeName = form.scopeMode === "GROUP" ? (regionGroup.value?.nameZh || "") : (region.value?.nameZh || "");
+      form.goodsName = `${scopeName} ${formLabel}`.trim();
     }
   } finally {
     loading.value = false;
@@ -232,8 +258,9 @@ async function saveSelfStore() {
 async function submit() {
   saving.value = true;
   try {
+    const scope = offeringScopePayload(form);
     const body = {
-      requestKey: form.requestKey, supplierId: form.supplierId, cardProductId: form.cardProductId, regionId: form.regionId, form: form.form,
+      requestKey: form.requestKey, supplierId: form.supplierId, cardProductId: form.cardProductId, ...scope, form: form.form,
       plans: chosen.value.map((p) => ({ offeringId: p.offeringId, priceFen: yuanToFen(p.priceYuan) })),
       goodsName: form.goodsName.trim(), categoryPath: form.category.join(","), sellingPoint: form.sellingPoint, intro: form.intro,
       images: listOf(form.images), freightTemplateId: form.form === "PHYSICAL" ? form.freightTemplateId : null, listNow: form.listNow,

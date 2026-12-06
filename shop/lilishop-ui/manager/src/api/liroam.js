@@ -60,6 +60,9 @@ export const listHotDestinations = () => getRequest("/liroam/destinations/hot");
 export const saveHotDestinations = (codes) => putRequest("/liroam/destinations/hot", { codes }, JSON_HEADERS);
 
 // 旅行卡商品
+export const getCatalogSettings = () => getRequest("/liroam/catalog/settings");
+export const saveCatalogSettings = (body) => putRequest("/liroam/catalog/settings", body, JSON_HEADERS);
+export const listUnboundShellSkus = () => getRequest("/liroam/catalog/shell-skus");
 export const listCatalogCardProducts = () => getRequest("/liroam/catalog/card-products");
 export const setCardProductHasNumber = (id, hasNumber) => putRequest(`/liroam/catalog/card-products/${encodeURIComponent(id)}/has-number`, { hasNumber }, JSON_HEADERS);
 export const setCardProductSoft = (id, enabled) => putRequest(`/liroam/catalog/card-products/${encodeURIComponent(id)}/soft`, { enabled }, JSON_HEADERS);
@@ -84,7 +87,12 @@ export const deleteSku = (id) => deleteRequest(`/liroam/catalog/skus/${encodeURI
 export const getListingOptions = () => getRequest("/liroam/catalog/listing/options");
 export const setListingSelfStore = (storeId) => putRequest("/liroam/catalog/listing/self-store", { storeId }, JSON_HEADERS);
 export const listListingRegions = (cardProductId) => getRequest("/liroam/catalog/listing/regions", { cardProductId });
-export const listListingPlans = (cardProductId, regionId, form) => getRequest("/liroam/catalog/listing/plans", { cardProductId, regionId, form });
+export const listListingPlans = (cardProductId, regionOrScope, form) => {
+  const scope = regionOrScope && typeof regionOrScope === "object"
+    ? { regionId: regionOrScope.regionId || undefined, regionGroupId: regionOrScope.regionGroupId || undefined }
+    : { regionId: regionOrScope };
+  return getRequest("/liroam/catalog/listing/plans", { cardProductId, ...scope, form });
+};
 export const publishListing = (body) => postRequest("/liroam/catalog/listing", body, JSON_HEADERS);
 export const setSkuPrice = (id, priceFen) => postRequest(`/liroam/sku-bindings/${encodeURIComponent(id)}/price`, { priceFen }, JSON_HEADERS);
 
@@ -103,6 +111,8 @@ export const listRefunds = (params) => getRequest("/liroam/refunds", params);
 export const actOnRefund = (id, action, note) => postRequest(`/liroam/refunds/${encodeURIComponent(id)}/${action}`, note ? { note } : {}, JSON_HEADERS);
 export const listRefundRules = () => getRequest("/liroam/refund-rules");
 export const saveRefundRule = (rule) => postRequest("/liroam/refund-rules", rule, JSON_HEADERS);
+export const getRefundSettings = () => getRequest("/liroam/refund-settings");
+export const saveRefundSettings = (body) => putRequest("/liroam/refund-settings", body, JSON_HEADERS);
 
 // 定价
 export const listRepriceSuggestions = (params) => getRequest("/liroam/reprice-suggestions", params);
@@ -118,12 +128,14 @@ export const getPricingSettings = () => getRequest("/liroam/settings/pricing");
 export const savePricingSettings = (settings) => putRequest("/liroam/settings/pricing", settings, JSON_HEADERS);
 export const listFxRates = (params) => getRequest("/liroam/fx/rates", params);
 export const syncFxRates = () => postRequest("/liroam/fx/sync", {}, JSON_HEADERS);
+export const setManualFxRate = (rate) => postRequest("/liroam/fx/manual", { rate }, JSON_HEADERS);
 export const listTariffSheets = (params) => getRequest("/liroam/tariff-sheets", params);
 export const uploadTariffSheet = (file, supplierId) => upload("/liroam/tariff-sheets", file, { supplierId });
 export const activateTariffSheet = (id) => postRequest(`/liroam/tariff-sheets/${encodeURIComponent(id)}/activate`, {}, JSON_HEADERS);
 export const listCardProductRegions = (id) => getRequest(`/liroam/card-products/${encodeURIComponent(id)}/regions`);
 
 // 佣金
+export const listCommissionAgents = () => getRequest("/liroam/commission/agents");
 export const listCommissionModes = () => getRequest("/liroam/commission/modes");
 export const listCommissionPolicies = () => getRequest("/liroam/commission/policies");
 export const saveCommissionPolicy = (policy) => postRequest("/liroam/commission/policies", policy, JSON_HEADERS);
