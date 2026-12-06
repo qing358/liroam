@@ -21,7 +21,7 @@
           <template #default="{ row }">{{ row.policy.includeChannelOrders ? "计佣" : "不计" }}</template>
         </el-table-column>
         <el-table-column label="底价" width="80" align="center">
-          <template #default="{ row }">{{ row.policy.mode === "FLOOR_DIFF" ? row.floorPrices.length : "—" }}</template>
+          <template #default="{ row }">{{ row.policy.mode === "FLOOR_DIFF" ? row.floorPrices.length : "-" }}</template>
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
@@ -31,7 +31,7 @@
         </el-table-column>
       </el-table>
       <div class="liroam-hint mt_10">
-        每次保存都生成新版本，已产生的佣金按当时版本计，不回溯。同一笔订单按「SKU &gt; 代理等级 &gt; 全局」取一条策略；一级 = 成交的分销员，二级 = 其邀请人。
+        保存后对新订单生效，历史佣金不受影响；优先级按单品 SKU、代理等级、全局依次匹配。
       </div>
     </el-card>
 
@@ -75,7 +75,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="floorDialog" :title="`底价 · ${floorPolicy && floorPolicy.policy.code}`" width="680px">
+    <el-dialog v-model="floorDialog" :title="`底价设置：${floorPolicy ? floorPolicy.policy.code : ''}`" width="680px">
       <el-table border :data="floorPolicy ? floorPolicy.floorPrices : []" style="width: 100%" class="mb_10">
         <el-table-column label="SKU" min-width="200">
           <template #default="{ row }">{{ skuLabel(row.skuBindingId) }}</template>
@@ -144,7 +144,7 @@ async function load() {
 
 function skuLabel(id) {
   const s = skus.value.find((x) => x.id === id);
-  return s ? `#${s.id} ${s.cardProductName || ""} · ${s.planName || ""}` : `#${id}`;
+  return s ? `#${s.id} ${s.cardProductName || ""} / ${s.planName || ""}` : `#${id}`;
 }
 
 function fill(p) {

@@ -169,7 +169,7 @@ export const CARD_FORMS = [
   { value: "SOFT", label: "软卡" },
 ];
 
-/** 套餐模板额度（PlanTemplateRow）→「3 GB · 100 分钟 · 50 条 · 30 天」。 */
+/** 套餐模板额度（PlanTemplateRow）→「3 GB / 100 分钟 / 50 条 / 30 天」。 */
 export function planQuotaText(tpl) {
   if (!tpl) return "";
   const parts = [];
@@ -177,7 +177,7 @@ export function planQuotaText(tpl) {
   if (tpl.voiceSeconds) parts.push(`${Math.floor(tpl.voiceSeconds / 60)} 分钟`);
   if (tpl.smsCount) parts.push(`${tpl.smsCount} 条`);
   if (tpl.validityDays) parts.push(`${tpl.validityDays} 天`);
-  return parts.join(" · ");
+  return parts.join(" / ");
 }
 
 /** 只决定按钮显隐；是否允许以后端为准（CatalogAdmin）。 */
@@ -253,19 +253,19 @@ export const PAYMENT_RECON_CHANNELS = [
     value: "LAKALA",
     label: "拉卡拉综合对账单",
     shortLabel: "拉卡拉聚合收单",
-    csvHint: "支持拉卡拉控台 CSV 表头：商户订单号/out_trade_no（或 14 位对账单流水号 log_no）、交易金额/amount（元），自动经支付尝试单反查商城订单号并忽略退款行",
+    csvHint: "粘贴拉卡拉控台导出的对账单 CSV（含商户订单号或流水号、交易金额），退款行自动忽略",
   },
   {
     value: "WECHAT_DIRECT",
     label: "微信官方直连账单",
     shortLabel: "微信官方直连",
-    csvHint: "CSV 表头含 order_sn（或 out_trade_no）、trade_no、amount（元），仅核对微信官方直连已付订单",
+    csvHint: "粘贴微信支付导出的账单 CSV（含商户订单号、微信交易号、交易金额）",
   },
   {
     value: "ALIPAY_DIRECT",
     label: "支付宝官方直连账单",
     shortLabel: "支付宝官方直连",
-    csvHint: "CSV 表头含 order_sn（或 out_trade_no）、trade_no、amount（元），仅核对支付宝官方直连已付订单",
+    csvHint: "粘贴支付宝导出的账单 CSV（含商户订单号、支付宝交易号、交易金额）",
   },
 ];
 
@@ -306,7 +306,7 @@ export function withdrawalActions(w) {
 }
 
 export function reconScopeText(run) {
-  if (!run || !run.scopeRef) return "—";
+  if (!run || !run.scopeRef) return "-";
   if (run.kind === "PAYMENT_DAILY") {
     const hit = PAYMENT_RECON_CHANNELS.find((c) => c.value === String(run.scopeRef).toUpperCase());
     return hit ? hit.shortLabel : String(run.scopeRef);

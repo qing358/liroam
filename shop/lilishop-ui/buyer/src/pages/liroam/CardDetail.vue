@@ -14,13 +14,13 @@
             <span v-if="card.refundHold" class="detail-hold">售后处理中</span>
           </div>
           <el-descriptions :column="2" class="detail-fields">
-            <el-descriptions-item label="使用区域">{{ card.usageRegionName || "—" }}</el-descriptions-item>
-            <el-descriptions-item label="形态">{{ cardFormText(card) || "—" }}</el-descriptions-item>
+            <el-descriptions-item label="使用区域">{{ card.usageRegionName || "-" }}</el-descriptions-item>
+            <el-descriptions-item label="形态">{{ cardFormText(card) || "-" }}</el-descriptions-item>
             <el-descriptions-item v-if="card.capabilityText" label="能力">{{ card.capabilityText }}</el-descriptions-item>
             <el-descriptions-item v-for="row in quotaRows(card)" :key="row.label" :label="row.label">{{ row.value }}</el-descriptions-item>
-            <el-descriptions-item label="到期">{{ card.expiresText || "—" }}</el-descriptions-item>
-            <el-descriptions-item label="卡号尾号">{{ card.iccidLast4 || "—" }}</el-descriptions-item>
-            <el-descriptions-item label="更新于">{{ card.updatedText || "—" }}</el-descriptions-item>
+            <el-descriptions-item label="到期">{{ card.expiresText || "-" }}</el-descriptions-item>
+            <el-descriptions-item label="卡号尾号">{{ card.iccidLast4 || "-" }}</el-descriptions-item>
+            <el-descriptions-item label="更新于">{{ card.updatedText || "-" }}</el-descriptions-item>
           </el-descriptions>
           <div v-if="kyc" :class="['detail-kyc', `detail-kyc--${kyc.type}`]">
             <span>{{ kyc.text }}</span>
@@ -41,16 +41,16 @@
             <template #default="{ row }">{{ row.statusText || row.status }}</template>
           </el-table-column>
           <el-table-column label="流量剩余" min-width="120">
-            <template #default="{ row }">{{ row.remainingText || "—" }}</template>
+            <template #default="{ row }">{{ row.remainingText || "-" }}</template>
           </el-table-column>
           <el-table-column v-if="card.voiceRemainingText" label="语音" min-width="140">
-            <template #default="{ row }">{{ row.voiceUsageText || row.voiceRemainingText || "—" }}</template>
+            <template #default="{ row }">{{ row.voiceUsageText || row.voiceRemainingText || "-" }}</template>
           </el-table-column>
           <el-table-column v-if="card.smsRemainingText" label="短信" min-width="130">
-            <template #default="{ row }">{{ row.smsUsageText || row.smsRemainingText || "—" }}</template>
+            <template #default="{ row }">{{ row.smsUsageText || row.smsRemainingText || "-" }}</template>
           </el-table-column>
           <el-table-column label="到期" min-width="160">
-            <template #default="{ row }">{{ row.expiresText || "—" }}</template>
+            <template #default="{ row }">{{ row.expiresText || "-" }}</template>
           </el-table-column>
         </el-table>
       </template>

@@ -3,10 +3,10 @@
     <el-card>
       <div class="mb_10 ops-head">
         <el-button type="primary" :loading="loading" @click="load">刷新</el-button>
-        <span class="liroam-hint">容量阈值取设置项 alert.db_capacity_mb；超过 80% 进「运营告警」。处置见仓库 docs/ops-runbook.md。</span>
+        <span class="liroam-hint">容量使用率超过 80% 时触发运营告警。</span>
       </div>
 
-      <el-descriptions title="数据库容量" :column="1" border class="mb_10">
+      <el-descriptions title="存储容量" :column="1" border class="mb_10">
         <el-descriptions-item label="占用">
           <div class="capacity">
             <el-progress :percentage="usage.percent" :status="usage.status" :stroke-width="14" style="width: 320px" />

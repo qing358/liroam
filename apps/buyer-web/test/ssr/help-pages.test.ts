@@ -54,7 +54,7 @@ describe('帮助中心', () => {
     expect(text).toContain('扫码安装 eSIM')
     expect(text).toContain('什么时候安装 eSIM 最合适？')
     const none = await html('/help?q=关于')
-    expect(none.text).toContain('没有找到「关于」')
+    expect(none.text).toContain('没有找到 关于')
     expect(none.text).not.toContain('href="/help/1371780016521609216"')
   })
 })

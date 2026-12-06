@@ -207,7 +207,7 @@
 
     <!-- top10商品 -->
     <div class="card transform">
-      <h4>热卖商品TOP10 · {{ rangeTitle }}</h4>
+      <h4>热卖商品TOP10（{{ rangeTitle }}）</h4>
       <el-table stripe :data="topHotGoodsData" style="width: 100%">
         <el-table-column type="index" label="排名" width="100" align="center" />
         <el-table-column prop="goodsName" label="商品名称" />
@@ -222,7 +222,7 @@
 
     <!-- top10店铺 -->
     <div class="card transform">
-      <h4>热卖店铺TOP10 · {{ rangeTitle }}</h4>
+      <h4>热卖店铺TOP10（{{ rangeTitle }}）</h4>
       <el-table stripe :data="topHotShopsData" style="width: 100%">
         <el-table-column type="index" label="排名" width="100" align="center" />
         <el-table-column prop="storeName" label="店铺名称" />

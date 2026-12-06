@@ -119,7 +119,7 @@ function search() {
         <HelpArticleList v-if="data!.articles.length" :articles="data!.articles" />
         <div v-else class="py-10 text-center">
           <p class="font-medium text-highlighted">
-            没有找到「{{ q }}」
+            没有找到 {{ q }}
           </p>
         </div>
       </section>

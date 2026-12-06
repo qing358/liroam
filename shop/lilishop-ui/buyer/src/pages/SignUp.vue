@@ -12,7 +12,7 @@
     <div class="signup-banner">
       <div class="signup-brand">
         <h2 class="brand-title">出境旅行卡，一个账号管理</h2>
-        <p class="brand-desc">注册后即可选购套餐，并在「我的卡」查看每张卡的开卡进度与用量</p>
+        <p class="brand-desc">注册后即可选购套餐，并在我的卡页面查看每张卡的开卡进度与用量</p>
         <ul class="brand-features">
           <li>eSIM 付款后在线发放激活码，实体卡发货可查物流</li>
           <li>多张卡集中管理，续费、加包不用换卡</li>

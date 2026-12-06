@@ -11,9 +11,9 @@
       <tbody>
         <tr v-for="item in regions" :key="item.code || item.name">
           <td>{{ item.name || item.code }}</td>
-          <td>{{ item.continent || "—" }}</td>
+          <td>{{ item.continent || "-" }}</td>
           <td><span v-if="item.kycRequired" class="usage-region__kyc">需实名</span><span v-else>无需</span></td>
-          <td class="usage-region__note">{{ item.note || "—" }}</td>
+          <td class="usage-region__note">{{ item.note || "-" }}</td>
         </tr>
       </tbody>
     </table>

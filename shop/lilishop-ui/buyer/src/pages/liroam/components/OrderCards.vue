@@ -13,8 +13,8 @@
           <span v-if="card.usageRegionName">{{ card.usageRegionName }}</span>
           <span v-if="cardFormText(card)">{{ cardFormText(card) }}</span>
           <span v-if="card.iccidLast4">尾号 {{ card.iccidLast4 }}</span>
-          <span>流量剩余 {{ card.remainingText || "—" }}</span>
-          <span>到期 {{ card.expiresText || "—" }}</span>
+          <span>流量剩余 {{ card.remainingText || "-" }}</span>
+          <span>到期 {{ card.expiresText || "-" }}</span>
         </div>
       </div>
       <div class="order-card__actions">

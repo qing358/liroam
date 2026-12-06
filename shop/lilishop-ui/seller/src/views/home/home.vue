@@ -289,12 +289,12 @@ function compareText(today, yesterday) {
   const t = Number(today) || 0;
   const y = Number(yesterday) || 0;
   if (y === 0) {
-    return t > 0 ? "↑ --" : "—";
+    return t > 0 ? "↑ --" : "-";
   }
   const rate = (((t - y) / y) * 100).toFixed(1);
   if (t > y) return `↑ ${rate}%`;
   if (t < y) return `↓ ${Math.abs(rate)}%`;
-  return "—";
+  return "-";
 }
 function compareClass(today, yesterday) {
   const t = Number(today) || 0;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getCard, type CardView } from '~/services/cards'
-import { refundTargets } from '~/utils/cards'
+import { hasValidExpiry, refundTargets } from '~/utils/cards'
 
 // 卡详情与安装（稿 10）：入壳；左侧安装区，右侧用量、套餐记录与订单、退款入口
 definePageMeta({ middleware: 'auth', hideTabs: true, account: true })
@@ -65,7 +65,7 @@ onMounted(async () => {
             </h3>
             <CardUsage :card="card" />
             <p class="text-xs text-muted">
-              更新于 {{ card.updatedText }}，{{ card.expiresText === '—' ? '安装后开始使用时计时' : `${card.expiresText} 到期` }}
+              更新于 {{ card.updatedText }}，{{ hasValidExpiry(card.expiresText) ? `${card.expiresText} 到期` : '安装后开始使用时计时' }}
             </p>
             <UButton v-if="card.canTopUp" block variant="soft" icon="i-lucide-plus" label="加包" :to="`/cards/${card.id}/topup`" />
           </UCard>

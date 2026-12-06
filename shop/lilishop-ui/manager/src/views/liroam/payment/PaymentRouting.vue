@@ -5,7 +5,7 @@
         <div>
           <div class="lr-page-title">支付通道与路由管控</div>
           <div class="lr-page-subtitle">
-            统一管理央行持牌一清聚合收单（拉卡拉）与微信支付、支付宝官方直连通道，按终端与支付方式实时切换收单路由，全链路记录支付尝试与原路退审计流水。
+            配置支付通道、按终端与支付方式切换收单路由，并查看支付与退款记录。
           </div>
         </div>
         <div class="lr-header-actions">
@@ -20,7 +20,7 @@
             type="info"
             :closable="false"
             show-icon
-            title="合规清算说明：拉卡拉为中国人民银行持牌支付机构（一清合规聚合收单），覆盖微信支付、支付宝与云闪付，资金经央行与银联或网联备付金监管直清公司对公账户；平台同时保留微信官方直连与支付宝官方直连能力，支持平滑切流与应急回退。"
+            title="拉卡拉聚合收单支持微信支付、支付宝与云闪付；同时支持微信官方直连与支付宝官方直连，可随时切换。"
             class="mb_12"
           />
 
@@ -132,7 +132,7 @@
             type="warning"
             :closable="false"
             show-icon
-            title="路由切换对新发起支付立即生效；已支付订单发生售后退款时，系统自动锁定原支付尝试通道（商户号、终端号与流水号）原路退回，不受后续切流影响。"
+            title="路由切换对新支付立即生效；已支付订单退款时自动按原支付通道退回。"
             class="mb_12"
           />
 
@@ -190,7 +190,7 @@
 
           <div class="lr-matrix-footer mt_12">
             <div class="liroam-hint">
-              未启用或未通过凭证完备校验的通道自动置灰禁止切流；余额支付（WALLET）前台可见性同时受系统功能开关预存款控制。
+              未启用或未完成配置的通道不可选择；余额支付同时受预存款功能开关控制。
             </div>
             <div class="lr-btn-group">
               <el-button :disabled="savingRoutes" @click="loadRoutesAndChannels">重置未保存修改</el-button>
@@ -367,7 +367,7 @@
               <el-input v-model="editingDraft.config[field.key]" :placeholder="field.placeholder" clearable />
             </template>
             <div v-if="editingDraft.channelCode === 'LAKALA' && field.key === 'subAppId'" class="liroam-hint mt_4">
-              已在拉卡拉报备关联微信小程序 AppID 时填写，走原生主扫 PREORDER（wx.requestPayment）；留空则自动降级走拉卡拉聚合收银台半屏小程序（wx.openEmbeddedMiniProgram）。
+              已报备关联微信小程序 AppID 时填写，直接调起微信原生支付；留空则使用拉卡拉半屏收银台。
             </div>
           </el-form-item>
 

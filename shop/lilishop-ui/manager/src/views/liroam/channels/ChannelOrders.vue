@@ -23,7 +23,7 @@
         <el-button type="primary" :disabled="!filter.channelId" :loading="pulling" @click="pullNow">立即拉单</el-button>
         <el-date-picker v-model="reconDay" type="date" value-format="YYYY-MM-DD" placeholder="对账日期" style="width: 150px" />
         <el-button :disabled="!filter.channelId || !reconDay" :loading="reconciling" @click="reconcile">跑日对账</el-button>
-        <span class="liroam-channel-tip">先选渠道；对账按北京时间自然日比对渠道结算单与本站渠道单、履约结果。</span>
+        <span class="liroam-channel-tip">选择渠道与日期即可拉单或核对渠道结算账单。</span>
       </div>
     </el-card>
 
@@ -75,7 +75,7 @@
           </template>
         </el-table-column>
         <el-table-column label="买家认领" width="90">
-          <template #default="{ row }">{{ row.claimed ? "已认领" : "—" }}</template>
+          <template #default="{ row }">{{ row.claimed ? "已认领" : "-" }}</template>
         </el-table-column>
         <el-table-column prop="orderedText" label="下单时间" width="140" />
         <el-table-column label="异常" min-width="180" show-overflow-tooltip>
@@ -102,7 +102,7 @@
     <el-card>
       <el-collapse @change="onDevToggle">
         <el-collapse-item title="模拟渠道（仅开发 / 测试环境；资质未到前用于演示）" name="dev">
-          <p v-if="!sim" class="liroam-channel-tip">先在上方选择一个装配了模拟实现的渠道。</p>
+          <p v-if="!sim" class="liroam-channel-tip">先在上方选择一个支持模拟演示的渠道。</p>
           <template v-else>
           <p class="liroam-channel-tip">当前：{{ sim.code }}（{{ sim.name }}）</p>
           <el-form inline class="search-form">
@@ -299,7 +299,7 @@ async function retryWriteBack(line) {
   try {
     const res = await retryChannelWriteBack(line.id);
     if (res && res.success) {
-      ElMessage.success("已重新排队回传，worker 下一轮会回传");
+      ElMessage.success("已重新排队回传，稍后将自动重试");
       load();
     }
   } catch {
@@ -353,7 +353,7 @@ async function createMockOrder() {
   try {
     const res = await createMockChannelOrder(sim.value.adapterKey, { ...mock });
     if (res && res.success) {
-      ElMessage.success(`模拟单 ${res.result.orderId} 已生成，点「立即拉单」入单`);
+      ElMessage.success(`模拟单 ${res.result.orderId} 已生成，可点击立即拉单入单`);
       loadMockOrders();
     }
   } catch {

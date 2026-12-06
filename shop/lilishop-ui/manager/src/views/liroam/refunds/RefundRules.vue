@@ -2,7 +2,7 @@
   <div class="search">
     <el-card>
       <div class="rules-toolbar">
-        <div class="rules-tip">退款申请时按「退款时卡状态 + 对象」匹配一条规则；每次保存生成新版本并记审计。没有匹配规则时一律需人工审核。</div>
+        <div class="rules-tip">按申请退款时的卡状态与退款对象匹配处理规则；未命中规则时默认转人工审核。</div>
         <div>
           <el-button @click="addRow">新增规则</el-button>
           <el-button type="primary" @click="load">刷新</el-button>

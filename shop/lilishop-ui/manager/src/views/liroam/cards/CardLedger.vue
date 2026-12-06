@@ -74,7 +74,7 @@
         <template v-if="detail">
           <el-descriptions :column="2" border>
             <el-descriptions-item v-for="field in DETAIL_FIELDS" :key="field.key" :label="field.label">
-              {{ field.format ? field.format(detail) : pick(detail, ...field.keys) || "—" }}
+              {{ field.format ? field.format(detail) : pick(detail, ...field.keys) || "-" }}
             </el-descriptions-item>
           </el-descriptions>
           <h4 class="liroam-section-title">套餐</h4>
@@ -85,15 +85,15 @@
             </el-table-column>
             <el-table-column prop="remainingText" label="流量剩余" min-width="100" />
             <el-table-column label="语音" min-width="130">
-              <template #default="{ row }">{{ row.voiceUsageText || row.voiceRemainingText || "—" }}</template>
+              <template #default="{ row }">{{ row.voiceUsageText || row.voiceRemainingText || "-" }}</template>
             </el-table-column>
             <el-table-column label="短信" min-width="120">
-              <template #default="{ row }">{{ row.smsUsageText || row.smsRemainingText || "—" }}</template>
+              <template #default="{ row }">{{ row.smsUsageText || row.smsRemainingText || "-" }}</template>
             </el-table-column>
             <el-table-column prop="expiresText" label="到期" min-width="140" />
           </el-table>
           <template v-if="track">
-            <h4 class="liroam-section-title">物流 · {{ track.logisticsCompany }} {{ track.logisticsNo }}（{{ track.shippedText }} 寄出）</h4>
+            <h4 class="liroam-section-title">物流：{{ track.logisticsCompany }} {{ track.logisticsNo }}（{{ track.shippedText }} 寄出）</h4>
             <el-timeline v-if="listOf(track.events).length">
               <el-timeline-item v-for="(e, i) in track.events" :key="i" :timestamp="e.timeText" :type="i === 0 ? 'primary' : ''">{{ e.description }}</el-timeline-item>
             </el-timeline>
@@ -141,7 +141,7 @@
         <el-form-item label="运单号" required>
           <el-input v-model="shipmentForm.logisticsNo" placeholder="运单号" />
         </el-form-item>
-        <div class="liroam-hint">保存即视为该卡已交付；整单都交付后自动在订单上发货（同一运单），买家在「我的卡」看到物流。</div>
+        <div class="liroam-hint">保存后该卡标记为已交付；整单交付后自动同步订单发货状态。</div>
       </el-form>
       <template #footer>
         <el-button @click="shipmentVisible = false">取消</el-button>
@@ -176,13 +176,13 @@
             <el-radio value="MANUAL">转人工分包</el-radio>
             <el-radio value="SPLIT">按运单自动分包</el-radio>
           </el-radio-group>
-          <div class="liroam-hint">实体卡分几个快递寄出时，订单发货怎么做：转人工会生成待办，由运营在订单管理分包发货；自动分包按运单逐包发货，eSIM 随第一个包。</div>
+          <div class="liroam-hint">一笔订单分多个包裹寄出时的处理方式：转人工由运营分包发货，或按运单自动拆包。</div>
         </el-form-item>
         <el-form-item label="物流轨迹来源">
           <el-select v-model="shippingForm.trackingSource" style="width: 220px">
             <el-option v-for="key in shippingSources" :key="key" :label="TRACKING_SOURCE_TEXT[key] || key" :value="key" />
           </el-select>
-          <div class="liroam-hint">壳物流插件需在「设置 › 物流设置」选快递鸟或快递100并填账号；未配好时买家只看到运单号。</div>
+          <div class="liroam-hint">需在系统设置的物流设置中配置快递鸟或快递100账号，未配置时仅展示运单号。</div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -237,7 +237,7 @@
           </el-select>
         </el-form-item>
         <div class="liroam-hint">
-          系统将直连所选供应商远端门户拉取未开订空闲卡（Idle），按加密 ICCID 哈希自动幂等去重入库；已在池内或已出卡的卡号自动跳过，不会重复导入或覆盖。
+          从所选供应商拉取未使用的空闲卡号，已存在的卡号会自动跳过。
         </div>
       </el-form>
       <template #footer>
@@ -361,7 +361,7 @@ const shipmentForm = reactive({ logisticsId: "", logisticsNo: "" });
 const shipmentSaving = ref(false);
 const logistics = ref([]);
 
-const TRACKING_SOURCE_TEXT = { shell: "壳物流插件（快递鸟/快递100）", mock: "模拟轨迹（仅本机/测试）" };
+const TRACKING_SOURCE_TEXT = { shell: "物流服务商（快递鸟/快递100）", mock: "模拟轨迹（仅本机/测试）" };
 const shippingVisible = ref(false);
 const shippingSaving = ref(false);
 const shippingSources = ref([]);

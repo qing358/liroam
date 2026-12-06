@@ -81,7 +81,7 @@ export function channelBadgeMeta(channel) {
     return {
       qualification: "央行持牌合规一清聚合收单",
       tagType: "success",
-      note: "覆盖微信支付、支付宝与云闪付，资金经央行与银联或网联备付金监管直清公司对公结算户；配置关联小程序 subAppId 时走原生主扫 PREORDER，留空自动切换聚合收银台 CCSS_COUNTER",
+      note: "支持微信支付、支付宝与云闪付，资金直清公司对公结算户；配置关联小程序 AppID 时调起原生支付，留空使用半屏收银台",
     };
   }
   if (code === "WECHAT_DIRECT") {

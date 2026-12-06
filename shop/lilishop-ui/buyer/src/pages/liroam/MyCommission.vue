@@ -19,7 +19,7 @@
           <div class="commission-figure"><label>已提现</label><b>¥{{ fenToYuan(summary.withdrawnFen) }}</b></div>
         </div>
         <p class="commission-tip">
-          佣金在卡交付后记入「待结算」，到结算日转为可提现；订单退款会相应扣回佣金。最低提现 ¥{{ fenToYuan(summary.minWithdrawFen) }}{{ summary.approvalRequired ? "，提交后需平台审核" : "" }}，由平台线下打款。
+          佣金在卡交付后记入待结算，到结算日转为可提现；订单退款会相应扣回佣金。最低提现 ¥{{ fenToYuan(summary.minWithdrawFen) }}{{ summary.approvalRequired ? "，提交后需平台审核" : "" }}，由平台线下打款。
         </p>
 
         <el-tabs v-model="tab">

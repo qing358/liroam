@@ -123,9 +123,9 @@ test('旅行卡商品枚举：实名闸与上架状态', () => {
 });
 
 test('套餐模板额度：只列有的项，流量按 GB，语音按分钟取整', () => {
-  assert.equal(planQuotaText({ dataQuotaBytes: 3 * 2 ** 30, voiceSeconds: 6000, smsCount: 50, validityDays: 30 }), '3 GB · 100 分钟 · 50 条 · 30 天');
-  assert.equal(planQuotaText({ dataQuotaBytes: 2 ** 29, voiceSeconds: null, smsCount: null, validityDays: 7 }), '0.5 GB · 7 天');
-  assert.equal(planQuotaText({ voiceSeconds: 90, validityDays: 1 }), '1 分钟 · 1 天');
+  assert.equal(planQuotaText({ dataQuotaBytes: 3 * 2 ** 30, voiceSeconds: 6000, smsCount: 50, validityDays: 30 }), '3 GB / 100 分钟 / 50 条 / 30 天');
+  assert.equal(planQuotaText({ dataQuotaBytes: 2 ** 29, voiceSeconds: null, smsCount: null, validityDays: 7 }), '0.5 GB / 7 天');
+  assert.equal(planQuotaText({ voiceSeconds: 90, validityDays: 1 }), '1 分钟 / 1 天');
   assert.equal(planQuotaText(null), '');
 });
 

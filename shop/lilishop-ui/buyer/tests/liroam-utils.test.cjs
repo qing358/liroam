@@ -116,7 +116,7 @@ test('额度行：流量总在，语音短信只在产品有该能力（后端�
   assert.deepEqual(quotaRows({ remainingText: '4 GB', voiceRemainingText: '45 分钟', smsRemainingText: '47 条' }), [
     { label: '流量剩余', value: '4 GB' }, { label: '语音剩余', value: '45 分钟' }, { label: '短信剩余', value: '47 条' },
   ]);
-  assert.deepEqual(quotaRows({}), [{ label: '流量剩余', value: '—' }]);
+  assert.deepEqual(quotaRows({}), [{ label: '流量剩余', value: '-' }]);
 });
 
 test('认领渠道订单：订单号与手机号必填，手机号允许 +86、空格与横线', () => {
