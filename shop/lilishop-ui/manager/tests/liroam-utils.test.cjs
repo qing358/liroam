@@ -222,3 +222,19 @@ test('运维概览：容量占比与后端告警同口径（≥80% 注意、≥1
   assert.deepEqual(capacityUsage(150, 100), { percent: 100, status: 'exception' });
   assert.deepEqual(capacityUsage(5, 0), { percent: 0, status: 'success' });
 });
+
+test('系统设置：包含 EMAIL_SETTING 邮箱配置标签页、模板注册与表单字段（host/port/username/password/fromName/sslEnable/isTestModel）', () => {
+  const settingManageVue = fs.readFileSync(path.join(__dirname, '../src/views/sys/setting-manage/settingManage.vue'), 'utf8');
+  const templateJs = fs.readFileSync(path.join(__dirname, '../src/views/sys/setting-manage/template.js'), 'utf8');
+  const emailSettingVuePath = path.join(__dirname, '../src/views/sys/setting-manage/setting/EMAIL_SETTING.vue');
+
+  assert.match(settingManageVue, /type:\s*"EMAIL_SETTING"/);
+  assert.match(settingManageVue, /name:\s*"邮箱配置"/);
+  assert.match(templateJs, /EMAIL_SETTING/);
+  assert.ok(fs.existsSync(emailSettingVuePath), '缺少 setting/EMAIL_SETTING.vue');
+
+  const emailSettingVue = fs.readFileSync(emailSettingVuePath, 'utf8');
+  for (const field of ['host', 'port', 'username', 'password', 'fromName', 'sslEnable', 'isTestModel']) {
+    assert.match(emailSettingVue, new RegExp(field), `EMAIL_SETTING.vue 缺少字段 ${field}`);
+  }
+});

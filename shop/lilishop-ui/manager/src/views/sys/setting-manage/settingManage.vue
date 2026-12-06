@@ -66,6 +66,11 @@ const setting = ref([
     type: "SMS_SETTING",
     name: "短信配置",
   },
+  //邮箱配置
+  {
+    type: "EMAIL_SETTING",
+    name: "邮箱配置",
+  },
   //阿里短信配置
   {
     type: "IM_SETTING",

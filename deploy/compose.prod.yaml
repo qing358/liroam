@@ -13,7 +13,7 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       SERVER_PORT: 39887
       LIROAM_WORKER_ENABLED: "true"
-      LIROAM_QUADCELL_LIVE_WRITES: "false"
+      LIROAM_QUADCELL_LIVE_WRITES: ${LIROAM_QUADCELL_LIVE_WRITES:-false}
       SPRING_DATASOURCE_URL: jdbc:mysql://${LIROAM_MYSQL_HOST:-rm-m5e52rcdaaod7e632.mysql.rds.aliyuncs.com}:${LIROAM_MYSQL_PORT:-3306}/${LIROAM_MYSQL_DB:-lilishop}?useUnicode=true&characterEncoding=utf-8&useSSL=false&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
       SPRING_DATASOURCE_USERNAME: ${LIROAM_MYSQL_USER:-liroamroot}
       SPRING_DATASOURCE_PASSWORD: ${LIROAM_MYSQL_PASSWORD:?缺少 LIROAM_MYSQL_PASSWORD}
@@ -59,7 +59,7 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       SERVER_PORT: 39888
       LIROAM_WORKER_ENABLED: "false"
-      LIROAM_QUADCELL_LIVE_WRITES: "false"
+      LIROAM_QUADCELL_LIVE_WRITES: ${LIROAM_QUADCELL_LIVE_WRITES:-false}
       SPRING_DATASOURCE_URL: jdbc:mysql://${LIROAM_MYSQL_HOST:-rm-m5e52rcdaaod7e632.mysql.rds.aliyuncs.com}:${LIROAM_MYSQL_PORT:-3306}/${LIROAM_MYSQL_DB:-lilishop}?useUnicode=true&characterEncoding=utf-8&useSSL=false&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
       SPRING_DATASOURCE_USERNAME: ${LIROAM_MYSQL_USER:-liroamroot}
       SPRING_DATASOURCE_PASSWORD: ${LIROAM_MYSQL_PASSWORD:?缺少 LIROAM_MYSQL_PASSWORD}

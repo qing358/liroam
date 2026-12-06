@@ -6,6 +6,7 @@ import POINT_SETTING from "./setting/POINT_SETTING";
 import LOGISTICS_SETTING from "./setting/LOGISTICS_SETTING";
 import OSS_SETTING from "./setting/OSS_SETTING";
 import SMS_SETTING from "./setting/SMS_SETTING";
+import EMAIL_SETTING from "./setting/EMAIL_SETTING";
 import IM_SETTING from "./setting/IM_SETTING";
 import LIVE_SETTING from "./setting/LIVE_SETTING";
 import WITHDRAWAL_SETTING from "./setting/WITHDRAWAL_SETTING";
@@ -26,6 +27,7 @@ export default {
   LOGISTICS_SETTING: markRaw(LOGISTICS_SETTING),
   OSS_SETTING: markRaw(OSS_SETTING),
   SMS_SETTING: markRaw(SMS_SETTING),
+  EMAIL_SETTING: markRaw(EMAIL_SETTING),
   IM_SETTING: markRaw(IM_SETTING),
   LIVE_SETTING: markRaw(LIVE_SETTING),
   WITHDRAWAL_SETTING: markRaw(WITHDRAWAL_SETTING),

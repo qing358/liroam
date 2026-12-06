@@ -100,6 +100,10 @@ public class SettingConfigServiceImpl implements SettingConfigService {
         if (settingEnum.equals(SettingEnum.WECHAT_OFFICIAL_ACCOUNT_SETTING)) {
             configValue = validatedSetting(configValue, WechatOfficialAccountSetting.class);
         }
+        if (settingEnum.equals(SettingEnum.EMAIL_SETTING)) {
+            EmailSetting emailSetting = parseSetting(configValue, EmailSetting.class);
+            configValue = JSONUtil.toJsonStr(emailSetting);
+        }
         return configValue;
     }
 
@@ -162,9 +166,9 @@ public class SettingConfigServiceImpl implements SettingConfigService {
             case DISTRIBUTION_SETTING:
                 return distributionSettingSupport.getSetting();
             case EMAIL_SETTING:
-                return setting == null ?
-                        new EmailSetting() :
-                        JSONUtil.toBean(setting.getSettingValue(), EmailSetting.class);
+                return EmailSetting.resolve(
+                        setting == null ? null : parseSetting(setting.getSettingValue(), EmailSetting.class),
+                        System::getenv);
             case GOODS_SETTING:
                 return setting == null ?
                         new GoodsSetting() :

@@ -42,7 +42,8 @@ class BrandThemeSettingTest {
 
         LiroamMigrations.migrate(jdbc.getDataSource());
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_setting", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_setting WHERE id = 'THEME_SETTING'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM li_setting WHERE id = 'EMAIL_SETTING'", Integer.class)).isEqualTo(1);
     }
 
     private static JdbcTemplate settingTable(String module) {

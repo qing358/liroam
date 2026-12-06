@@ -85,17 +85,48 @@ export function formatImageTag(component, version, repo = ACR_REPO) {
 }
 
 export function parseReleaseArgs(argv, env = {}) {
-  const action = argv.find((a) => !a.startsWith('--')) || 'build';
-  if (!['build', 'push', 'plan'].includes(action)) {
-    throw new Error(`未知子命令 ${action}；可用：build | push | plan`);
+  let action = null;
+  let rawVersion = env.LIROAM_IMAGE_VERSION || 'v0.1.0';
+  let rawComponents = null;
+  let dryRun = false;
+  let skipBuildArtifacts = false;
+  let pushFlag = false;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--version' && i + 1 < argv.length) {
+      i += 1;
+      rawVersion = argv[i];
+    } else if (arg.startsWith('--version=')) {
+      rawVersion = arg.slice('--version='.length);
+    } else if (arg === '--components' && i + 1 < argv.length) {
+      i += 1;
+      rawComponents = argv[i];
+    } else if (arg.startsWith('--components=')) {
+      rawComponents = arg.slice('--components='.length);
+    } else if (arg === '--dry-run') {
+      dryRun = true;
+    } else if (arg === '--skip-artifact-build') {
+      skipBuildArtifacts = true;
+    } else if (arg === '--push') {
+      pushFlag = true;
+    } else if (!arg.startsWith('--') && !action) {
+      action = arg === 'release' ? 'push' : arg;
+    }
   }
-  const versionFlag = argv.find((a) => a.startsWith('--version='));
-  const rawVersion = versionFlag ? versionFlag.slice('--version='.length) : (env.LIROAM_IMAGE_VERSION || 'v0.1.0');
+
+  if (!action) {
+    action = pushFlag ? 'push' : 'build';
+  } else if (pushFlag && action === 'build') {
+    action = 'push';
+  }
+  if (!['build', 'push', 'plan'].includes(action)) {
+    throw new Error(`未知子命令 ${action}；可用：build | push | release | plan`);
+  }
   const version = normalizeVersion(rawVersion);
 
-  const compFlag = argv.find((a) => a.startsWith('--components='));
-  const components = compFlag
-    ? compFlag.slice('--components='.length).split(',').map((s) => s.trim()).filter(Boolean)
+  const components = rawComponents
+    ? rawComponents.split(',').map((s) => s.trim()).filter(Boolean)
     : [...DEFAULT_COMPONENTS];
   for (const c of components) {
     if (!COMPONENT_SPECS[c]) {
@@ -107,8 +138,8 @@ export function parseReleaseArgs(argv, env = {}) {
     action,
     version,
     components,
-    dryRun: argv.includes('--dry-run') || action === 'plan',
-    skipBuildArtifacts: argv.includes('--skip-artifact-build'),
+    dryRun: dryRun || action === 'plan',
+    skipBuildArtifacts,
     urls: {
       siteUrl: env.NUXT_SITE_URL || DEFAULT_PROD_URLS.siteUrl,
       buyerApiUrl: env.LIROAM_DEPLOY_BUYER_API_URL || DEFAULT_PROD_URLS.buyerApiUrl,

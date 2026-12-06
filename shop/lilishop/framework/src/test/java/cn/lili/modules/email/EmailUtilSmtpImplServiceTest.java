@@ -65,11 +65,12 @@ class EmailUtilSmtpImplServiceTest {
     }
 
     @Test
-    void emailSettingAppliesDefaultsAndEnvOverrides() {
-        EmailSetting base = new EmailSetting();
-        base.setHost("smtp.old.example.com");
-        base.setUsername("old@example.com");
-        base.setPassword("old-secret");
+    void emailSettingPrioritizesDatabaseValuesAndFallsBackToEnvForBlankFields() {
+        EmailSetting seedWithBlankCredentials = new EmailSetting();
+        seedWithBlankCredentials.setHost("smtp.qq.com");
+        seedWithBlankCredentials.setPort(465);
+        seedWithBlankCredentials.setUsername("");
+        seedWithBlankCredentials.setPassword("");
 
         Map<String, String> env = Map.of(
                 "LIROAM_MAIL_HOST", "smtp.qq.com",
@@ -80,15 +81,29 @@ class EmailUtilSmtpImplServiceTest {
                 "LIROAM_MAIL_SSL_ENABLE", "true",
                 "LIROAM_MAIL_TEST_MODE", "false"
         );
-        EmailSetting resolved = EmailSetting.resolve(base, env::get);
+        EmailSetting fallbackResolved = EmailSetting.resolve(seedWithBlankCredentials, env::get);
+        assertThat(fallbackResolved.getHost()).isEqualTo("smtp.qq.com");
+        assertThat(fallbackResolved.getPort()).isEqualTo(465);
+        assertThat(fallbackResolved.getUsername()).isEqualTo("notify@qq.com");
+        assertThat(fallbackResolved.getPassword()).isEqualTo("env-auth-token");
 
-        assertThat(resolved.getHost()).isEqualTo("smtp.qq.com");
-        assertThat(resolved.getPort()).isEqualTo(465);
-        assertThat(resolved.getUsername()).isEqualTo("notify@qq.com");
-        assertThat(resolved.getPassword()).isEqualTo("env-auth-token");
-        assertThat(resolved.getFromName()).isEqualTo("轻游 Liroam");
-        assertThat(resolved.getSslEnable()).isTrue();
-        assertThat(resolved.getIsTestModel()).isFalse();
+        EmailSetting adminConfigured = new EmailSetting();
+        adminConfigured.setHost("smtp.exmail.qq.com");
+        adminConfigured.setPort(587);
+        adminConfigured.setUsername("service&#64;mymanyou.com");
+        adminConfigured.setPassword("admin-saved-secret");
+        adminConfigured.setFromName("轻游出行通知");
+        adminConfigured.setSslEnable(false);
+        adminConfigured.setIsTestModel(true);
+
+        EmailSetting dbPriorityResolved = EmailSetting.resolve(adminConfigured, env::get);
+        assertThat(dbPriorityResolved.getHost()).isEqualTo("smtp.exmail.qq.com");
+        assertThat(dbPriorityResolved.getPort()).isEqualTo(587);
+        assertThat(dbPriorityResolved.getUsername()).isEqualTo("service@mymanyou.com");
+        assertThat(dbPriorityResolved.getPassword()).isEqualTo("admin-saved-secret");
+        assertThat(dbPriorityResolved.getFromName()).isEqualTo("轻游出行通知");
+        assertThat(dbPriorityResolved.getSslEnable()).isFalse();
+        assertThat(dbPriorityResolved.getIsTestModel()).isTrue();
     }
 
     @Test
