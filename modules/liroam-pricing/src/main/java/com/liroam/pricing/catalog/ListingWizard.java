@@ -168,9 +168,13 @@ public class ListingWizard {
 
             List<ListingSku> skus = new ArrayList<>();
             for (int i = 0; i < offerings.size(); i++) {
-                skus.add(new ListingSku(code(offerings.get(i).id(), form), offerings.get(i).planName(), n.plans().get(i).priceFen()));
+                skus.add(new ListingSku(code(offerings.get(i).id(), form), CatalogAdmin.unescapeSafeEntities(offerings.get(i).planName()), n.plans().get(i).priceFen()));
             }
-            Published published = shell.publish(new GoodsListing(n.goodsName().trim(), n.categoryPath().trim(), n.sellingPoint(), n.intro(),
+            Published published = shell.publish(new GoodsListing(
+                    CatalogAdmin.unescapeSafeEntities(n.goodsName().trim()),
+                    n.categoryPath().trim(),
+                    CatalogAdmin.unescapeSafeEntities(n.sellingPoint()),
+                    CatalogAdmin.unescapeSafeEntities(n.intro()),
                     n.images() == null ? List.of() : n.images(), form.shipsPhysically(), n.freightTemplateId(), n.listNow(), skus));
 
             List<ListedSku> listed = new ArrayList<>();

@@ -88,6 +88,47 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT nick_name FROM li_member WHERE id = 9100000000000002001", String.class)).isEqualTo("轻游自营店长");
     }
 
+    @Test
+    void unescapesHtmlEntityPlusSignInCatalogAndShellGoodsTables() {
+        DataSource ds = ItDatabase.fresh("schema_unescape_plus");
+        JdbcTemplate jdbc = new JdbcTemplate(ds);
+        jdbc.execute("""
+                CREATE TABLE li_goods (
+                    id BIGINT PRIMARY KEY,
+                    brand_id VARCHAR(64),
+                    goods_name VARCHAR(255),
+                    selling_point VARCHAR(255),
+                    intro TEXT,
+                    mobile_intro TEXT
+                ) CHARACTER SET utf8mb4
+                """);
+        jdbc.execute("""
+                CREATE TABLE li_goods_sku (
+                    id BIGINT PRIMARY KEY,
+                    brand_id VARCHAR(64),
+                    goods_name VARCHAR(255),
+                    simple_specs VARCHAR(255),
+                    specs TEXT,
+                    selling_point VARCHAR(255),
+                    intro TEXT,
+                    mobile_intro TEXT
+                ) CHARACTER SET utf8mb4
+                """);
+        jdbc.execute("CREATE TABLE li_order_item (id BIGINT PRIMARY KEY, goods_name VARCHAR(255), specs VARCHAR(255)) CHARACTER SET utf8mb4");
+
+        jdbc.update("INSERT INTO li_goods VALUES (10, '0', '日本 7 天 5GB &#43; 100 分钟', '高速 5G &#43; 通话', '支持 4G&#43;5G', '支持 4G&#43;5G')");
+        jdbc.update("INSERT INTO li_goods_sku VALUES (20, '0', '日本 7 天 5GB &#43; 100 分钟', '7 天 5GB &#43; 100 分钟 &#43; 50 条', '{\"套餐\":\"7 天 5GB &#43; 100 分钟 &#43; 50 条\"}', '高速 &#43; 稳定', '说明&#43;1', '说明&#43;2')");
+        jdbc.update("INSERT INTO li_order_item VALUES (30, '日本 7 天 5GB &#43; 100 分钟', '7 天 5GB &#43; 100 分钟 &#43; 50 条')");
+
+        MigrateResult result = LiroamMigrations.migrate(ds);
+        assertThat(result.success).isTrue();
+        assertThat(jdbc.queryForObject("SELECT goods_name FROM li_goods WHERE id = 10", String.class)).isEqualTo("日本 7 天 5GB + 100 分钟");
+        assertThat(jdbc.queryForObject("SELECT selling_point FROM li_goods WHERE id = 10", String.class)).isEqualTo("高速 5G + 通话");
+        assertThat(jdbc.queryForObject("SELECT simple_specs FROM li_goods_sku WHERE id = 20", String.class)).isEqualTo("7 天 5GB + 100 分钟 + 50 条");
+        assertThat(jdbc.queryForObject("SELECT specs FROM li_goods_sku WHERE id = 20", String.class)).isEqualTo("{\"套餐\":\"7 天 5GB + 100 分钟 + 50 条\"}");
+        assertThat(jdbc.queryForObject("SELECT specs FROM li_order_item WHERE id = 30", String.class)).isEqualTo("7 天 5GB + 100 分钟 + 50 条");
+    }
+
     /** 各阶段都会加迁移，按目录里的待执行数断言，不写死个数。 */
     private static int pending(DataSource ds) {
         return LiroamMigrations.flyway(ds).info().pending().length;

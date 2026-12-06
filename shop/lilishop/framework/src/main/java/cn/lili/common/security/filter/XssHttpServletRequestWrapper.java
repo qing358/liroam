@@ -189,7 +189,7 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
                     for (Map.Entry<String, Object> entry : map.entrySet()) {
                         //如果map.get(key)获取到的是字符串就需要进行处理，如果不是直接存储resultMap
                         if (map.get(entry.getKey()) instanceof String) {
-                            resultMap.put(entry.getKey(), filterXss(entry.getKey(), entry.getValue().toString()));
+                            resultMap.put(entry.getKey(), filterJsonValue(entry.getKey(), entry.getValue().toString()));
                         } else {
                             resultMap.put(entry.getKey(), entry.getValue());
                         }
@@ -291,6 +291,23 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
      */
     private String filterXss(String name, String value) {
         return cleanXSS(value);
+    }
+
+    /**
+     * JSON 请求体清洗后还原非 HTML 标签结构的安全符号（+、=、@、'），
+     * 避免套餐名、商品名（如「7 天 5GB + 100 分钟 + 50 条」）被转成 &#43; 乱码落库；
+     * 绝不还原 &lt;、&gt;、&quot; 等标签或属性边界符号。
+     */
+    private String filterJsonValue(String name, String value) {
+        String sanitized = filterXss(name, value);
+        if (sanitized == null) {
+            return null;
+        }
+        return sanitized
+                .replace("&#43;", "+")
+                .replace("&#61;", "=")
+                .replace("&#64;", "@")
+                .replace("&#39;", "'");
     }
 
 }

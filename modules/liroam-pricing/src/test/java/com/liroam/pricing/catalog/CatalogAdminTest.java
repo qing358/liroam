@@ -333,4 +333,15 @@ class CatalogAdminTest {
                 .extracting(ShellSkuDirectory.ShellSkuOption::skuId)
                 .containsExactlyInAnyOrder("G1-SIM", "G2-HK");
     }
+
+    @Test
+    void createPlanTemplateUnescapesHtmlEntityPlusSign() {
+        long id = admin.createPlanTemplate(new NewPlanTemplate("7 天 5GB &#43; 100 分钟 &#43; 50 条", 5, 100, 50, 7), "op1");
+
+        assertThat(admin.planTemplates())
+                .filteredOn(t -> t.id() == id)
+                .singleElement()
+                .extracting(CatalogAdmin.PlanTemplateRow::name)
+                .isEqualTo("7 天 5GB + 100 分钟 + 50 条");
+    }
 }

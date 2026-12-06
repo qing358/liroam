@@ -134,6 +134,24 @@ class XssFilterTest {
         assertThat(obj.getInt("count")).isEqualTo(10);
     }
 
+    @Test
+    @DisplayName("JSON RequestBody 中的加号与常规符号不被转义为 &#43; 等 HTML 数字实体乱码")
+    void preservesPlusSignInJsonRequestBody() throws IOException {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        String json = "{\"name\":\"7 天 5GB + 100 分钟 + 50 条\",\"spec\":\"5G + 语音\"}";
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+
+        when(request.getInputStream()).thenReturn(new DelegatingServletInputStream(bytes));
+
+        XssHttpServletRequestWrapper wrapper = new XssHttpServletRequestWrapper(request);
+        ServletInputStream in = wrapper.getInputStream();
+        String resultJson = IoUtil.read(in, StandardCharsets.UTF_8);
+
+        JSONObject obj = JSONUtil.parseObj(resultJson);
+        assertThat(obj.getStr("name")).isEqualTo("7 天 5GB + 100 分钟 + 50 条");
+        assertThat(obj.getStr("spec")).isEqualTo("5G + 语音");
+    }
+
     /**
      * 测试用委托输入流，包装字节数组供 ServletInputStream 读取。
      */

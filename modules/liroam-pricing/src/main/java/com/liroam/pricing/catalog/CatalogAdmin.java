@@ -250,7 +250,9 @@ public class CatalogAdmin {
 
     public List<PlanTemplateRow> planTemplates() {
         return jdbc.sql("SELECT id, name, data_quota_bytes, voice_seconds, sms_count, validity_days FROM lr_plan_template ORDER BY id DESC")
-                .query(PlanTemplateRow.class).list();
+                .query(PlanTemplateRow.class).list().stream()
+                .map(t -> new PlanTemplateRow(t.id(), unescapeSafeEntities(t.name()), t.dataQuotaBytes(), t.voiceSeconds(), t.smsCount(), t.validityDays()))
+                .toList();
     }
 
     public long createPlanTemplate(NewPlanTemplate t, String actor) {
@@ -263,14 +265,27 @@ public class CatalogAdmin {
         if (negative(t.dataGb()) || negative(t.voiceMinutes()) || negative(t.smsCount())) {
             throw new UserFacingException("额度不能为负数");
         }
+        String cleanName = unescapeSafeEntities(t.name().trim());
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO lr_plan_template (name, data_quota_bytes, voice_seconds, sms_count, validity_days) VALUES (?, ?, ?, ?, ?)")
-                .params(t.name().trim(), t.dataGb() == null ? null : t.dataGb() * GB, t.voiceMinutes() == null ? null : t.voiceMinutes() * 60L,
+                .params(cleanName, t.dataGb() == null ? null : t.dataGb() * GB, t.voiceMinutes() == null ? null : t.voiceMinutes() * 60L,
                         t.smsCount(), t.validityDays())
                 .update(keys);
         long id = keys.getKey().longValue();
         audit.record(actor, "PLAN_TEMPLATE_CREATE", "PLAN_TEMPLATE", Long.toString(id), null, null);
         return id;
+    }
+
+    static String unescapeSafeEntities(String text) {
+        if (text == null) {
+            return null;
+        }
+        return text
+                .replace("&#43;", "+")
+                .replace("&#61;", "=")
+                .replace("&#64;", "@")
+                .replace("&#39;", "'")
+                .replace("&amp;", "&");
     }
 
     private record OfferingDbRow(long id, long supplierId, String supplierCode, long cardProductId, String cardProductName, Long regionId,
@@ -291,8 +306,8 @@ public class CatalogAdmin {
                   LEFT JOIN lr_region_group g ON g.id = o.region_group_id
                  ORDER BY o.id DESC
                 """).query(OfferingDbRow.class).list().stream()
-                .map(r -> new OfferingRow(r.id(), r.supplierId(), r.supplierCode(), r.cardProductId(), r.cardProductName(), r.regionId(),
-                        r.regionGroupId(), r.regionName(), r.planTemplateId(), r.planName(), r.kind(), r.upstreamPackageCode(),
+                .map(r -> new OfferingRow(r.id(), r.supplierId(), r.supplierCode(), r.cardProductId(), unescapeSafeEntities(r.cardProductName()), r.regionId(),
+                        r.regionGroupId(), unescapeSafeEntities(r.regionName()), r.planTemplateId(), unescapeSafeEntities(r.planName()), r.kind(), r.upstreamPackageCode(),
                         parsePayload(r.upstreamPayloadJson()), r.enabled()))
                 .toList();
     }
@@ -391,7 +406,11 @@ public class CatalogAdmin {
                   LEFT JOIN lr_region_group g ON g.id = b.region_group_id
                   LEFT JOIN lr_sku_price_version v ON v.sku_binding_id = b.id AND v.status = 'ACTIVE'
                  ORDER BY b.id DESC
-                """).query(SkuRow.class).list();
+                """).query(SkuRow.class).list().stream()
+                .map(s -> new SkuRow(s.id(), s.shellSkuId(), s.shellGoodsId(), s.skuKind(), s.supplierCode(), unescapeSafeEntities(s.cardProductName()),
+                        unescapeSafeEntities(s.regionName()), unescapeSafeEntities(s.planName()), s.form(), s.kycGateMode(), s.numberedGate(), s.listingState(), s.locked(),
+                        s.priceFen()))
+                .toList();
     }
 
     /** 列出尚未绑定旅行卡的壳商品 SKU，供后台下拉选择。 */
