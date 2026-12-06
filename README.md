@@ -10,8 +10,8 @@
 | `shop/lilishop-ui/` | 管理端 / 商家端 / 买家 PC / IM 前端（subtree） |
 | `shop/docker/` | 上游 docker 仓摘取：初始化 SQL、`my.cnf`、前端配置渲染库 |
 | `modules/` | 自研 Maven 模块（P1 起） |
-| `deploy/` | 本机专用中间件 compose 与端口登记 `ports.env` |
-| `scripts/` | 本机一键编排 `dev.mjs`、重活排队 `heavy.mjs` |
+| `deploy/` | 本机专用中间件 compose、端口登记 `ports.env`、生产容器编排 `compose.prod.yaml`、`docker/` 与宝塔反代 `baota-nginx.conf` |
+| `scripts/` | 本机一键编排 `dev.mjs`、重活排队 `heavy.mjs`、ACR 多组件镜像构建发布 `docker-release.mjs` |
 
 ## 本机一键启停
 

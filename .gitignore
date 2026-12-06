@@ -2,8 +2,9 @@
 .env
 .env.*
 !.env.example
-docs/media/想象智能 - MVNE info/*.xlsx
-docs/media/*MVNE info*/*.xlsx
+docs/media/想象智能 - MVNE info/
+docs/media/*MVNE info*/
+lili-logs/
 
 # OS
 .DS_Store
