@@ -42,7 +42,7 @@ export const useAppStore = defineStore("app", {
   actions: {
     // 动态添加主界面路由，需要缓存
     updateAppRouter(routes) {
-      this.routers.push(...routes);
+      this.routers = [otherRouter, ...(routes || [])];
       // 实际 addRoute 在 util.registerDynamicRoutes 中完成
     },
     updateDefaultRouter(routes) {
@@ -61,7 +61,16 @@ export const useAppStore = defineStore("app", {
       this.currNavTitle = v;
     },
     setTagsList(list) {
-      this.tagsList.push(...list);
+      const merged = [...otherRouter.children];
+      const seen = new Set(merged.map((item) => item && item.name).filter(Boolean));
+      for (const item of list || []) {
+        const target = item && item.children ? item.children[0] : item;
+        if (target && target.name && !seen.has(target.name)) {
+          seen.add(target.name);
+          merged.push(target);
+        }
+      }
+      this.tagsList = merged;
     },
     updateMenulist(routes) {
       this.menuList = routes;

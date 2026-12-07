@@ -83,10 +83,27 @@ util.collectLeafRoutes = function (routes, result = [], parentPath = "") {
   return result;
 };
 
+util.attachFirstRouterName = function(menuData) {
+  if (!Array.isArray(menuData)) return [];
+  for (let i = 0; i < menuData.length; i++) {
+    let t = menuData[i].children || [];
+    for (let k = 0; k < t.length; k++) {
+      let tt = t[k].children || [];
+      for (let z = 0; z < tt.length; z++) {
+        tt[z].children = null;
+        // 给所有三级路由添加字段，显示一级菜单name，方便点击页签时的选中筛选
+        tt[z].firstRouterName = menuData[i].name;
+      }
+    }
+  }
+  return menuData;
+};
+
 /** Vue Router 4：动态路由必须挂到 otherRouter 下，且刷新/热更新后需重新注册 */
 util.registerDynamicRoutes = function (menuData, options = {}) {
   const router = getRouter();
   if (!router) return;
+  util.attachFirstRouterName(menuData);
   const { rematch = true } = options;
   const pendingPath = router.currentRoute.value.fullPath;
   const pendingUnmatched = router.currentRoute.value.matched.length === 0;
@@ -198,21 +215,47 @@ util.openNewPage = function(name, argu, query) {
     });
     return;
   }
-  let tag = appStore.tagsList.filter(item => {
-    if (item.children) {
-      return name == item.children[0].name;
-    } else {
-      return name == item.name;
+  const findTagInStore = () => {
+    let matched = appStore.tagsList.filter(item => {
+      if (item.children) {
+        return name == item.children[0].name;
+      } else {
+        return name == item.name;
+      }
+    })[0];
+    if (!matched) {
+      matched = appStore.tagsList.find((item) => {
+        const candidate = item.children ? item.children[0] : item;
+        return util.isSameRoutePage(candidate, { name, path: currentPath });
+      });
+      if (matched && matched.children) {
+        matched = matched.children[0];
+      }
     }
-  });
-  tag = tag[0];
-  if (!tag) {
-    tag = appStore.tagsList.find((item) => {
-      const candidate = item.children ? item.children[0] : item;
-      return util.isSameRoutePage(candidate, { name, path: currentPath });
-    });
-    if (tag && tag.children) {
-      tag = tag.children[0];
+    return matched;
+  };
+
+  let tag = findTagInStore();
+  if (!tag && typeof window !== "undefined" && window.localStorage) {
+    try {
+      const raw = window.localStorage.getItem("menuData");
+      if (raw) {
+        util.initMenuData(JSON.parse(raw));
+        tag = findTagInStore();
+      }
+    } catch (e) {
+      // ignore parse error
+    }
+  }
+  if (!tag && router && name && router.hasRoute(name)) {
+    const routeRecord = router.getRoutes().find((r) => r.name === name);
+    if (routeRecord) {
+      const rawTitle = routeRecord.meta && routeRecord.meta.title ? String(routeRecord.meta.title) : name;
+      tag = {
+        title: rawTitle.replace(/\s*-\s*运营后台$/, ""),
+        path: routeRecord.path,
+        name: routeRecord.name,
+      };
     }
   }
   if (tag) {
@@ -276,6 +319,16 @@ util.initRouter = function() {
     return;
   }
   if (!appStore.added) {
+    const cachedRaw = window.localStorage.getItem("menuData");
+    if (cachedRaw) {
+      try {
+        const cachedMenu = util.attachFirstRouterName(JSON.parse(cachedRaw));
+        util.registerDynamicRoutes(cachedMenu, { rematch: false });
+        util.initMenuData(cachedMenu);
+      } catch (e) {
+        // ignore cache error
+      }
+    }
     // 第一次加载 读取数据
     // 加载菜单
     import("@/api/index").then(({ getCurrentPermissionList }) => {
@@ -283,22 +336,10 @@ util.initRouter = function() {
       if (!res.success) return false;
       let menuData = res.result;
 
-      // 格式化数据，设置 空children 为 null
-      for (let i = 0; i < menuData.length; i++) {
-        let t = menuData[i].children;
-        for (let k = 0; k < t.length; k++) {
-          let tt = t[k].children;
-          for (let z = 0; z < tt.length; z++) {
-            tt[z].children = null;
-            // 给所有三级路由添加字段，显示一级菜单name，方便点击页签时的选中筛选
-            tt[z].firstRouterName = menuData[i].name;
-          }
-        }
-      }
-
       if (!menuData) {
         return;
       }
+      util.attachFirstRouterName(menuData);
       util.initAllMenuData(constRoutes, menuData);
       util.registerDynamicRoutes(menuData);
       appStore.updateAppRouter(
@@ -317,7 +358,7 @@ util.initRouter = function() {
       appStore.setAdded(false);
       return;
     }
-    let menuData = JSON.parse(data);
+    let menuData = util.attachFirstRouterName(JSON.parse(data));
     util.registerDynamicRoutes(menuData);
     util.initMenuData(menuData);
   }
@@ -340,7 +381,7 @@ util.initAllMenuData = function(constRoutes, data) {
 util.initMenuData = function(data) {
   const appStore = useAppStore();
   const menuRoutes = [];
-  let menuData = data;
+  let menuData = util.attachFirstRouterName(data);
   // 顶部菜单 —— 首页固定置顶
   let navList = [{ name: 'home_index', title: '首页' }];
   menuData.forEach(e => {
@@ -355,6 +396,25 @@ util.initMenuData = function(data) {
   }
   // 存入pinia
   appStore.setNavList(navList);
+
+  // 无论当前 currNav 是否为 home_index，始终先把全量菜单路由同步进 routers 与 tagsList，
+  // 确保强刷页面后未点左侧菜单时，从运营手册或任意位置跨模块跳转都能立即在页签栏显示中文菜单名。
+  const allConstRoutes = [];
+  util.initAllMenuData(allConstRoutes, menuData);
+  appStore.updateAppRouter(
+    allConstRoutes.filter((item) => item.children && item.children.length > 0)
+  );
+  let tagsList = [];
+  appStore.routers.map(item => {
+    if (!item || !item.children) return;
+    if (item.children.length <= 1) {
+      if (item.children[0]) tagsList.push(item.children[0]);
+    } else {
+      tagsList.push(...item.children);
+    }
+  });
+  appStore.setTagsList(tagsList);
+
   let currNav = window.localStorage.getItem("currNav");
   if (currNav) {
     // 读取缓存title
@@ -387,16 +447,6 @@ util.initMenuData = function(data) {
   appStore.updateMenulist(
     menuRoutes.filter(item => item.children.length > 0)
   );
-
-  let tagsList = [];
-  appStore.routers.map(item => {
-    if (item.children.length <= 1) {
-      tagsList.push(item.children[0]);
-    } else {
-      tagsList.push(...item.children);
-    }
-  });
-  appStore.setTagsList(tagsList);
 };
 
 // 生成路由节点

@@ -193,10 +193,10 @@ watch(
 appStore.setOpenedList();
 
 onMounted(() => {
+  appStore.setOpenedList();
   init();
   resize();
   window.addEventListener("resize", resize);
-  appStore.setOpenedList();
 });
 
 onBeforeUnmount(() => {

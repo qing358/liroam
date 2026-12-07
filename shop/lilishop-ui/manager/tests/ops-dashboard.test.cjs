@@ -369,3 +369,113 @@ test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），与
   assert.doesNotMatch(manualVue, /[·—「」『』→]|->/, 'ops-manual.vue 含禁用符号 · — 「 」 『 』 -> →');
   assert.doesNotMatch(manualVue, /\p{Extended_Pictographic}/u, 'ops-manual.vue 含 emoji');
 });
+
+test('强刷后未点左侧菜单（currNav=home_index）直接从运营手册跳转：tagsList 包含全量菜单且 pageOpenedList 立即出现中文页签并更新 query', () => {
+  const utilSrc = fs.readFileSync(path.join(__dirname, '../src/libs/util.js'), 'utf8');
+  const appStoreSrc = fs.readFileSync(path.join(__dirname, '../src/stores/app.js'), 'utf8');
+
+  // 1. initMenuData 中必须在 currNav === 'home_index' 提前 return 之前完成全量路由与 tagsList 同步
+  const setTagsIdx = utilSrc.indexOf('appStore.setTagsList(');
+  const homeReturnIdx = utilSrc.indexOf("if (currNav === 'home_index')");
+  assert.ok(setTagsIdx > 0 && homeReturnIdx > 0 && setTagsIdx < homeReturnIdx, 'util.initMenuData 必须在 currNav === home_index return 之前调用 setTagsList 初始化全量菜单标签');
+
+  // 2. bootstrapDynamicRoutesFromCache 或 initRouter 在有缓存 menuData 时须同步初始化菜单标签
+  assert.match(utilSrc, /attachFirstRouterName/, 'util.js 须统一补齐 firstRouterName 确保跨模块跳转时左侧菜单联动');
+
+  // 3. appStore.setTagsList 须按 name 去重合并，防止多次 initMenuData 重复堆积
+  assert.match(appStoreSrc, /setTagsList\(list\)\s*\{[\s\S]*?new Set/, 'stores/app.js 的 setTagsList 须按 name 去重');
+
+  // 4. 行为级沙盒验证：模拟在 /ops-manual 强刷后 currNav=home_index（从未点过左侧菜单），直接点击手册按钮跳转
+  const otherChildren = [
+    { path: 'home', title: '首页', name: 'home_index' },
+    { path: 'ops-manual', title: '运营手册', name: 'ops-manual' },
+  ];
+  const fakeStore = {
+    added: false,
+    navList: [],
+    currNav: '',
+    currNavTitle: '',
+    menuList: [],
+    routers: [{ children: [...otherChildren] }],
+    tagsList: [...otherChildren],
+    pageOpenedList: [
+      { title: '首页', path: '', name: 'home_index' },
+      { title: '运营手册', path: 'ops-manual', name: 'ops-manual' },
+    ],
+    setNavList(list) { this.navList = list; },
+    setCurrNav(v) { this.currNav = v; },
+    setCurrNavTitle(v) { this.currNavTitle = v; },
+    updateMenulist(routes) { this.menuList = routes; },
+    updateAppRouter(routes) { this.routers = [{ children: [...otherChildren] }, ...(routes || [])]; },
+    setTagsList(list) {
+      const merged = [...otherChildren];
+      const seen = new Set(merged.map((item) => item && item.name).filter(Boolean));
+      for (const item of list || []) {
+        const target = item && item.children ? item.children[0] : item;
+        if (target && target.name && !seen.has(target.name)) {
+          seen.add(target.name);
+          merged.push(target);
+        }
+      }
+      this.tagsList = merged;
+    },
+    increateTag(tagObj) { this.pageOpenedList.push(tagObj); },
+    updateOpenedList(get) {
+      const openedPage = this.pageOpenedList[get.index];
+      if (get.argu) openedPage.argu = get.argu;
+      if (get.query) openedPage.query = get.query;
+      this.pageOpenedList.splice(get.index, 1, openedPage);
+    },
+  };
+  const fakeRouter = {
+    currentRoute: { value: { name: 'ops-manual', path: '/ops-manual', fullPath: '/ops-manual' } },
+    hasRoute: () => true,
+    getRoutes: () => [],
+  };
+  const sampleMenuData = [
+    {
+      name: 'liroam',
+      title: '漫游',
+      level: 0,
+      children: [
+        {
+          name: 'liroamCatalog',
+          title: '目录与定价',
+          level: 1,
+          children: [
+            { name: 'liroamCardProducts', title: '卡产品与资费', level: 2, frontRoute: 'liroam/catalog/CardProducts' },
+            { name: 'liroamPlanOfferings', title: '套餐模板与映射', level: 2, frontRoute: 'liroam/catalog/PlanOfferings' },
+            { name: 'liroamTravelCardListing', title: '旅行卡上架', level: 2, frontRoute: 'liroam/catalog/TravelCardListing' },
+          ],
+        },
+      ],
+    },
+  ];
+  const fakeWindow = {
+    localStorage: {
+      store: { menuData: JSON.stringify(sampleMenuData), currNav: 'home_index' },
+      getItem(k) { return this.store[k] || null; },
+      setItem(k, v) { this.store[k] = String(v); },
+    },
+    document: { title: '' },
+  };
+  const runnableUtilSrc = utilSrc
+    .replace(/^import .*$/gm, '')
+    .replace(/^export default util;\s*$/m, 'return util;');
+  const loadUtil = new Function('lazyLoading', 'getRouter', 'useAppStore', 'Cookies', 'window', runnableUtilSrc);
+  const utilInstance = loadUtil((p) => p, () => fakeRouter, () => fakeStore, { get: () => '1' }, fakeWindow);
+
+  // 强刷后即使 currNav=home_index（从未点过左侧菜单），openNewPage 也能自动从 menuData 初始化全量 tagsList 并生成中文页签
+  utilInstance.openNewPage('liroamCardProducts', undefined, { tab: 'tariffs' });
+  const cardProdTag = fakeStore.pageOpenedList.find((p) => p.name === 'liroamCardProducts');
+  assert.ok(cardProdTag, '首次从运营手册点击按钮后，pageOpenedList 须立即生成 liroamCardProducts 页签');
+  assert.equal(cardProdTag.title, '卡产品与资费', '页签须显示中文菜单名「卡产品与资费」');
+  assert.deepEqual(cardProdTag.query, { tab: 'tariffs' }, '页签须携带 query: { tab: "tariffs" }');
+  assert.equal(cardProdTag.firstRouterName, 'liroam', '页签须携带一级菜单标识以驱动左侧菜单联动');
+
+  // 再次从运营手册点击同一页面的另一个子 Tab 按钮（查看卡产品列表），页签不重复且 query 更新为 products
+  utilInstance.openNewPage('liroamCardProducts', undefined, { tab: 'products' });
+  const allCardProdTags = fakeStore.pageOpenedList.filter((p) => p.name === 'liroamCardProducts');
+  assert.equal(allCardProdTags.length, 1, '再次点击同一路由不同子 Tab 时不得重复生成页签');
+  assert.deepEqual(allCardProdTags[0].query, { tab: 'products' }, '已有页签的 query 须更新为 { tab: "products" }');
+});
