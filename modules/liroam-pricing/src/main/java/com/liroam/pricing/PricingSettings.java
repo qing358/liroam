@@ -5,6 +5,7 @@ import java.time.Duration;
 
 import com.liroam.common.setting.SettingKey;
 import com.liroam.common.setting.SettingScope;
+import com.liroam.pricing.fx.PublicHttpFxRateSource;
 import com.liroam.pricing.price.RepriceMode;
 import com.liroam.pricing.tariff.CarrierRule;
 
@@ -25,7 +26,7 @@ public final class PricingSettings {
     public static final SettingKey<BigDecimal> MIN_MARGIN_RATE = SettingKey.scoped("pricing.min_margin_rate", BigDecimal.class,
             new BigDecimal("0.10"), "最低毛利率；低于即出建议（dev 默认，待财务确认）", SettingScope.Type.SKU);
 
-    public static final SettingKey<String> FX_SOURCE = SettingKey.global("fx.source", String.class, "mock", "汇率来源（FxRateSource.key）");
+    public static final SettingKey<String> FX_SOURCE = SettingKey.global("fx.source", String.class, PublicHttpFxRateSource.KEY, "汇率来源（FxRateSource.key）");
 
     /** Spring cron（秒 分 时 日 月 周），按 {@code liroam.shell.zone} 时区解释。 */
     public static final SettingKey<String> FX_CRON = SettingKey.global("fx.cron", String.class, "0 0 9 * * *", "汇率同步时间，默认每日 09:00");

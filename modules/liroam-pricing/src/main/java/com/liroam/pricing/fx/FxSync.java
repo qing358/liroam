@@ -52,16 +52,16 @@ public class FxSync {
         String key = settings.get(PricingSettings.FX_SOURCE);
         FxRateSource source = sources.get().stream().filter(s -> s.key().equals(key)).findFirst().orElse(null);
         if (source == null) {
-            return fail(actor, key, "未装配汇率来源「" + key + "」，请检查 fx.source 配置");
+            return fail(actor, key, "未装配汇率来源 " + key + "，请检查 fx.source 配置");
         }
         FxQuote quote;
         try {
             quote = source.fetch(FxRates.BASE, FxRates.QUOTE);
         } catch (RuntimeException e) {
-            return fail(actor, key, "汇率来源「" + key + "」拉取失败：" + e.getMessage());
+            return fail(actor, key, "汇率来源 " + key + " 拉取失败：" + e.getMessage());
         }
         if (quote == null || quote.rate() == null || quote.rate().signum() <= 0) {
-            return fail(actor, key, "汇率来源「" + key + "」返回非正汇率：" + (quote == null ? null : quote.rate()));
+            return fail(actor, key, "汇率来源 " + key + " 返回非正汇率：" + (quote == null ? null : quote.rate()));
         }
         Instant now = clock.instant();
         long versionId = tx.execute(status -> {

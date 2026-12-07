@@ -17,9 +17,12 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import com.liroam.catalog.config.LiroamCatalogAutoConfiguration;
 import com.liroam.common.config.LiroamCommonAutoConfiguration;
+import com.liroam.common.setting.SettingScope;
+import com.liroam.common.setting.Settings;
 import com.liroam.common.testing.ItDatabase;
 import com.liroam.common.testing.TestKeys;
 import com.liroam.common.web.CurrentActor;
+import com.liroam.pricing.PricingSettings;
 import com.liroam.pricing.catalog.ListingWizard;
 import com.liroam.pricing.catalog.ShellGoodsPublisher;
 import com.liroam.pricing.catalog.ShellSkuDirectory;
@@ -27,6 +30,7 @@ import com.liroam.pricing.catalog.ShellSkuShelf;
 import com.liroam.pricing.destination.DestinationAdmin;
 import com.liroam.pricing.fx.FxSync;
 import com.liroam.pricing.fx.FxSyncJob;
+import com.liroam.pricing.fx.PublicHttpFxRateSource;
 import com.liroam.pricing.mock.MockFxAutoConfiguration;
 import com.liroam.pricing.mock.MockFxController;
 import com.liroam.pricing.mock.MockFxRateSource;
@@ -81,9 +85,12 @@ class PricingWiringTest {
         runner().run(ctx -> {
             assertThat(ctx).hasNotFailed()
                     .hasSingleBean(TariffImports.class).hasSingleBean(UsageRegionDescriber.class).hasSingleBean(FxSync.class)
+                    .hasSingleBean(PublicHttpFxRateSource.class)
                     .hasSingleBean(PriceVersions.class).hasSingleBean(OrderLineSnapshots.class)
                     .doesNotHaveBean(PricingBuyerController.class).doesNotHaveBean(PricingManagerController.class)
                     .doesNotHaveBean(FxSyncJob.class).doesNotHaveBean(MockFxRateSource.class).doesNotHaveBean(MockFxController.class);
+            assertThat(ctx.getBean(FxSync.class).availableSources()).containsExactly("er-api");
+            ctx.getBean(Settings.class).set(PricingSettings.FX_SOURCE, SettingScope.GLOBAL, "mock", "system:test");
             assertThat(ctx.getBean(FxSync.class).run("system:test").ok()).isFalse();
         });
     }
@@ -111,7 +118,10 @@ class PricingWiringTest {
     @Test
     void testProfileAddsMockSourceAndDevEndpointOnManagerOnly() {
         runner().withPropertyValues("spring.profiles.active=test", "liroam.web.surface=manager").run(ctx -> {
-            assertThat(ctx).hasNotFailed().hasSingleBean(MockFxRateSource.class).hasSingleBean(MockFxController.class);
+            assertThat(ctx).hasNotFailed().hasSingleBean(PublicHttpFxRateSource.class)
+                    .hasSingleBean(MockFxRateSource.class).hasSingleBean(MockFxController.class);
+            assertThat(ctx.getBean(FxSync.class).availableSources()).containsExactly("er-api", "mock");
+            ctx.getBean(Settings.class).set(PricingSettings.FX_SOURCE, SettingScope.GLOBAL, "mock", "system:test");
             assertThat(ctx.getBean(FxSync.class).run("system:test").ok()).isTrue();
         });
         runner().withPropertyValues("spring.profiles.active=test", "liroam.web.surface=buyer").run(ctx ->

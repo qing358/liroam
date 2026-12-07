@@ -259,18 +259,18 @@ public class PaymentRoutingService {
             }
             if (item.enabled()) {
                 if (!adapter.supportedMethods().contains(method)) {
-                    throw new UserFacingException("通道「" + adapter.displayName() + "」不支持" + method.label());
+                    throw new UserFacingException("通道 " + adapter.displayName() + " 不支持" + method.label());
                 }
                 if (!adapter.supportedTerminals().contains(terminal)) {
-                    throw new UserFacingException("通道「" + adapter.displayName() + "」不支持终端" + terminal.label());
+                    throw new UserFacingException("通道 " + adapter.displayName() + " 不支持终端" + terminal.label());
                 }
                 ChannelRuntimeConfig runtime = channelStore.runtimeConfig(code);
                 if (!runtime.enabled()) {
-                    throw new UserFacingException("通道「" + adapter.displayName() + "」处于停用状态，请先启用通道");
+                    throw new UserFacingException("通道 " + adapter.displayName() + " 处于停用状态，请先启用通道");
                 }
                 ChannelReadiness readiness = adapter.checkTerminalReadiness(terminal, method, runtime);
                 if (!readiness.ready()) {
-                    throw new UserFacingException("通道「" + adapter.displayName() + "」未就绪，禁止切流：" + readiness.message());
+                    throw new UserFacingException("通道 " + adapter.displayName() + " 未就绪，禁止切流：" + readiness.message());
                 }
             }
         }

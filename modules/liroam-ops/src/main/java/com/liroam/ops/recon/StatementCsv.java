@@ -60,7 +60,7 @@ final class StatementCsv {
             }
             return v.movePointRight(2).longValueExact();
         } catch (NumberFormatException | ArithmeticException e) {
-            throw new UserFacingException("第 " + row.lineNo() + " 行金额「" + raw + "」不对：按元填写，最多两位小数");
+            throw new UserFacingException("第 " + row.lineNo() + " 行金额 " + raw + " 不对：按元填写，最多两位小数");
         }
     }
 

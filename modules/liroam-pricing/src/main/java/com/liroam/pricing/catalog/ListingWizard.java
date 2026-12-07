@@ -162,7 +162,7 @@ public class ListingWizard {
             for (Offering o : offerings) {
                 if (jdbc.sql("SELECT COUNT(*) FROM lr_sku_binding WHERE offering_id = ? AND form = ?").params(o.id(), form.name()).query(Integer.class)
                         .single() > 0) {
-                    throw new UserFacingException("「" + o.planName() + "」已有 " + FORM_LABELS.get(form) + " 商品，请到旅行卡商品里管理");
+                    throw new UserFacingException(o.planName() + " 已有 " + FORM_LABELS.get(form) + " 商品，请到旅行卡商品里管理");
                 }
             }
 

@@ -190,7 +190,7 @@ public class Withdrawals {
                     .orElseThrow(() -> new UserFacingException("提现申请不存在"));
             boolean allowed = requiredFrom != null ? requiredFrom.equals(row.status()) : List.of("APPLIED", "APPROVED").contains(row.status());
             if (!allowed) {
-                throw new UserFacingException("这笔提现当前是「" + statusText(row.status()) + "」，不能" + actionText(to));
+                throw new UserFacingException("这笔提现当前是" + statusText(row.status()) + "，不能" + actionText(to));
             }
             LocalDateTime now = UtcColumns.toColumn(clock.instant());
             switch (to) {

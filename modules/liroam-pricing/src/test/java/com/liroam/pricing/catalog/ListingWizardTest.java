@@ -125,7 +125,7 @@ class ListingWizardTest {
         assertThat(f.count("SELECT COUNT(DISTINCT goods_id) FROM it_shell_sku")).isEqualTo(1);
         assertThat(f.count("SELECT COUNT(*) FROM lr_sku_binding")).isEqualTo(1);
         assertThatThrownBy(() -> wizard.publish(esim("k2", true, new PlanChoice(jp2gb, 2990)), "op1")).isInstanceOf(UserFacingException.class)
-                .hasMessage("「2GB」已有 eSIM 商品，请到旅行卡商品里管理");
+                .hasMessage("2GB 已有 eSIM 商品，请到旅行卡商品里管理");
     }
 
     @Test
@@ -242,7 +242,7 @@ class ListingWizardTest {
                 .andExpect(jsonPath("$.success").value(true)).andExpect(jsonPath("$.result.goodsId").isNotEmpty())
                 .andExpect(jsonPath("$.result.skus[0].listingState").value("LISTED"));
         mvc.perform(post("/manager/liroam/catalog/listing").contentType(MediaType.APPLICATION_JSON).content(body.replace("\"k1\"", "\"k2\"")))
-                .andExpect(jsonPath("$.success").value(false)).andExpect(jsonPath("$.message").value("「2GB」已有 eSIM 商品，请到旅行卡商品里管理"));
+                .andExpect(jsonPath("$.success").value(false)).andExpect(jsonPath("$.message").value("2GB 已有 eSIM 商品，请到旅行卡商品里管理"));
     }
 
     @Test

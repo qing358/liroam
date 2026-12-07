@@ -58,7 +58,7 @@ final class RateSheetParser {
     private static RateSheet parse(Workbook wb) {
         Sheet data = sheet(wb, "流量");
         if (data == null) {
-            throw new UserFacingException("资费表缺少「流量资费报价」工作表，无法识别版式");
+            throw new UserFacingException("资费表缺少流量资费报价工作表，无法识别版式");
         }
         String currency = metaValue(data, "计费币种");
         if (currency == null || !(currency.contains("港币") || currency.toUpperCase(Locale.ROOT).contains("HKD"))) {
@@ -67,7 +67,7 @@ final class RateSheetParser {
         LocalDate effective = effectiveDate(data);
         List<RateSheet.Line> lines = new ArrayList<>(blocks(data, RateSheet.Kind.DATA));
         if (lines.isEmpty()) {
-            throw new UserFacingException("「流量资费报价」里没有找到「资源=」资源块或报价行，无法识别版式");
+            throw new UserFacingException("流量资费报价里没有找到 资源= 资源块或报价行，无法识别版式");
         }
         Sheet voice = sheet(wb, "语音");
         if (voice != null) {
@@ -128,7 +128,7 @@ final class RateSheetParser {
                 }
             }
         }
-        throw new UserFacingException("资费表缺少可识别的「资费表生效日期」" + (text == null ? "" : "：" + text));
+        throw new UserFacingException("资费表缺少可识别的资费表生效日期" + (text == null ? "" : "：" + text));
     }
 
     /** 「注意事项:」之后 A 列的全部文字。 */
@@ -218,10 +218,10 @@ final class RateSheetParser {
             }
         }
         if (carrier < 0 || price < 0 || carrier - 1 < block.start()) {
-            throw layout(s, block, "表头缺「电信运营商」或「报价」列");
+            throw layout(s, block, "表头缺电信运营商或报价列");
         }
         if (kind != RateSheet.Kind.DATA && direction < 0) {
-            throw layout(s, block, "表头缺「方向」列");
+            throw layout(s, block, "表头缺方向列");
         }
         int country = carrier - 1;
         int continent = carrier - 2 >= block.start() ? carrier - 2 : -1;
@@ -254,7 +254,7 @@ final class RateSheetParser {
                     }
                 }
                 if (price < 0) {
-                    throw new UserFacingException("「卡资费报价」表头缺「报价」列");
+                    throw new UserFacingException("卡资费报价表头缺报价列");
                 }
                 List<RateSheet.Line> lines = new ArrayList<>();
                 for (int r = row.getRowNum() + 1; r <= s.getLastRowNum(); r++) {
@@ -271,7 +271,7 @@ final class RateSheetParser {
     }
 
     private static UserFacingException layout(Sheet s, Block block, String reason) {
-        return new UserFacingException("「" + s.getSheetName() + "」资源 " + block.resource() + " " + reason + "，无法识别版式");
+        return new UserFacingException(s.getSheetName() + " 资源 " + block.resource() + " " + reason + "，无法识别版式");
     }
 
     private static Cell cell(Sheet s, int r, int c) {

@@ -31,7 +31,7 @@ public class ReconAlerts implements OpsAlertSource {
         String yesterday = now.atZone(zone).toLocalDate().minusDays(1).toString();
         if (settings.get(ReconSettings.PAYMENT_DAILY_REQUIRED) && jdbc.sql("SELECT COUNT(*) FROM lr_recon_run WHERE kind = ? AND period = ?")
                 .params(PaymentReconciliation.KIND, yesterday).query(Long.class).single() == 0) {
-            alerts.add(new OpsAlert("PAYMENT_RECON_MISSING", Level.WARN, "昨日支付对账未做", "请在「对账」导入 " + yesterday + " 的支付机构账单", 1));
+            alerts.add(new OpsAlert("PAYMENT_RECON_MISSING", Level.WARN, "昨日支付对账未做", "请在对账导入 " + yesterday + " 的支付机构账单", 1));
         }
         long open = jdbc.sql("SELECT COUNT(*) FROM lr_recon_diff WHERE status = 'OPEN'").query(Long.class).single();
         if (open > 0) {

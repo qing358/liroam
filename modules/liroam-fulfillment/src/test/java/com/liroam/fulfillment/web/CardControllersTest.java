@@ -140,7 +140,7 @@ class CardControllersTest {
                 .andExpect(jsonPath("$.result[0].status").value("DELIVERED"))
                 .andExpect(jsonPath("$.result[0].statusText").value("待激活"))
                 .andExpect(jsonPath("$.result[0].remainingText").value("3 GB"))
-                .andExpect(jsonPath("$.result[0].expiresText").value("—"))
+                .andExpect(jsonPath("$.result[0].expiresText").value("-"))
                 .andExpect(jsonPath("$.result[0].updatedText").isString())
                 .andExpect(jsonPath("$.result[0].canTopUp").value(true))
                 .andExpect(jsonPath("$.result[0].canRefund").value(true))
@@ -333,7 +333,7 @@ class CardControllersTest {
 
         ok(buyer.perform(get("/buyer/liroam/cards/{id}", blocked)))
                 .andExpect(jsonPath("$.result.statusText").value("待实名"))
-                .andExpect(jsonPath("$.result.capabilityText").value("流量 · 语音 · 短信"))
+                .andExpect(jsonPath("$.result.capabilityText").value("流量 / 语音 / 短信"))
                 .andExpect(jsonPath("$.result.voiceRemainingText").value("100 分钟"))
                 .andExpect(jsonPath("$.result.smsRemainingText").value("50 条"))
                 .andExpect(jsonPath("$.result.kycBlocking").value(true))
@@ -426,7 +426,7 @@ class CardControllersTest {
                 .andExpect(jsonPath("$.result.trackingSources[1]").value("silent"));
 
         refused(manager.perform(put("/manager/liroam/cards/settings/shipping").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"multiWaybillMode\":\"SPLIT\",\"trackingSource\":\"nope\"}")), "未装配物流轨迹来源「nope」");
+                .content("{\"multiWaybillMode\":\"SPLIT\",\"trackingSource\":\"nope\"}")), "未装配物流轨迹来源 nope");
         assertThat(h.bean(Settings.class).get(FulfillmentSettings.SHIPPING_MULTI_WAYBILL_MODE)).as("整笔不改").isEqualTo(MultiWaybillMode.MANUAL);
 
         ok(manager.perform(put("/manager/liroam/cards/settings/shipping").contentType(MediaType.APPLICATION_JSON)

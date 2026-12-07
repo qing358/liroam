@@ -73,7 +73,7 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
     public String[] getParameterValues(String name) {
         String[] values = super.getParameterValues(name);
         if (values == null) {
-            return new String[0];
+            return null;
         }
         int count = values.length;
         String[] encodedValues = new String[count];
@@ -277,7 +277,7 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
      */
     private String cleanXSS(String value) {
         if (value != null) {
-            return POLICY.sanitize(value);
+            return unescapeSafeSymbols(POLICY.sanitize(value));
         }
         return null;
     }
@@ -294,12 +294,15 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
     }
 
     /**
-     * JSON 请求体清洗后还原非 HTML 标签结构的安全符号（+、=、@、'），
-     * 避免套餐名、商品名（如「7 天 5GB + 100 分钟 + 50 条」）被转成 &#43; 乱码落库；
+     * JSON 请求体清洗后还原非 HTML 标签结构的安全符号（+、=、@、'）及中文全角标点，
+     * 避免套餐名、商品名（如 7 天 5GB + 100 分钟 + 50 条（亚洲））被转成 &#43; / &#xff08; 乱码落库；
      * 绝不还原 &lt;、&gt;、&quot; 等标签或属性边界符号。
      */
     private String filterJsonValue(String name, String value) {
-        String sanitized = filterXss(name, value);
+        return filterXss(name, value);
+    }
+
+    private static String unescapeSafeSymbols(String sanitized) {
         if (sanitized == null) {
             return null;
         }
@@ -307,7 +310,16 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
                 .replace("&#43;", "+")
                 .replace("&#61;", "=")
                 .replace("&#64;", "@")
-                .replace("&#39;", "'");
+                .replace("&#39;", "'")
+                .replace("&#xff08;", "（")
+                .replace("&#xff09;", "）")
+                .replace("&#xff0c;", "，")
+                .replace("&#xff1b;", "；")
+                .replace("&#xff1a;", "：")
+                .replace("&#xff01;", "！")
+                .replace("&#xff1f;", "？")
+                .replace("&#x3001;", "、")
+                .replace("&#x3002;", "。");
     }
 
 }

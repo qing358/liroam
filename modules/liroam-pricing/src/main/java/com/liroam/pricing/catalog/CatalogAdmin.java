@@ -218,7 +218,7 @@ public class CatalogAdmin {
                 return;
             }
             if (enabled && !activeSheetPricesSoft(p.supplierId())) {
-                throw new UserFacingException("当前资费表没有「纯软件卡 Profile」卡费，不能开卖软卡");
+                throw new UserFacingException("当前资费表没有纯软件卡 Profile 卡费，不能开卖软卡");
             }
             if (!enabled && jdbc.sql("SELECT COUNT(*) FROM lr_sku_binding WHERE card_product_id = ? AND form = 'SOFT' AND listing_state = 'LISTED'")
                     .param(cardProductId).query(Integer.class).single() > 0) {
@@ -285,6 +285,15 @@ public class CatalogAdmin {
                 .replace("&#61;", "=")
                 .replace("&#64;", "@")
                 .replace("&#39;", "'")
+                .replace("&#xff08;", "（")
+                .replace("&#xff09;", "）")
+                .replace("&#xff0c;", "，")
+                .replace("&#xff1b;", "；")
+                .replace("&#xff1a;", "：")
+                .replace("&#xff01;", "！")
+                .replace("&#xff1f;", "？")
+                .replace("&#x3001;", "、")
+                .replace("&#x3002;", "。")
                 .replace("&amp;", "&");
     }
 
@@ -452,13 +461,13 @@ public class CatalogAdmin {
             if (form == CardForm.SOFT) {
                 for (GroupMemberRule mr : groupRules) {
                     if (CardForms.softUnsupported(mr.restrictionNote())) {
-                        throw new UserFacingException("「" + mr.regionName() + "」不支持纯软卡（资费表注明），请改用 eSIM 或实体卡");
+                        throw new UserFacingException(mr.regionName() + " 不支持纯软卡（资费表注明），请改用 eSIM 或实体卡");
                     }
                 }
             }
             kycRequired = groupRules.stream().anyMatch(GroupMemberRule::kycRequired);
         } else if (form == CardForm.SOFT && CardForms.softUnsupported(o.restrictionNote())) {
-            throw new UserFacingException("「" + o.regionName() + "」不支持纯软卡（资费表注明），请改用 eSIM 或实体卡");
+            throw new UserFacingException(o.regionName() + " 不支持纯软卡（资费表注明），请改用 eSIM 或实体卡");
         }
         boolean topUp = "TOP_UP".equals(o.kind());
         if (topUp && form.shipsPhysically()) {

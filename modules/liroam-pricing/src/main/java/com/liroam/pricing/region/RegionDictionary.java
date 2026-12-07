@@ -87,7 +87,7 @@ public final class RegionDictionary {
     private static void put(Map<String, KnownRegion> byName, String name, KnownRegion region) {
         KnownRegion previous = byName.put(normalize(name), region);
         if (previous != null && !previous.equals(region)) {
-            throw new IllegalStateException(RESOURCE + " 中「" + name + "」同时指向 " + previous.code() + " 与 " + region.code());
+            throw new IllegalStateException(RESOURCE + " 中 " + name + " 同时指向 " + previous.code() + " 与 " + region.code());
         }
     }
 

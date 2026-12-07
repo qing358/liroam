@@ -38,7 +38,7 @@ public final class CardViewProjector {
     /** 作废/终止后不能再申请；其余状态都可申请，批不批由退款规则定（已激活的默认驳回、后台可例外批）。 */
     private static final Set<CardAssetStatus> REFUND_CLOSED = EnumSet.of(CardAssetStatus.CANCELLED, CardAssetStatus.TERMINATED);
     private static final Set<CardPlanStatus> LIVE = EnumSet.of(CardPlanStatus.READY, CardPlanStatus.IN_USE);
-    private static final String NONE = "—";
+    private static final String NONE = "-";
     /** 剩余低于该百分比（不含）提示加包 */
     public static final int LOW_DATA_PERCENT = 20;
 
@@ -105,7 +105,7 @@ public final class CardViewProjector {
     static String formGuide(String form) {
         return CardForm.of(form) == CardForm.SOFT
                 ? "纯软卡需写入你自备的软卡设备（如 SIM 贴片、可写 eUICC 卡）后使用：在设备配套 App 里选择导入 Profile，粘贴或扫描下方激活信息；"
-                        + "不能直接在手机「添加 eSIM」里安装。写入后按设备说明插入手机并开启数据漫游。"
+                        + "不能直接在手机添加 eSIM 里安装。写入后按设备说明插入手机并开启数据漫游。"
                 : null;
     }
 
@@ -175,7 +175,7 @@ public final class CardViewProjector {
         if (card.capSms()) {
             caps.add("短信");
         }
-        return String.join(" · ", caps);
+        return String.join(" / ", caps);
     }
 
     /** 语音余量合计：没同步过用量的按模板额度算；都没有额度时为「—」。 */

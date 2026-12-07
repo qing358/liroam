@@ -42,7 +42,7 @@ public class PricingAlerts implements OpsAlertSource {
                 + "FROM lr_reprice_suggestion WHERE status = 'PENDING'")
                 .params(UtcColumns.toColumn(now.minus(age)), UtcColumns.toColumn(now.minus(age))).query(Pending.class).single();
         if (pending.fresh() > 0) {
-            alerts.add(new OpsAlert("REPRICE_PENDING", Level.WARN, "调价建议待确认", "汇率或资费变动后出了新的调价建议，请到「调价建议」确认或驳回",
+            alerts.add(new OpsAlert("REPRICE_PENDING", Level.WARN, "调价建议待确认", "汇率或资费变动后出了新的调价建议，请到调价建议确认或驳回",
                     pending.fresh()));
         }
         if (pending.stale() > 0) {

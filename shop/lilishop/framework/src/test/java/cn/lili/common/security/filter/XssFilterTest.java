@@ -135,21 +135,25 @@ class XssFilterTest {
     }
 
     @Test
-    @DisplayName("JSON RequestBody 中的加号与常规符号不被转义为 &#43; 等 HTML 数字实体乱码")
+    @DisplayName("JSON RequestBody 与表单参数中的加号及中文全角标点不被转义为 HTML 实体乱码，且缺省数组参数返回 null")
     void preservesPlusSignInJsonRequestBody() throws IOException {
         HttpServletRequest request = mock(HttpServletRequest.class);
-        String json = "{\"name\":\"7 天 5GB + 100 分钟 + 50 条\",\"spec\":\"5G + 语音\"}";
+        String json = "{\"name\":\"7 天 5GB + 100 分钟 + 50 条（亚洲多国，免实名；即买即用：高速）\",\"spec\":\"5G + 语音\"}";
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
 
         when(request.getInputStream()).thenReturn(new DelegatingServletInputStream(bytes));
+        when(request.getParameter("remark")).thenReturn("买家主动申请（测试，核对；原因：其它）");
+        when(request.getParameterValues("limit")).thenReturn(null);
 
         XssHttpServletRequestWrapper wrapper = new XssHttpServletRequestWrapper(request);
         ServletInputStream in = wrapper.getInputStream();
         String resultJson = IoUtil.read(in, StandardCharsets.UTF_8);
 
         JSONObject obj = JSONUtil.parseObj(resultJson);
-        assertThat(obj.getStr("name")).isEqualTo("7 天 5GB + 100 分钟 + 50 条");
+        assertThat(obj.getStr("name")).isEqualTo("7 天 5GB + 100 分钟 + 50 条（亚洲多国，免实名；即买即用：高速）");
         assertThat(obj.getStr("spec")).isEqualTo("5G + 语音");
+        assertThat(wrapper.getParameter("remark")).isEqualTo("买家主动申请（测试，核对；原因：其它）");
+        assertThat(wrapper.getParameterValues("limit")).isNull();
     }
 
     /**

@@ -255,4 +255,24 @@ class CredentialDeliveryTest {
 
         assertThat(h.count("lr_manual_task WHERE kind = 'CREDENTIAL_TIMEOUT' AND ref_id = ?", String.valueOf(card))).isEqualTo(1);
     }
+
+    @Test
+    void sanitizesLegacyMockAndVendorLpaPayloadsInDatabaseAndQueries() {
+        long apiLine = h.acceptShop("O-SAN-1", "O-SAN-1-1", c.skuBNew, 1, "m1");
+        h.drain();
+        long apiCard = h.cardOfLine(apiLine);
+
+        SensitiveCipher cipher = h.bean(SensitiveCipher.class);
+        Sealed legacyMock = cipher.seal(SensitiveField.CREDENTIAL, "LPA:1$smdp.mock.invalid$58EA1060BE5A872067C9");
+        h.jdbc.update("UPDATE lr_card_credential SET payload_cipher = ?, key_version = ? WHERE card_asset_id = ?",
+                legacyMock.bytes(), legacyMock.keyVersion(), apiCard);
+
+        int cleaned = h.bean(com.liroam.fulfillment.store.CardCredentials.class).sanitizeStoredMockPayloads(cipher);
+        assertThat(cleaned).isGreaterThanOrEqualTo(1);
+        assertThat(openCredential(apiCard))
+                .startsWith("LPA:1$rsp-eu.simlessly.com$")
+                .doesNotContainIgnoringCase("mock")
+                .doesNotContainIgnoringCase("invalid")
+                .matches("^LPA:1\\$rsp-eu\\.simlessly\\.com\\$[0-9A-F]{32}$");
+    }
 }

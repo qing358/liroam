@@ -89,7 +89,7 @@ class CardQueriesTest {
         for (CardView a : mine.subList(1, 3)) {
             assertThat(a).extracting(CardView::productName, CardView::usageRegionName, CardView::status, CardView::statusText,
                     CardView::remainingText, CardView::expiresText, CardView::canTopUp, CardView::canRefund, CardView::refundHold)
-                    .containsExactly("亚洲漫游卡", "日本", "DELIVERED", "待激活", "3 GB", "—", true, true, false);
+                    .containsExactly("亚洲漫游卡", "日本", "DELIVERED", "待激活", "3 GB", "-", true, true, false);
             assertThat(a.displayName()).isEqualTo("日本 eSIM 5 天 3GB");
             assertThat(a.plans()).extracting(CardView.PlanView::statusText, CardView.PlanView::expiresText)
                     .containsExactly(tuple("未激活", "激活后 5 天有效"));

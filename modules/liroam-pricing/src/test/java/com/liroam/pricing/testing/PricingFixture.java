@@ -73,6 +73,11 @@ public final class PricingFixture {
     private PricingFixture(DataSource ds) {
         dataSource = ds;
         jdbc = new JdbcTemplate(ds);
+        jdbc.update("""
+                INSERT INTO lr_setting (setting_key, scope_type, scope_id, value_json, updated_by)
+                VALUES ('fx.source', 'GLOBAL', 0, '"mock"', 'fixture')
+                ON DUPLICATE KEY UPDATE value_json = '"mock"'
+                """);
         client = JdbcClient.create(ds);
         audit = new AuditLog(client);
         settings = new Settings(client, audit);

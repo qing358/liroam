@@ -33,20 +33,21 @@ export function stripComments(raw, ext) {
   if (ext === '.vue' || ext === '.wxml' || ext === '.html') {
     text = text.replace(/<!--[\s\S]*?-->/g, (m) => '\n'.repeat((m.match(/\n/g) || []).length));
   }
-  if (ext === '.vue' || ext === '.ts' || ext === '.js' || ext === '.mjs') {
+  if (ext === '.vue' || ext === '.ts' || ext === '.js' || ext === '.mjs' || ext === '.java') {
     text = text
       .replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat((m.match(/\n/g) || []).length))
       .replace(/^\s*\/\/.*$/gm, '')
       .replace(/([^:])\/\/.*$/gm, '$1')
-      // 剥离代码中用于反转义清洗的 .replace(/&#\d+;.../g, ...) 调用，避免误伤防御性反转义逻辑
-      .replace(/\.replace\(\/[^/\n]*&#\d+;[^/\n]*\/[a-z]*\s*,[^)\n]*\)/g, '');
+      // 剥离代码中用于反转义清洗的 .replace(/&#...;.../g, ...) 或 .replace("&#...;", ...) 调用，避免误伤防御性反转义逻辑
+      .replace(/\.replace\(\/[^/\n]*&#[^/\n]*\/[a-z]*\s*,[^)\n]*\)/g, '')
+      .replace(/\.replace\(\s*["']&#(?:x[0-9a-fA-F]+|\d+);["']\s*,\s*(?:"[^"]*"|'[^']*')\s*\)/g, '');
   }
   return text;
 }
 
-// 第一类：禁用装饰符号（中圆点 · ・、直角引号 「 」 『 』、破折号 — ——、HTML 数字实体乱码如 &#43;、以及 Emoji）
+// 第一类：禁用装饰符号（中圆点 · ・、直角引号 「 」 『 』、破折号 — ——、HTML 十进制/十六进制数字实体乱码如 &#43; &#xff08;、以及 Emoji）
 // 注：\p{Extended_Pictographic} 在去掉 © 后拦截各类表情与装饰性图标（✨ 🎉 🔥 💡 📌 ⚠️ ✅ ❌ 等）
-const FORBIDDEN_SYMBOL_RE = /[·・「」『』—]|&#\d+;|\p{Extended_Pictographic}/u;
+const FORBIDDEN_SYMBOL_RE = /[·・「」『』—]|&#(?:x[0-9a-fA-F]+|\d+);|\p{Extended_Pictographic}/u;
 
 // 第二类：系统规格说明书式啰嗦文案与开发者内部实现词（只拦面向用户/运营的中文说明与提示文案，不拦 JS 内置对象如 JSON.parse）
 // 匹配包含中文字符的上下文中夹带的内部实现词，或直接就是中文内部实现词
@@ -97,6 +98,18 @@ function collectRepoTargets() {
   });
 }
 
+function collectJavaMainTargets() {
+  const modulesDir = path.join(repoRoot, 'modules');
+  if (!fs.existsSync(modulesDir)) return [];
+  const out = [];
+  for (const entry of fs.readdirSync(modulesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const mainJava = path.join(modulesDir, entry.name, 'src/main/java');
+    walk(mainJava, new Set(['.java']), new Set(['node_modules', 'target', '.git']), out);
+  }
+  return out;
+}
+
 function collectMiniprogramTargets() {
   if (!fs.existsSync(miniprogramRoot)) return [];
   const dirs = ['pages', 'pkg-shop', 'pkg-card', 'pkg-user', 'components', 'custom-tab-bar', 'utils', 'services'];
@@ -143,9 +156,9 @@ function scanJargon(files, baseDir) {
   return hits;
 }
 
-test('主仓四端核心视图：用户可见文案 0 个禁用符号（·、「」、『』、—、——、emoji）', () => {
-  const targets = collectRepoTargets();
-  assert.ok(targets.length >= 100, `扫描文件数过少: ${targets.length}`);
+test('主仓四端核心视图与后端模块代码：用户可见文案 0 个禁用符号（·、「」、『』、—、——、HTML实体、emoji）', () => {
+  const targets = [...collectRepoTargets(), ...collectJavaMainTargets()];
+  assert.ok(targets.length >= 200, `扫描文件数过少: ${targets.length}`);
   const hits = scanSymbols(targets, repoRoot);
   assert.deepEqual(hits, []);
 });
@@ -167,7 +180,7 @@ test('微信小程序端：用户可见文案 0 个禁用符号与 0 个系统�
 });
 
 test('门禁自检：能准确拦截禁用符号与说明书式实现词，放过正常代码与注释', () => {
-  for (const sample of ['A · B', '点击「保存」', '『精选』', '2026 — 2027', '——', '7 天 5GB &#43; 100 分钟', '✨ 热门', '⚠️ 注意']) {
+  for (const sample of ['A · B', '点击「保存」', '『精选』', '2026 — 2027', '——', '7 天 5GB &#43; 100 分钟', '含 &#xff08;全角括号&#xff09;', '✨ 热门', '⚠️ 注意']) {
     assert.ok(FORBIDDEN_SYMBOL_RE.test(sample), `应拦截符号: ${sample}`);
   }
   for (const sample of ['A / B', '点击保存', '2026 - 2027', '正常中文文案']) {

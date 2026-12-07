@@ -118,7 +118,7 @@ public class ManagerCardController {
         String operator = actor.requireOperator();
         String source = body.trackingSource() == null ? null : body.trackingSource().strip();
         if (source != null && !tracking.sourceKeys().contains(source)) {
-            throw new UserFacingException("未装配物流轨迹来源「" + source + "」");
+            throw new UserFacingException("未装配物流轨迹来源 " + source);
         }
         if (body.multiWaybillMode() != null) {
             settings.set(FulfillmentSettings.SHIPPING_MULTI_WAYBILL_MODE, SettingScope.GLOBAL, body.multiWaybillMode(), operator);

@@ -143,7 +143,7 @@ public class DataKeyRotation implements OpsAlertSource {
         }
         if (s.staleRows() > 0) {
             alerts.add(new OpsAlert("DATA_KEY_STALE", Level.WARN, "敏感数据仍用旧密钥版本",
-                    "在「运维概览」分批重加密到 V" + s.currentVersion() + "，完成后旧版本密钥才能下线", s.staleRows()));
+                    "在运维概览分批重加密到 V" + s.currentVersion() + "，完成后旧版本密钥才能下线", s.staleRows()));
         }
         return alerts;
     }

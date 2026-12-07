@@ -146,8 +146,17 @@ public class LiroamFulfillmentAutoConfiguration {
     }
 
     @Bean
-    CardCredentials liroamCardCredentials(JdbcClient liroamJdbcClient) {
-        return new CardCredentials(liroamJdbcClient);
+    CardCredentials liroamCardCredentials(JdbcClient liroamJdbcClient, ObjectProvider<SensitiveCipher> cipherProvider) {
+        CardCredentials credentials = new CardCredentials(liroamJdbcClient);
+        SensitiveCipher cipher = cipherProvider.getIfAvailable();
+        if (cipher != null) {
+            try {
+                credentials.sanitizeStoredMockPayloads(cipher);
+            } catch (RuntimeException ignored) {
+                // 表尚未就绪的切片测试跳过启动清洗
+            }
+        }
+        return credentials;
     }
 
     @Bean

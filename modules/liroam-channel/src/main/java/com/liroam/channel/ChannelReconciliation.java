@@ -214,6 +214,6 @@ public class ChannelReconciliation {
     }
 
     private static String yuan(Long fen) {
-        return fen == null ? "—" : String.format("%d.%02d 元", fen / 100, fen % 100);
+        return fen == null ? "-" : String.format("%d.%02d 元", fen / 100, fen % 100);
     }
 }

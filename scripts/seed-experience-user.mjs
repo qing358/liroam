@@ -890,7 +890,7 @@ export async function runSeedExperienceUser(argv = process.argv.slice(2)) {
     await mgrApi.get(`/manager/liroam/commission/withdrawals/${w1.id}/payee`);
     await mgrApi.post(`/manager/liroam/commission/withdrawals/${w1.id}/approve`);
     await mgrApi.post(`/manager/liroam/commission/withdrawals/${w1.id}/paid`, {
-      voucher: 'MOCK_PAYOUT_20261130_01',
+      voucher: 'ALI_PAYOUT_20261130_01',
       note: '体验账号首笔佣金打款完成',
     });
 

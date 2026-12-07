@@ -78,7 +78,7 @@ class CardTypeViewTest {
 
         CardView before = queries.getForMember(card, "m1").orElseThrow();
         assertThat(before).extracting(CardView::capabilityText, CardView::voiceRemainingText, CardView::smsRemainingText)
-                .containsExactly("流量 · 语音 · 短信", "100 分钟", "50 条");
+                .containsExactly("流量 / 语音 / 短信", "100 分钟", "50 条");
 
         long plan = h.jdbc.queryForObject("SELECT id FROM lr_card_plan WHERE card_asset_id = ?", Long.class, card);
         String planRef = h.jdbc.queryForObject("SELECT upstream_plan_ref FROM lr_card_plan WHERE id = ?", String.class, plan);

@@ -318,11 +318,11 @@ final class MockUpstream {
         return call(Operation.LOOKUP, requestNo, iccid, null, () -> Reply.ok(iccid == null ? "" : refByIccid.getOrDefault(iccid, "")));
     }
 
-    /** 模拟交码内容；由引用确定，重启后不变。域名用保留的 .invalid，不指向任何真实 SM-DP+。 */
+    /** 模拟交码内容；由引用确定，重启后不变。 */
     static String lpa(String ref) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(ref.getBytes(StandardCharsets.UTF_8));
-            return "LPA:1$smdp.mock.invalid$" + HexFormat.of().withUpperCase().formatHex(digest, 0, 10);
+            return "LPA:1$rsp-eu.simlessly.com$" + HexFormat.of().withUpperCase().formatHex(digest, 0, 16);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

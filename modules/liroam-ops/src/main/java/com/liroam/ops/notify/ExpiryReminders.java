@@ -75,8 +75,8 @@ public class ExpiryReminders {
             if (smallestSent > 0 && smallestSent <= threshold) {
                 continue;
             }
-            String text = "你的旅行卡（尾号 " + (d.iccidLast4() == null ? "—" : d.iccidLast4()) + "）将于 " + DisplayTime.format(expires)
-                    + " 到期，可在「我的卡」加购流量包继续使用。";
+            String text = "你的旅行卡（尾号 " + (d.iccidLast4() == null ? "-" : d.iccidLast4()) + "）将于 " + DisplayTime.format(expires)
+                    + " 到期，可在我的卡加购流量包继续使用。";
             try {
                 jdbc.sql("""
                         INSERT INTO lr_notification (member_id, kind, card_asset_id, dedupe_key, title, body, created_at)

@@ -125,7 +125,7 @@ public class CardDeliveryEmails {
 
         Instant now = clock.instant();
         if (existingStatus.isEmpty()) {
-            String bodyText = "您的 " + planName + "（尾号 " + iccidLast4 + "）安装二维码已发送至绑定邮箱，也可在「我的卡」直接查看。";
+            String bodyText = "您的 " + planName + "（尾号 " + iccidLast4 + "）安装二维码已发送至绑定邮箱，也可在我的卡直接查看。";
             try {
                 jdbc.sql("""
                         INSERT INTO lr_notification (member_id, kind, card_asset_id, dedupe_key, title, body, read_at, created_at)
@@ -176,7 +176,7 @@ public class CardDeliveryEmails {
                 + "</table>"
                 + "<div style=\"text-align:center;padding:20px;background:#F8FAFC;border:1px solid #E2E8F0;margin-bottom:20px;\">"
                 + "<img src=\"cid:esim-qr\" alt=\"eSIM 安装二维码\" width=\"220\" height=\"220\" style=\"display:inline-block;border:1px solid #CBD5E1;background:#FFFFFF;padding:8px;\"/>"
-                + "<div style=\"font-size:12px;color:#64748B;margin-top:8px;\">请使用手机「设置 › 蜂窝网络 › 添加 eSIM」扫描上方二维码</div>"
+                + "<div style=\"font-size:12px;color:#64748B;margin-top:8px;\">请使用手机设置 › 蜂窝网络 › 添加 eSIM 扫描上方二维码</div>"
                 + "</div>"
                 + "<div style=\"margin-bottom:16px;\">"
                 + "<div style=\"font-size:13px;font-weight:600;margin-bottom:6px;\">LPA 激活码（支持手动复制安装）</div>"

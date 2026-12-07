@@ -30,6 +30,7 @@ import com.liroam.pricing.fx.FxRateSource;
 import com.liroam.pricing.fx.FxRates;
 import com.liroam.pricing.fx.FxSync;
 import com.liroam.pricing.fx.FxSyncJob;
+import com.liroam.pricing.fx.PublicHttpFxRateSource;
 import com.liroam.pricing.ops.PricingAlerts;
 import com.liroam.pricing.price.BatchRepricing;
 import com.liroam.pricing.price.CostCalculator;
@@ -64,6 +65,11 @@ public class LiroamPricingAutoConfiguration {
     @Bean
     RegionDictionary liroamRegionDictionary() {
         return RegionDictionary.load();
+    }
+
+    @Bean
+    PublicHttpFxRateSource liroamPublicHttpFxRateSource() {
+        return new PublicHttpFxRateSource();
     }
 
     @Bean

@@ -47,7 +47,7 @@ public class FulfillmentSchedules {
         try {
             tick.run();
         } catch (RuntimeException e) {
-            log.error("履约节拍「{}」本轮失败，下轮重试", what, e);
+            log.error("履约节拍 {} 本轮失败，下轮重试", what, e);
         }
     }
 }

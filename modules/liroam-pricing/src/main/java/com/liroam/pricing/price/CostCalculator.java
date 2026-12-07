@@ -50,7 +50,7 @@ public class CostCalculator {
         FxRateVersion fx = fxRates.active().orElseThrow(() -> new CostUnavailableException("汇率尚未同步，暂时算不出成本"));
         Plan plan = jdbc.sql("SELECT name, data_quota_bytes FROM lr_plan_template WHERE id = ?").param(sku.planTemplateId()).query(Plan.class).single();
         if (plan.dataQuotaBytes() == null) {
-            throw new CostUnavailableException("套餐「" + plan.name() + "」为不限流量，资费表按 GB 报价，需人工定价");
+            throw new CostUnavailableException("套餐 " + plan.name() + " 为不限流量，资费表按 GB 报价，需人工定价");
         }
         long sheetId = jdbc.sql("SELECT id FROM lr_tariff_sheet WHERE supplier_id = ? AND status = 'ACTIVE'").param(sku.supplierId())
                 .query(Long.class).optional().orElseThrow(() -> new CostUnavailableException("该供应商还没有生效的资费表"));
@@ -94,7 +94,7 @@ public class CostCalculator {
                  WHERE r.id = ?
                 """).params(cardProductId, sheetId, regionId).query(RegionCost.class).optional()
                 .filter(c -> c.unitCost() != null)
-                .orElseThrow(() -> new CostUnavailableException("「" + regionName(regionId) + "」不在当前资费表的可用区域里，算不出流量成本"));
+                .orElseThrow(() -> new CostUnavailableException(regionName(regionId) + " 不在当前资费表的可用区域里，算不出流量成本"));
     }
 
     private String regionName(long regionId) {

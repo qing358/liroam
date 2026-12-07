@@ -108,7 +108,7 @@ public class ReconRuns {
     /** @param status RESOLVED（已处理）/ IGNORED（无需处理） */
     public Diff resolve(long diffId, String status, String resolution, String actor) {
         if (!"RESOLVED".equals(status) && !"IGNORED".equals(status)) {
-            throw new UserFacingException("处理结果只能是「已处理」或「忽略」");
+            throw new UserFacingException("处理结果只能是已处理或忽略");
         }
         if (resolution == null || resolution.isBlank()) {
             throw new UserFacingException("请写处理说明");

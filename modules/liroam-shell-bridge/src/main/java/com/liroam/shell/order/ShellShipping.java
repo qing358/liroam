@@ -85,7 +85,7 @@ public class ShellShipping implements ShellOrderDelivery {
         params.setOrderSn(liOrderSn);
         if (!physical) {
             params.setFulfillmentMode(FulfillmentModeEnum.NO_DELIVERY.name());
-            params.setDeliveryRemark("旅行卡已交码，可在「我的卡」查看激活码");
+            params.setDeliveryRemark("旅行卡已交码，可在我的卡查看激活码");
         } else {
             List<OrderCard> sims = shipments.forOrder(liOrderSn).stream().filter(c -> CardForm.shipsPhysically(c.form())).toList();
             if (sims.isEmpty() || sims.stream().anyMatch(c -> c.logisticsRef() == null || c.logisticsNo() == null)) {
@@ -103,7 +103,7 @@ public class ShellShipping implements ShellOrderDelivery {
             params.setFulfillmentMode(FulfillmentModeEnum.WHOLE.name());
             params.setLogisticsId(sims.getFirst().logisticsRef());
             params.setLogisticsNo(sims.getFirst().logisticsNo());
-            params.setDeliveryRemark("实体卡已寄出；eSIM 可在「我的卡」查看激活码");
+            params.setDeliveryRemark("实体卡已寄出；eSIM 可在我的卡查看激活码");
         }
         SystemOperator.call(() -> orders.fulfillOrder(params));
     }

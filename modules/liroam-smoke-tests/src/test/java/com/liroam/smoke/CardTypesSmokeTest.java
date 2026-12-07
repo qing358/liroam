@@ -98,7 +98,7 @@ class CardTypesSmokeTest {
 
         assertThat(status(card)).as("B 开卡同步带回激活码").isEqualTo("DELIVERED");
         assertThat(view(card)).extracting(CardView::capabilityText, CardView::voiceRemainingText, CardView::smsRemainingText)
-                .containsExactly("流量 · 语音 · 短信", "100 分钟", "50 条");
+                .containsExactly("流量 / 语音 / 短信", "100 分钟", "50 条");
         assertThat(queries.credentialForMember(card, MEMBER)).hasValueSatisfying(v -> assertThat(v.payload()).isNotBlank());
         assertThat(h.shell.calls()).endsWith("LO-T-VOICE");
     }

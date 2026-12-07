@@ -167,7 +167,7 @@ class CatalogAdminTest {
     @Test
     void softFormIsOpenedByOpsOnlyWithSoftCardFeeAndNotInRegionsMarkedUnsupported() {
         assertThat(product()).extracting(CardProductRow::allowedForms, CardProductRow::softFeeAvailable).containsExactly("ESIM,PHYSICAL", false);
-        assertThatThrownBy(() -> admin.setSoftEnabled(c.product, true, "op1")).hasMessage("当前资费表没有「纯软件卡 Profile」卡费，不能开卖软卡");
+        assertThatThrownBy(() -> admin.setSoftEnabled(c.product, true, "op1")).hasMessage("当前资费表没有纯软件卡 Profile 卡费，不能开卖软卡");
 
         activateSheetWithSoftFee();
         assertThat(product()).extracting(CardProductRow::allowedForms, CardProductRow::softFeeAvailable).as("有软卡卡费也不自动开卖")
@@ -180,7 +180,7 @@ class CatalogAdminTest {
         assertThat(f.count("SELECT COUNT(*) FROM lr_audit_log WHERE action = 'CARD_PRODUCT_UPDATE' AND after_json LIKE '%soft%'")).isEqualTo(1);
 
         assertThatThrownBy(() -> admin.createSku(new NewSku("G1-ESIM", offering("CN", voicePlan()), "SOFT", null, null), "op1"))
-                .hasMessage("「中国」不支持纯软卡（资费表注明），请改用 eSIM 或实体卡");
+                .hasMessage("中国 不支持纯软卡（资费表注明），请改用 eSIM 或实体卡");
         long soft = admin.createSku(new NewSku("G1-ESIM", jp, "SOFT", null, null), "op1");
         f.setFx("0.9");
         f.fxSync.run("op1");

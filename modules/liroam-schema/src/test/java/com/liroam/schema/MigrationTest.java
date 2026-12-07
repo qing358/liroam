@@ -127,6 +127,8 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT simple_specs FROM li_goods_sku WHERE id = 20", String.class)).isEqualTo("7 天 5GB + 100 分钟 + 50 条");
         assertThat(jdbc.queryForObject("SELECT specs FROM li_goods_sku WHERE id = 20", String.class)).isEqualTo("{\"套餐\":\"7 天 5GB + 100 分钟 + 50 条\"}");
         assertThat(jdbc.queryForObject("SELECT specs FROM li_order_item WHERE id = 30", String.class)).isEqualTo("7 天 5GB + 100 分钟 + 50 条");
+        assertThat(jdbc.queryForObject("SELECT display_name FROM lr_payment_channel_config WHERE channel_code = 'MOCK'", String.class))
+                .isEqualTo("沙箱联调通道");
     }
 
     /** 各阶段都会加迁移，按目录里的待执行数断言，不写死个数。 */

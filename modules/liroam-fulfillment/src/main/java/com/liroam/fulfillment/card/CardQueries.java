@@ -247,7 +247,8 @@ public class CardQueries {
     }
 
     private CredentialView view(Credential c) {
-        String payload = c.sealedPayload().map(s -> cipher.open(SensitiveField.CREDENTIAL, s)).orElse(null);
+        String raw = c.sealedPayload().map(s -> cipher.open(SensitiveField.CREDENTIAL, s)).orElse(null);
+        String payload = CardCredentials.sanitizeLpaPayload(raw, "card-" + c.cardAssetId());
         return new CredentialView(c.kind(), payload, c.channel(), DisplayTime.format(UtcColumns.fromColumn(c.deliveredAt())), c.logisticsCompany(),
                 c.logisticsNo());
     }
