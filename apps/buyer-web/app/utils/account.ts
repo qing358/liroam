@@ -48,9 +48,21 @@ export function withdrawFormError(form: WithdrawForm, summary: { availableFen: n
   return ''
 }
 
-/** 壳分销：访客带 distributionId 进站，登录后绑定到该分销员 */
+/** 壳分销：访客带 distributionId 进站（无问号纯路径 /r/:id，避免社交与短信渠道从 ? 处断链），登录后绑定到该分销员 */
 export function promotionLink(siteOrigin: string, distributionId: string): string {
-  return `${siteOrigin.replace(/\/$/, '')}/?distributionId=${encodeURIComponent(distributionId)}`
+  return `${siteOrigin.replace(/\/$/, '')}/r/${encodeURIComponent(distributionId)}`
+}
+
+/** 从路由参数 /r/:distributionId 或旧查询参数 ?distributionId= 提取分销员 ID */
+export function extractDistributionIdFromRoute(route: {
+  params?: Record<string, unknown>
+  query?: Record<string, unknown>
+}): string | null {
+  const fromParam = route?.params?.distributionId
+  if (typeof fromParam === 'string' && fromParam.trim()) return fromParam.trim()
+  const fromQuery = route?.query?.distributionId
+  if (typeof fromQuery === 'string' && fromQuery.trim()) return fromQuery.trim()
+  return null
 }
 
 /** 登录页初始页签：仅 ?tab=password 切到密码登录，其余一律默认验证码登录 */

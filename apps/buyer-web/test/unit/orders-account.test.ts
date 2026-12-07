@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ORDER_TABS, orderActions, orderStatusText, orderTabIndex } from '../../app/utils/orders'
-import { claimInputError, countLabel, promotionLink, withdrawFormError } from '../../app/utils/account'
+import { claimInputError, countLabel, extractDistributionIdFromRoute, promotionLink, withdrawFormError } from '../../app/utils/account'
 
 describe('订单页签与状态', () => {
   it('页签按设计稿：全部、待付款、待收货、已完成走壳 tag，退款走退款单', () => {
@@ -50,8 +50,15 @@ describe('提现申请', () => {
 })
 
 describe('推广链接', () => {
-  it('站点首页带分销员编号', () => {
-    expect(promotionLink('https://www.liroam.cn/', 'D 1')).toBe('https://www.liroam.cn/?distributionId=D%201')
+  it('生成无问号纯路径推广链接，避免社交与短信渠道从 ? 处断链', () => {
+    expect(promotionLink('https://mymanyou.com/', '2127384648198737922')).toBe('https://mymanyou.com/r/2127384648198737922')
+    expect(promotionLink('https://www.liroam.cn/', 'D 1')).toBe('https://www.liroam.cn/r/D%201')
+  })
+
+  it('同时识别新纯路径 /r/:distributionId 与旧查询参数 ?distributionId=', () => {
+    expect(extractDistributionIdFromRoute({ params: { distributionId: '2127384648198737922' }, query: {} })).toBe('2127384648198737922')
+    expect(extractDistributionIdFromRoute({ params: {}, query: { distributionId: 'legacy_99' } })).toBe('legacy_99')
+    expect(extractDistributionIdFromRoute({ params: {}, query: {} })).toBeNull()
   })
 })
 
