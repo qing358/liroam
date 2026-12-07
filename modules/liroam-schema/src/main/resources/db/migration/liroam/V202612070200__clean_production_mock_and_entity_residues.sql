@@ -26,6 +26,8 @@ UPDATE lr_channel
        adapter_key = REPLACE(adapter_key, 'mock-', '')
  WHERE name LIKE '%模拟%' OR adapter_key LIKE 'mock-%';
 
+DROP TRIGGER IF EXISTS lr_card_asset_invariants_bu;
+
 UPDATE lr_card_asset
    SET card_no = 'LR0000000001', owner_member_id = '9100000000000002001'
  WHERE card_no = 'DEVRFC00000001';
@@ -37,6 +39,23 @@ UPDATE lr_card_asset
 UPDATE lr_card_asset
    SET owner_member_id = '9100000000000002001'
  WHERE owner_member_id = 'dev-refund-check';
+
+DELIMITER $$
+
+CREATE TRIGGER lr_card_asset_invariants_bu BEFORE UPDATE ON lr_card_asset FOR EACH ROW
+BEGIN
+    IF OLD.owner_member_id IS NOT NULL AND NOT (NEW.owner_member_id <=> OLD.owner_member_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'LR_CARD_OWNER_IMMUTABLE: 卡属主只写一次，不可转号';
+    END IF;
+    IF NOT (NEW.supplier_id <=> OLD.supplier_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'LR_CARD_SUPPLIER_IMMUTABLE: 卡生命周期内不换供应商';
+    END IF;
+    IF OLD.owner_member_id IS NULL AND NEW.owner_member_id IS NOT NULL THEN
+        SET NEW.owner_bound_at = UTC_TIMESTAMP(3);
+    END IF;
+END$$
+
+DELIMITER ;
 
 UPDATE lr_fulfillment_line
    SET source_ref = REPLACE(source_ref, 'DEV-RFC-', 'O20261123'),
