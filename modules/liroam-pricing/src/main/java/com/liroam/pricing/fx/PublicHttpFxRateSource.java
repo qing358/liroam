@@ -81,7 +81,7 @@ public class PublicHttpFxRateSource implements FxRateSource {
         Instant publishedAt = timeMatcher.find()
                 ? Instant.ofEpochSecond(Long.parseLong(timeMatcher.group(1)))
                 : Instant.now();
-        return new FxQuote(rate, publishedAt, body);
+        return new FxQuote(rate, publishedAt, compactPublishedRaw(base, quote, rate, publishedAt.toString()));
     }
 
     private FxQuote fetchFromFallback(String base, String quote) throws Exception {
@@ -90,14 +90,21 @@ public class PublicHttpFxRateSource implements FxRateSource {
         BigDecimal rate = extractRate(body, quote, "备用汇率源");
         Matcher dateMatcher = DATE_PATTERN.matcher(body);
         Instant publishedAt = Instant.now();
+        String rawDate = null;
         if (dateMatcher.find()) {
+            rawDate = dateMatcher.group(1);
             try {
-                publishedAt = LocalDate.parse(dateMatcher.group(1)).atStartOfDay(ZoneOffset.UTC).toInstant();
+                publishedAt = LocalDate.parse(rawDate).atStartOfDay(ZoneOffset.UTC).toInstant();
             } catch (Exception ignored) {
                 publishedAt = Instant.now();
             }
         }
-        return new FxQuote(rate, publishedAt, body);
+        return new FxQuote(rate, publishedAt, compactPublishedRaw(base, quote, rate, rawDate != null ? rawDate : publishedAt.toString()));
+    }
+
+    private static String compactPublishedRaw(String base, String quote, BigDecimal rate, String timeToken) {
+        String raw = base + "/" + quote + "=" + rate.stripTrailingZeros().toPlainString() + "@" + timeToken;
+        return raw.length() <= 64 ? raw : raw.substring(0, 64);
     }
 
     private static BigDecimal extractRate(String body, String quote, String sourceName) {

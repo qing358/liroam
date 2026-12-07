@@ -70,6 +70,7 @@ class PublicHttpFxRateSourceTest {
         assertThat(quote.rate()).isEqualByComparingTo(new BigDecimal("0.851829"));
         assertThat(quote.publishedAt()).isEqualTo(Instant.ofEpochSecond(1765065600L));
         assertThat(quote.publishedRaw()).contains("0.851829");
+        assertThat(quote.publishedRaw().length()).isLessThanOrEqualTo(64);
     }
 
     @Test

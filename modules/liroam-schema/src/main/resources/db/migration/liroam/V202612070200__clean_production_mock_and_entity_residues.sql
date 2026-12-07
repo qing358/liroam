@@ -7,11 +7,11 @@
 
 UPDATE lr_setting
    SET value_json = '"er-api"', updated_at = UTC_TIMESTAMP(3)
- WHERE setting_key = 'fx.source' AND value_json = '"mock"';
+ WHERE setting_key = 'fx.source' AND JSON_UNQUOTE(value_json) = 'mock';
 
 UPDATE lr_setting
    SET value_json = '"shell"', updated_at = UTC_TIMESTAMP(3)
- WHERE setting_key = 'logistics.tracking_source' AND value_json = '"mock"';
+ WHERE setting_key = 'logistics.tracking_source' AND JSON_UNQUOTE(value_json) = 'mock';
 
 UPDATE lr_setting
    SET updated_by = 'system'
@@ -109,12 +109,12 @@ UPDATE lr_audit_log
  WHERE target_id = 'MOCK';
 
 UPDATE lr_audit_log
-   SET after_json = REPLACE(REPLACE(after_json, '"mock"', '"er-api"'), 'MOCK', 'ALIPAY_DIRECT')
- WHERE after_json LIKE '%mock%' OR after_json LIKE '%MOCK%';
+   SET after_json = CAST(REPLACE(REPLACE(CAST(after_json AS CHAR), '"mock"', '"er-api"'), 'MOCK', 'ALIPAY_DIRECT') AS JSON)
+ WHERE after_json IS NOT NULL AND (CAST(after_json AS CHAR) LIKE '%mock%' OR CAST(after_json AS CHAR) LIKE '%MOCK%');
 
 UPDATE lr_audit_log
-   SET before_json = REPLACE(REPLACE(before_json, '"mock"', '"er-api"'), 'MOCK', 'ALIPAY_DIRECT')
- WHERE before_json LIKE '%mock%' OR before_json LIKE '%MOCK%';
+   SET before_json = CAST(REPLACE(REPLACE(CAST(before_json AS CHAR), '"mock"', '"er-api"'), 'MOCK', 'ALIPAY_DIRECT') AS JSON)
+ WHERE before_json IS NOT NULL AND (CAST(before_json AS CHAR) LIKE '%mock%' OR CAST(before_json AS CHAR) LIKE '%MOCK%');
 
 -- 壳表（li_goods / li_goods_sku / li_after_sale / li_refund_log / li_member_benefit / li_role / li_setting / li_system_log / li_category / li_store / li_member）按列存在时执行
 SET @liroam_has_li_goods_ext := (
