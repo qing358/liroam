@@ -121,8 +121,9 @@ public class LiroamOpsAutoConfiguration {
     }
 
     @Bean
-    OpsDashboard liroamOpsDashboard(OpsOverview liroamOpsOverview, OpsAlerts liroamOpsAlerts) {
-        return new OpsDashboard(liroamOpsOverview, liroamOpsAlerts);
+    OpsDashboard liroamOpsDashboard(OpsOverview liroamOpsOverview, OpsAlerts liroamOpsAlerts, JdbcClient liroamJdbcClient,
+            ObjectProvider< com.liroam.catalog.SupplierAdapterRegistry> adapterRegistry) {
+        return new OpsDashboard(liroamOpsOverview, liroamOpsAlerts, liroamJdbcClient, adapterRegistry.getIfAvailable());
     }
 
     @Bean

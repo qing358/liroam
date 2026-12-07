@@ -227,7 +227,8 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
             send(ex, scripted.status(), scripted.body());
             return;
         }
-        if (path.equals("/login") || path.equals("/data-package") || path.equals("/sim-info")) {
+        if (path.equals("/login") || path.equals("/data-package") || path.equals("/service-profile")
+                || path.equals("/sim-info") || path.equals("/sim-data-usage") || path.equals("/package-order-summary")) {
             handleOssPortal(ex, path, headers, body);
             return;
         }
@@ -452,6 +453,13 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
             sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:{\"success\":true,\"data\":{\"code\":\"" + fullCode + "\"}}\n");
             return;
         }
+        if ("/service-profile".equals(path)) {
+            Matcher nameMatch = Pattern.compile("\"name\":\"([^\"]+)\"").matcher(body);
+            String name = nameMatch.find() ? nameMatch.group(1) : "CustomProfile";
+            String assignedCode = Long.toString(502L + seq.incrementAndGet());
+            sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:{\"success\":true,\"data\":{\"code\":\"" + assignedCode + "\",\"name\":\"" + name + "\"}}\n");
+            return;
+        }
         if ("/sim-info".equals(path)) {
             ArrayNode datas = JSON.createArrayNode();
             profiles.forEach((iccid, p) -> {
@@ -466,9 +474,46 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
                 item.put("pvrLbl", "45407_D");
                 item.put("sType", iccid.endsWith("2") ? 2 : 1);
                 item.put("status", ossStatus);
+                long usedMb = 0;
+                for (ObjectNode pack : p.packs) {
+                    double iq = pack.path("iQuota").asDouble(0);
+                    double rq = pack.path("rQuota").asDouble(iq);
+                    if (iq > rq) {
+                        usedMb += Math.round(iq - rq);
+                    }
+                }
+                item.put("dataUsageMb", usedMb);
+                item.put("voiceMinutes", p.status == 4 ? 12 : 0);
+                item.put("smsCount", p.status == 4 ? 5 : 0);
             });
             ObjectNode resp = JSON.createObjectNode();
             resp.putObject("data").put("page", 0).put("pageSize", 100).put("ttlPage", 1).put("ttlRec", datas.size()).set("datas", datas);
+            sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:" + resp.toString() + "\n");
+            return;
+        }
+        if ("/sim-data-usage".equals(path)) {
+            long totalUsedMb = 0;
+            long totalVoiceMin = 0;
+            long totalSms = 0;
+            for (Profile p : profiles.values()) {
+                for (ObjectNode pack : p.packs) {
+                    double iq = pack.path("iQuota").asDouble(0);
+                    double rq = pack.path("rQuota").asDouble(iq);
+                    if (iq > rq) {
+                        totalUsedMb += Math.round(iq - rq);
+                    }
+                }
+                if (p.status == 4) {
+                    totalVoiceMin += 12;
+                    totalSms += 5;
+                }
+            }
+            ObjectNode resp = JSON.createObjectNode();
+            resp.putObject("data")
+                    .put("totalDataMb", totalUsedMb)
+                    .put("monthlyDataMb", totalUsedMb)
+                    .put("totalVoiceMinutes", totalVoiceMin)
+                    .put("totalSmsCount", totalSms);
             sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:" + resp.toString() + "\n");
             return;
         }

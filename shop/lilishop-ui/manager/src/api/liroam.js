@@ -76,6 +76,9 @@ export const listSupplierRemotePackages = (supplierId) =>
   getRequest(`/liroam/catalog/suppliers/${encodeURIComponent(supplierId)}/remote-packages`);
 export const listSupplierRemoteProfileOptions = (supplierId) =>
   getRequest(`/liroam/catalog/suppliers/${encodeURIComponent(supplierId)}/remote-profile-options`);
+export const createSupplierRemoteProfileOption = (supplierId, body) =>
+  postRequest(`/liroam/catalog/suppliers/${encodeURIComponent(supplierId)}/upstream-profile-options`, body, JSON_HEADERS);
+export const createUpstreamProfileOption = createSupplierRemoteProfileOption;
 export const createSupplierRemotePackage = (supplierId, body) =>
   postRequest(`/liroam/catalog/suppliers/${encodeURIComponent(supplierId)}/remote-packages`, body, JSON_HEADERS);
 export const listCatalogSkus = () => getRequest("/liroam/catalog/skus");
@@ -87,11 +90,21 @@ export const deleteSku = (id) => deleteRequest(`/liroam/catalog/skus/${encodeURI
 export const getListingOptions = () => getRequest("/liroam/catalog/listing/options");
 export const setListingSelfStore = (storeId) => putRequest("/liroam/catalog/listing/self-store", { storeId }, JSON_HEADERS);
 export const listListingRegions = (cardProductId) => getRequest("/liroam/catalog/listing/regions", { cardProductId });
-export const listListingPlans = (cardProductId, regionOrScope, form) => {
+export const listListingMappedScopes = (cardProductId) => getRequest("/liroam/catalog/listing/mapped-scopes", { cardProductId });
+export const listListingPlans = (cardProductId, regionOrScope, formOrForms) => {
   const scope = regionOrScope && typeof regionOrScope === "object"
-    ? { regionId: regionOrScope.regionId || undefined, regionGroupId: regionOrScope.regionGroupId || undefined }
+    ? {
+        regionId: regionOrScope.regionId || undefined,
+        regionGroupId: regionOrScope.regionGroupId || undefined,
+        regionCodes: Array.isArray(regionOrScope.regionCodes) && regionOrScope.regionCodes.length
+          ? regionOrScope.regionCodes.join(",")
+          : undefined,
+      }
     : { regionId: regionOrScope };
-  return getRequest("/liroam/catalog/listing/plans", { cardProductId, ...scope, form });
+  const formParams = Array.isArray(formOrForms)
+    ? { form: formOrForms[0] || undefined, forms: formOrForms.join(",") }
+    : { form: formOrForms };
+  return getRequest("/liroam/catalog/listing/plans", { cardProductId, ...scope, ...formParams });
 };
 export const publishListing = (body) => postRequest("/liroam/catalog/listing", body, JSON_HEADERS);
 export const setSkuPrice = (id, priceFen) => postRequest(`/liroam/sku-bindings/${encodeURIComponent(id)}/price`, { priceFen }, JSON_HEADERS);
@@ -100,6 +113,8 @@ export const setSkuPrice = (id, priceFen) => postRequest(`/liroam/sku-bindings/$
 export const listOpsAlerts = () => getRequest("/liroam/ops/alerts");
 export const getOpsHealth = () => getRequest("/liroam/ops/overview");
 export const getOpsDashboard = () => getRequest("/liroam/ops/dashboard");
+export const getOpsUpstreamOverview = (supplierCode) =>
+  getRequest("/liroam/ops/upstream-overview", supplierCode ? { supplierCode } : undefined);
 export const getDataKeyStatus = () => getRequest("/liroam/ops/data-keys");
 export const resealDataKeys = (batchSize) => postRequest("/liroam/ops/data-keys/reseal", { batchSize }, JSON_HEADERS);
 // 壳物流公司（上游设置 → 物流公司）

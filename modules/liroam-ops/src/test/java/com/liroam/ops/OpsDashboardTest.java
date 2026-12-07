@@ -59,4 +59,42 @@ class OpsDashboardTest {
                 .as("看板授权不含资金，资金只经经营毛利接口").noneMatch(n -> n.toLowerCase().endsWith("fen"))
                 .containsExactlyInAnyOrder("backlogs", "alerts");
     }
+
+    @Test
+    void upstreamOverviewAggregatesRemoteCatalogPortAndLocalCardFallback() throws Exception {
+        f.h.importPoolA(3, false);
+        f.h.acceptCard("O-UP-1", f.h.catalog.skuANew, "m1");
+        f.h.drain();
+
+        var ov = f.bean(OpsDashboard.class).upstreamOverview(null);
+        assertThat(ov).isNotNull();
+        assertThat(ov.totalCards()).isGreaterThanOrEqualTo(3);
+        assertThat(ov.idleCount()).isGreaterThanOrEqualTo(2);
+
+        var actor = new com.liroam.common.web.CurrentActor() {
+            @Override
+            public String requireMemberId() {
+                return "m1";
+            }
+
+            @Override
+            public String requireOperator() {
+                return "op1";
+            }
+        };
+        var controller = new com.liroam.ops.web.ManagerOpsHealthController(
+                actor,
+                f.bean(OpsOverview.class),
+                f.bean(com.liroam.ops.keys.DataKeyRotation.class),
+                f.bean(OpsDashboard.class));
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+                .standaloneSetup(controller)
+                .build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/manager/liroam/ops/upstream-overview"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.success").value(true))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.result.totalCards").isNumber())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.result.idleCount").isNumber())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.result.activatedCount").isNumber());
+    }
 }

@@ -36,16 +36,27 @@ public class ListingWizard {
     public record PlanChoice(long offeringId, long priceFen) {
     }
 
-    public record NewListing(String requestKey, long supplierId, long cardProductId, Long regionId, Long regionGroupId, String form,
-            List<PlanChoice> plans, String goodsName, String categoryPath, String sellingPoint, String intro, List<String> images,
-            String freightTemplateId, boolean listNow) {
+    public record NewListing(String requestKey, long supplierId, long cardProductId, Long regionId, Long regionGroupId, List<String> regionCodes,
+            String form, List<String> forms, List<PlanChoice> plans, String goodsName, String categoryPath, String sellingPoint, String intro,
+            List<String> images, String freightTemplateId, boolean listNow) {
+
+        public NewListing(String requestKey, long supplierId, long cardProductId, Long regionId, Long regionGroupId, String form,
+                List<PlanChoice> plans, String goodsName, String categoryPath, String sellingPoint, String intro, List<String> images,
+                String freightTemplateId, boolean listNow) {
+            this(requestKey, supplierId, cardProductId, regionId, regionGroupId, null, form, null, plans, goodsName, categoryPath, sellingPoint, intro,
+                    images, freightTemplateId, listNow);
+        }
 
         public NewListing(String requestKey, long supplierId, long cardProductId, long regionId, String form, List<PlanChoice> plans,
                 String goodsName, String categoryPath, String sellingPoint, String intro, List<String> images, String freightTemplateId,
                 boolean listNow) {
-            this(requestKey, supplierId, cardProductId, regionId, null, form, plans, goodsName, categoryPath, sellingPoint, intro, images,
-                    freightTemplateId, listNow);
+            this(requestKey, supplierId, cardProductId, regionId, null, null, form, null, plans, goodsName, categoryPath, sellingPoint, intro,
+                    images, freightTemplateId, listNow);
         }
+    }
+
+    public record MappedScopeOption(String scopeMode, Long regionId, Long regionGroupId, String code, String nameZh,
+            List<String> regionCodes, int offeringCount, List<String> planNames) {
     }
 
     public record ListedSku(long offeringId, String shellSkuId, long skuBindingId, String listingState) {
@@ -110,6 +121,7 @@ public class ListingWizard {
     }
 
     public List<RegionOption> regions(long cardProductId) {
+        com.liroam.pricing.tariff.TariffImports.syncBaseResourceTariffIfNeeded(jdbc, cardProductId);
         return jdbc.sql("""
                 SELECT r.id AS region_id, r.code, r.name_zh, cpr.kyc_required, cpr.restriction_note
                   FROM lr_card_product_region cpr JOIN lr_usage_region r ON r.id = cpr.region_id
@@ -124,24 +136,79 @@ public class ListingWizard {
     }
 
     public List<PlanOption> plans(long cardProductId, Long regionId, Long regionGroupId, String form) {
-        if ((regionId == null) == (regionGroupId == null)) {
-            throw new UserFacingException("使用区域与区域组须二选一");
-        }
-        String f = form(form).name();
-        String targetColumn = regionId != null ? "o.region_id" : "o.region_group_id";
-        long targetId = regionId != null ? regionId : regionGroupId;
+        return plans(cardProductId, regionId, regionGroupId, null, form, null);
+    }
+
+    public List<PlanOption> plans(long cardProductId, Long regionId, Long regionGroupId, List<String> regionCodes, String form, List<String> forms) {
+        CatalogAdmin.ScopeResolution scope = admin.resolveScope(cardProductId, regionId, regionGroupId, regionCodes, false, null);
+        List<CardForm> targetForms = resolveForms(form, forms);
+        List<String> formNames = targetForms.stream().map(CardForm::name).toList();
+        String targetColumn = scope.regionId() != null ? "o.region_id" : "o.region_group_id";
+        long targetId = scope.regionId() != null ? scope.regionId() : scope.regionGroupId();
+        int formCount = formNames.size();
         return jdbc.sql("""
                 SELECT o.id AS offering_id, t.id AS plan_template_id, t.name AS plan_name, o.kind, t.data_quota_bytes, t.voice_seconds, t.sms_count,
-                       t.validity_days, EXISTS (SELECT 1 FROM lr_sku_binding b WHERE b.offering_id = o.id AND b.form = ?) AS bound
+                       t.validity_days,
+                       (SELECT COUNT(DISTINCT b.form) FROM lr_sku_binding b WHERE b.offering_id = o.id AND b.form IN (:forms)) >= :formCount AS bound
                   FROM lr_supplier_offering o JOIN lr_plan_template t ON t.id = o.plan_template_id
-                 WHERE o.card_product_id = ? AND %s = ? AND o.enabled = 1
+                 WHERE o.card_product_id = :product AND %s = :target AND o.enabled = 1
                  ORDER BY o.kind, t.validity_days, t.data_quota_bytes, o.id
-                """.formatted(targetColumn)).params(f, cardProductId, targetId).query(PlanOption.class).list();
+                """.formatted(targetColumn))
+                .param("forms", formNames)
+                .param("formCount", formCount)
+                .param("product", cardProductId)
+                .param("target", targetId)
+                .query(PlanOption.class).list();
+    }
+
+    public List<MappedScopeOption> mappedScopes(long cardProductId) {
+        com.liroam.pricing.tariff.TariffImports.syncBaseResourceTariffIfNeeded(jdbc, cardProductId);
+        record RawScopeRow(Long regionId, Long regionGroupId, String code, String nameZh, String planName) {
+        }
+        List<RawScopeRow> rows = jdbc.sql("""
+                SELECT o.region_id, o.region_group_id,
+                       COALESCE(r.code, g.code) AS code,
+                       COALESCE(r.name_zh, g.name_zh) AS name_zh,
+                       t.name AS plan_name
+                  FROM lr_supplier_offering o
+                  JOIN lr_plan_template t ON t.id = o.plan_template_id
+                  LEFT JOIN lr_usage_region r ON r.id = o.region_id
+                  LEFT JOIN lr_region_group g ON g.id = o.region_group_id
+                 WHERE o.card_product_id = ? AND o.enabled = 1
+                 ORDER BY o.id DESC
+                """).param(cardProductId).query(RawScopeRow.class).list();
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<String, List<RawScopeRow>> grouped = new LinkedHashMap<>();
+        for (RawScopeRow r : rows) {
+            String key = r.regionId() != null ? "R:" + r.regionId() : "G:" + r.regionGroupId();
+            grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(r);
+        }
+        List<MappedScopeOption> out = new ArrayList<>();
+        for (List<RawScopeRow> group : grouped.values()) {
+            RawScopeRow first = group.getFirst();
+            List<String> planNames = group.stream().map(r -> CatalogAdmin.unescapeSafeEntities(r.planName())).distinct().toList();
+            if (first.regionId() != null) {
+                out.add(new MappedScopeOption("SINGLE", first.regionId(), null, first.code(),
+                        CatalogAdmin.unescapeSafeEntities(first.nameZh()), List.of(first.code()), planNames.size(), planNames));
+            } else if (first.regionGroupId() != null) {
+                List<String> memberCodes = jdbc.sql("""
+                        SELECT r.code FROM lr_region_group_member m
+                          JOIN lr_usage_region r ON r.id = m.region_id
+                         WHERE m.group_id = ?
+                         ORDER BY r.code
+                        """).param(first.regionGroupId()).query(String.class).list();
+                out.add(new MappedScopeOption("MULTI", null, first.regionGroupId(), first.code(),
+                        CatalogAdmin.unescapeSafeEntities(first.nameZh()), memberCodes, planNames.size(), planNames));
+            }
+        }
+        return List.copyOf(out);
     }
 
     public ListingResult publish(NewListing n, String actor) {
         validate(n);
-        CardForm form = form(n.form());
+        List<CardForm> targetForms = resolveForms(n.form(), n.forms());
         return tx.execute(status -> {
             if (jdbc.sql("INSERT IGNORE INTO lr_listing_request (request_key, created_by) VALUES (?, ?)").params(n.requestKey().trim(), actor).update() == 0) {
                 return previous(n.requestKey().trim());
@@ -155,34 +222,52 @@ public class ListingWizard {
             if (!product.supplierEnabled()) {
                 throw new UserFacingException("该供应商已停用");
             }
-            List<Offering> offerings = offerings(n);
+            CatalogAdmin.ScopeResolution scope = admin.resolveScope(
+                    n.cardProductId(), n.regionId(), n.regionGroupId(), n.regionCodes(), false, actor);
+            List<Offering> offerings = offerings(n, scope);
             if (offerings.stream().map(Offering::kind).distinct().count() > 1) {
                 throw new UserFacingException("首购套餐和加包请分开上架");
             }
             for (Offering o : offerings) {
-                if (jdbc.sql("SELECT COUNT(*) FROM lr_sku_binding WHERE offering_id = ? AND form = ?").params(o.id(), form.name()).query(Integer.class)
-                        .single() > 0) {
-                    throw new UserFacingException(o.planName() + " 已有 " + FORM_LABELS.get(form) + " 商品，请到旅行卡商品里管理");
+                for (CardForm f : targetForms) {
+                    if (jdbc.sql("SELECT COUNT(*) FROM lr_sku_binding WHERE offering_id = ? AND form = ?").params(o.id(), f.name()).query(Integer.class)
+                            .single() > 0) {
+                        throw new UserFacingException(o.planName() + " 已有 " + FORM_LABELS.get(f) + " 商品，请到旅行卡商品里管理");
+                    }
                 }
             }
 
-            List<ListingSku> skus = new ArrayList<>();
-            for (int i = 0; i < offerings.size(); i++) {
-                skus.add(new ListingSku(code(offerings.get(i).id(), form), CatalogAdmin.unescapeSafeEntities(offerings.get(i).planName()), n.plans().get(i).priceFen()));
+            boolean multiForm = targetForms.size() > 1;
+            boolean anyPhysical = targetForms.stream().anyMatch(CardForm::shipsPhysically);
+            record SkuPlanItem(Offering offering, CardForm form, long priceFen, ListingSku listingSku) {
             }
+            List<SkuPlanItem> items = new ArrayList<>();
+            for (int i = 0; i < offerings.size(); i++) {
+                Offering o = offerings.get(i);
+                long priceFen = n.plans().get(i).priceFen();
+                String baseSpec = CatalogAdmin.unescapeSafeEntities(o.planName());
+                for (CardForm f : targetForms) {
+                    String specValue = multiForm ? baseSpec + " / " + FORM_LABELS.get(f) : baseSpec;
+                    ListingSku lsku = new ListingSku(code(o.id(), f), specValue, priceFen);
+                    items.add(new SkuPlanItem(o, f, priceFen, lsku));
+                }
+            }
+            List<ListingSku> skus = items.stream().map(SkuPlanItem::listingSku).toList();
             Published published = shell.publish(new GoodsListing(
                     CatalogAdmin.unescapeSafeEntities(n.goodsName().trim()),
                     n.categoryPath().trim(),
                     CatalogAdmin.unescapeSafeEntities(n.sellingPoint()),
                     CatalogAdmin.unescapeSafeEntities(n.intro()),
-                    n.images() == null ? List.of() : n.images(), form.shipsPhysically(), n.freightTemplateId(), n.listNow(), skus));
+                    n.images() == null ? List.of() : n.images(), anyPhysical, n.freightTemplateId(), n.listNow(), skus));
 
             List<ListedSku> listed = new ArrayList<>();
-            for (int i = 0; i < offerings.size(); i++) {
-                long offeringId = offerings.get(i).id();
-                String skuId = published.skuIdsByCode().get(skus.get(i).code());
-                long bindingId = admin.createSku(new NewSku(skuId, offeringId, form.name(), null, null), actor);
-                prices.activateManual(bindingId, n.plans().get(i).priceFen(), actor);
+            for (SkuPlanItem item : items) {
+                long offeringId = item.offering().id();
+                CardForm f = item.form();
+                String skuId = published.skuIdsByCode().get(item.listingSku().code());
+                syncSkuGoodsTypeIfMultiForm(skuId, f);
+                long bindingId = admin.createSku(new NewSku(skuId, offeringId, f.name(), null, null), actor);
+                prices.activateManual(bindingId, item.priceFen(), actor);
                 if (n.listNow()) {
                     admin.list(bindingId, actor);
                 }
@@ -191,24 +276,56 @@ public class ListingWizard {
             jdbc.sql("UPDATE lr_listing_request SET li_goods_id = ? WHERE request_key = ?").params(published.goodsId(), n.requestKey().trim()).update();
             Map<String, Object> auditPayload = new LinkedHashMap<>();
             auditPayload.put("cardProductId", n.cardProductId());
-            if (n.regionId() != null) {
-                auditPayload.put("regionId", n.regionId());
+            if (scope.regionId() != null) {
+                auditPayload.put("regionId", scope.regionId());
             } else {
-                auditPayload.put("regionGroupId", n.regionGroupId());
+                auditPayload.put("regionGroupId", scope.regionGroupId());
             }
-            auditPayload.put("form", form.name());
-            auditPayload.put("offerings", listed.stream().map(ListedSku::offeringId).toList());
+            auditPayload.put("form", targetForms.getFirst().name());
+            if (multiForm) {
+                auditPayload.put("forms", targetForms.stream().map(CardForm::name).toList());
+            }
+            auditPayload.put("offerings", listed.stream().map(ListedSku::offeringId).distinct().toList());
             auditPayload.put("listNow", n.listNow());
             audit.record(actor, "LISTING_PUBLISH", "SHELL_GOODS", published.goodsId(), null, Json.write(auditPayload));
             return new ListingResult(published.goodsId(), listed);
         });
     }
 
+    private void syncSkuGoodsTypeIfMultiForm(String skuId, CardForm form) {
+        String expectedType = form.shipsPhysically() ? ShellSkuDirectory.PHYSICAL_GOODS : ShellSkuDirectory.VIRTUAL_GOODS;
+        if (admin.tableExists("li_goods_sku")) {
+            jdbc.sql("UPDATE li_goods_sku SET goods_type = ? WHERE id = ?").params(expectedType, skuId).update();
+        }
+        if (admin.tableExists("it_shell_sku")) {
+            jdbc.sql("UPDATE it_shell_sku SET goods_type = ? WHERE sku_id = ?").params(expectedType, skuId).update();
+        }
+    }
+
+    private static List<CardForm> resolveForms(String form, List<String> forms) {
+        List<CardForm> result = new ArrayList<>();
+        if (forms != null) {
+            for (String f : forms) {
+                if (f != null && !f.isBlank()) {
+                    CardForm parsed = form(f.trim());
+                    if (!result.contains(parsed)) {
+                        result.add(parsed);
+                    }
+                }
+            }
+        }
+        if (result.isEmpty()) {
+            result.add(form(form));
+        }
+        return List.copyOf(result);
+    }
+
     private static void validate(NewListing n) {
         if (n == null || n.requestKey() == null || n.requestKey().isBlank() || n.requestKey().trim().length() > 64) {
             throw new UserFacingException("请刷新页面后重新提交");
         }
-        if ((n.regionId() == null) == (n.regionGroupId() == null)) {
+        boolean hasRegionCodes = n.regionCodes() != null && n.regionCodes().stream().anyMatch(c -> c != null && !c.isBlank());
+        if (!hasRegionCodes && (n.regionId() == null) == (n.regionGroupId() == null)) {
             throw new UserFacingException("使用区域与区域组须二选一");
         }
         if (n.plans() == null || n.plans().isEmpty()) {
@@ -232,10 +349,10 @@ public class ListingWizard {
     }
 
     /** 按提交顺序取回所选套餐映射；任一不属于该卡产品与区域或已停用即拒绝。 */
-    private List<Offering> offerings(NewListing n) {
+    private List<Offering> offerings(NewListing n, CatalogAdmin.ScopeResolution scope) {
         List<Long> ids = n.plans().stream().map(PlanChoice::offeringId).toList();
-        String targetColumn = n.regionId() != null ? "o.region_id" : "o.region_group_id";
-        long targetId = n.regionId() != null ? n.regionId() : n.regionGroupId();
+        String targetColumn = scope.regionId() != null ? "o.region_id" : "o.region_group_id";
+        long targetId = scope.regionId() != null ? scope.regionId() : scope.regionGroupId();
         Map<Long, Offering> found = jdbc.sql("""
                 SELECT o.id, o.kind, t.name AS plan_name FROM lr_supplier_offering o JOIN lr_plan_template t ON t.id = o.plan_template_id
                  WHERE o.id IN (:ids) AND o.supplier_id = :supplier AND o.card_product_id = :product AND %s = :target AND o.enabled = 1

@@ -54,6 +54,7 @@ public class CostCalculator {
         }
         long sheetId = jdbc.sql("SELECT id FROM lr_tariff_sheet WHERE supplier_id = ? AND status = 'ACTIVE'").param(sku.supplierId())
                 .query(Long.class).optional().orElseThrow(() -> new CostUnavailableException("该供应商还没有生效的资费表"));
+        com.liroam.pricing.tariff.TariffImports.syncBaseResourceTariffIfNeeded(jdbc, sku.cardProductId());
 
         List<RegionCost> regions = new ArrayList<>();
         for (long regionId : regionIds(sku)) {

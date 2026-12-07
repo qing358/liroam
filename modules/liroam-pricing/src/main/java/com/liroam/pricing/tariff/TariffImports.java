@@ -294,6 +294,68 @@ public class TariffImports {
                                             updated_at = UTC_TIMESTAMP(3)
                     """).params(productId, regionIds.get(code), note.kycRequired(), note.note()).update());
         }
+        // 同步同供应商下带后缀的同号段衍生子卡产品（如 45407_D 自动复用 45407 的 DATA 资费与可用国家）
+        List<Long> subProductIds = jdbc.sql("SELECT id FROM lr_card_product WHERE supplier_id = ? AND card_type_code LIKE '%\\_%'")
+                .param(head.supplierId()).query(Long.class).list();
+        for (long subId : subProductIds) {
+            syncBaseResourceTariffIfNeeded(jdbc, subId);
+        }
+    }
+
+    /**
+     * 当同号段衍生子卡产品（如 {@code 45407_D}）本身无资费表直接行时，自动复用同供应商下基础号段（如 {@code 45407}）已激活的可用区域与流量单价。
+     */
+    public static void syncBaseResourceTariffIfNeeded(JdbcClient jdbc, long cardProductId) {
+        int activeCount = jdbc.sql("SELECT COUNT(*) FROM lr_card_product_region WHERE card_product_id = ? AND active = 1")
+                .param(cardProductId).query(Integer.class).single();
+        if (activeCount > 0) {
+            return;
+        }
+        record ProductMeta(long supplierId, String cardTypeCode) {
+        }
+        var metaOpt = jdbc.sql("SELECT supplier_id, card_type_code FROM lr_card_product WHERE id = ?")
+                .param(cardProductId).query(ProductMeta.class).optional();
+        if (metaOpt.isEmpty() || metaOpt.get().cardTypeCode() == null) {
+            return;
+        }
+        String code = metaOpt.get().cardTypeCode().strip();
+        int underscore = code.indexOf('_');
+        if (underscore <= 0) {
+            return;
+        }
+        String baseCode = code.substring(0, underscore);
+        long supplierId = metaOpt.get().supplierId();
+        var baseProductIdOpt = jdbc.sql("""
+                SELECT p.id FROM lr_card_product p
+                 WHERE p.supplier_id = ? AND p.id <> ?
+                   AND (p.card_type_code = ? OR p.card_type_code LIKE CONCAT(?, '_%'))
+                   AND EXISTS (SELECT 1 FROM lr_card_product_region cpr WHERE cpr.card_product_id = p.id AND cpr.active = 1)
+                 ORDER BY CASE WHEN p.card_type_code = ? THEN 0 ELSE 1 END, p.id
+                 LIMIT 1
+                """).params(supplierId, cardProductId, baseCode, baseCode, baseCode).query(Long.class).optional();
+        if (baseProductIdOpt.isEmpty()) {
+            return;
+        }
+        long baseProductId = baseProductIdOpt.get();
+        jdbc.sql("""
+                INSERT INTO lr_card_product_region (card_product_id, region_id, active, kyc_required, restriction_note)
+                SELECT ?, region_id, active, kyc_required, restriction_note
+                  FROM lr_card_product_region
+                 WHERE card_product_id = ? AND active = 1
+                ON DUPLICATE KEY UPDATE active = VALUES(active), kyc_required = VALUES(kyc_required),
+                                        restriction_note = VALUES(restriction_note), updated_at = UTC_TIMESTAMP(3)
+                """).params(cardProductId, baseProductId).update();
+        jdbc.sql("""
+                INSERT INTO lr_region_tariff (sheet_id, card_product_region_id, kind, direction, unit, unit_cost, carrier_rule, source_line_ids_json)
+                SELECT rt.sheet_id, target_cpr.id, rt.kind, rt.direction, rt.unit, rt.unit_cost, rt.carrier_rule, rt.source_line_ids_json
+                  FROM lr_region_tariff rt
+                  JOIN lr_card_product_region base_cpr ON base_cpr.id = rt.card_product_region_id AND base_cpr.card_product_id = ?
+                  JOIN lr_card_product_region target_cpr ON target_cpr.card_product_id = ? AND target_cpr.region_id = base_cpr.region_id
+                  JOIN lr_tariff_sheet s ON s.id = rt.sheet_id AND s.status = 'ACTIVE'
+                 WHERE rt.kind = 'DATA'
+                ON DUPLICATE KEY UPDATE unit_cost = VALUES(unit_cost), carrier_rule = VALUES(carrier_rule),
+                                        source_line_ids_json = VALUES(source_line_ids_json)
+                """).params(baseProductId, cardProductId).update();
     }
 
     private boolean hasKind(long sheetId, String resource, String kind) {
@@ -347,6 +409,7 @@ public class TariffImports {
 
     /** 卡产品当前（ACTIVE 资费表）可用区域；只有草稿时为空。 */
     public List<CardProductRegionRow> cardProductRegions(long cardProductId) {
+        syncBaseResourceTariffIfNeeded(jdbc, cardProductId);
         return jdbc.sql("""
                 SELECT r.id AS region_id, r.code, r.name_zh AS name, r.continent, cpr.kyc_required, cpr.restriction_note AS note,
                        rt.unit_cost AS unit_cost_hkd

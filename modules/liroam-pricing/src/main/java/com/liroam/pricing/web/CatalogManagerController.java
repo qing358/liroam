@@ -143,28 +143,34 @@ public class CatalogManagerController {
         return ApiResult.ok(admin.createOffering(body, operator));
     }
 
-    @GetMapping("/suppliers/{supplierId}/upstream-capabilities")
-    public ApiResult<com.liroam.supplier.spi.SupplierCatalogPort.CatalogCapabilities> upstreamCapabilities(@PathVariable long supplierId) {
+    @GetMapping("/suppliers/{supplierIdOrCode}/upstream-capabilities")
+    public ApiResult<com.liroam.supplier.spi.SupplierCatalogPort.CatalogCapabilities> upstreamCapabilities(@PathVariable String supplierIdOrCode) {
         actor.requireOperator();
-        return ApiResult.ok(admin.upstreamCapabilities(supplierId));
+        return ApiResult.ok(admin.upstreamCapabilities(admin.resolveSupplierId(supplierIdOrCode)));
     }
 
-    @GetMapping("/suppliers/{supplierId}/remote-packages")
-    public ApiResult<List<com.liroam.supplier.spi.SupplierCatalogPort.RemotePackage>> remotePackages(@PathVariable long supplierId) {
+    @GetMapping("/suppliers/{supplierIdOrCode}/remote-packages")
+    public ApiResult<List<com.liroam.supplier.spi.SupplierCatalogPort.RemotePackage>> remotePackages(@PathVariable String supplierIdOrCode) {
         actor.requireOperator();
-        return ApiResult.ok(admin.remotePackages(supplierId));
+        return ApiResult.ok(admin.remotePackages(admin.resolveSupplierId(supplierIdOrCode)));
     }
 
-    @GetMapping("/suppliers/{supplierId}/remote-profile-options")
-    public ApiResult<List<com.liroam.supplier.spi.SupplierCatalogPort.RemoteProfileOption>> remoteProfileOptions(@PathVariable long supplierId) {
+    @GetMapping({"/suppliers/{supplierIdOrCode}/remote-profile-options", "/suppliers/{supplierIdOrCode}/upstream-profile-options"})
+    public ApiResult<List<com.liroam.supplier.spi.SupplierCatalogPort.RemoteProfileOption>> remoteProfileOptions(@PathVariable String supplierIdOrCode) {
         actor.requireOperator();
-        return ApiResult.ok(admin.remoteProfileOptions(supplierId));
+        return ApiResult.ok(admin.remoteProfileOptions(admin.resolveSupplierId(supplierIdOrCode)));
     }
 
-    @PostMapping("/suppliers/{supplierId}/remote-packages")
+    @PostMapping({"/suppliers/{supplierIdOrCode}/upstream-profile-options", "/suppliers/{supplierIdOrCode}/remote-profile-options"})
+    public ApiResult<com.liroam.supplier.spi.SupplierCatalogPort.RemoteProfileOption> createRemoteProfileOption(
+            @PathVariable String supplierIdOrCode, @RequestBody CatalogAdmin.CreateRemoteProfileRequest body) {
+        return ApiResult.ok(admin.createRemoteProfileOption(admin.resolveSupplierId(supplierIdOrCode), body, actor.requireOperator()));
+    }
+
+    @PostMapping({"/suppliers/{supplierIdOrCode}/remote-packages", "/suppliers/{supplierIdOrCode}/upstream-packages"})
     public ApiResult<com.liroam.supplier.spi.SupplierCatalogPort.RemotePackage> createRemotePackage(
-            @PathVariable long supplierId, @RequestBody CatalogAdmin.CreateRemotePackageRequest body) {
-        return ApiResult.ok(admin.createRemotePackage(supplierId, body, actor.requireOperator()));
+            @PathVariable String supplierIdOrCode, @RequestBody CatalogAdmin.CreateRemotePackageRequest body) {
+        return ApiResult.ok(admin.createRemotePackage(admin.resolveSupplierId(supplierIdOrCode), body, actor.requireOperator()));
     }
 
     @GetMapping("/skus")
@@ -221,11 +227,18 @@ public class CatalogManagerController {
         return ApiResult.ok(wizard.regions(cardProductId));
     }
 
+    @GetMapping("/listing/mapped-scopes")
+    public ApiResult<List<ListingWizard.MappedScopeOption>> listingMappedScopes(@RequestParam long cardProductId) {
+        actor.requireOperator();
+        return ApiResult.ok(wizard.mappedScopes(cardProductId));
+    }
+
     @GetMapping("/listing/plans")
     public ApiResult<List<PlanOption>> listingPlans(@RequestParam long cardProductId, @RequestParam(required = false) Long regionId,
-            @RequestParam(required = false) Long regionGroupId, @RequestParam String form) {
+            @RequestParam(required = false) Long regionGroupId, @RequestParam(required = false) List<String> regionCodes,
+            @RequestParam(required = false) String form, @RequestParam(required = false) List<String> forms) {
         actor.requireOperator();
-        return ApiResult.ok(wizard.plans(cardProductId, regionId, regionGroupId, form));
+        return ApiResult.ok(wizard.plans(cardProductId, regionId, regionGroupId, regionCodes, form, forms));
     }
 
     @PostMapping("/listing")

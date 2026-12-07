@@ -344,4 +344,142 @@ class CatalogAdminTest {
                 .extracting(CatalogAdmin.PlanTemplateRow::name)
                 .isEqualTo("7 天 5GB + 100 分钟 + 50 条");
     }
+
+    @Test
+    void createsRemoteProfileOptionOnlineAndPassesAdvancedPackageParams() {
+        var createdProfileHolder = new java.util.concurrent.atomic.AtomicReference<com.liroam.supplier.spi.SupplierCatalogPort.CreateRemoteProfileCommand>();
+        var createdPkgHolder = new java.util.concurrent.atomic.AtomicReference<com.liroam.supplier.spi.SupplierCatalogPort.CreatePackageSpec>();
+        var stubPort = new com.liroam.supplier.spi.SupplierCatalogPort() {
+            @Override
+            public CatalogCapabilities catalogCapabilities() {
+                return new CatalogCapabilities(true, true, true, true, true, java.util.List.of("svcCode"));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemotePackage>> listPackages() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemoteProfileOption>> listProfileOptions() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<RemoteProfileOption> createProfileOption(CreateRemoteProfileCommand cmd) {
+                createdProfileHolder.set(cmd);
+                return com.liroam.supplier.spi.Outcome.ok(new RemoteProfileOption(
+                        "svcCode", "502", cmd.name(), cmd.resolvedServices(), java.util.List.of(cmd.resolvedPvrLbl())));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
+                createdPkgHolder.set(spec);
+                return com.liroam.supplier.spi.Outcome.ok(new RemotePackage(
+                        "imgint-" + spec.codeSuffix(), spec.name(), spec.dataMb(), spec.validityDays(), spec.areaCodes()));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemoteIdleCard>> listIdleCards() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of());
+            }
+        };
+        var adapterWithCatalog = org.mockito.Mockito.mock(com.liroam.supplier.spi.SupplierAdapter.class);
+        org.mockito.Mockito.when(adapterWithCatalog.catalog()).thenReturn(Optional.of(stubPort));
+        String keyA = f.jdbc.queryForObject("SELECT adapter_key FROM lr_supplier WHERE id = ?", String.class, c.supplier);
+        var registry = new com.liroam.catalog.SupplierAdapterRegistry(
+                Map.of(keyA, adapterWithCatalog), java.util.Set.of(), true);
+        var adminWithAdapters = new CatalogAdmin(f.client, f.tx, f.bindings, f.prices,
+                id -> Optional.ofNullable(shell.get(id)), f.audit, new com.liroam.catalog.SupplierDirectory(f.client), registry);
+
+        // 支持按供应商 code 解析
+        assertThat(adminWithAdapters.resolveSupplierId("SUP_A")).isEqualTo(c.supplier);
+        assertThat(adminWithAdapters.resolveSupplierId(String.valueOf(c.supplier))).isEqualTo(c.supplier);
+
+        var profile = adminWithAdapters.createRemoteProfileOption(c.supplier,
+                new CatalogAdmin.CreateRemoteProfileRequest("全功能5G", "45407", true, true, true, true, true, java.util.List.of("JP", "HK")), "op1");
+        assertThat(profile.code()).isEqualTo("502");
+        assertThat(profile.services()).containsExactlyInAnyOrder("data", "voice", "sms");
+        assertThat(createdProfileHolder.get().resolvedNetworks()).containsExactly("4G", "5G");
+        assertThat(f.count("SELECT COUNT(*) FROM lr_audit_log WHERE action = 'UPSTREAM_PROFILE_CREATE'")).isEqualTo(1);
+
+        var pkg = adminWithAdapters.createRemotePackage(c.supplier,
+                new CatalogAdmin.CreateRemotePackageRequest("JPHK-5D-1G", "日港5天按日包", 1024, 5, null, null, null,
+                        java.util.List.of(" hk ", "jp", "JP"), 0, 2, true, 256, true, 5), "op1");
+        assertThat(pkg.packageCode()).isEqualTo("imgint-JPHK-5D-1G");
+        assertThat(createdPkgHolder.get().areaCodes()).containsExactlyInAnyOrder("HK", "JP");
+        assertThat(createdPkgHolder.get().effectiveDTrim()).isEqualTo(0);
+        assertThat(createdPkgHolder.get().effectiveQuotaType()).isEqualTo(2);
+        assertThat(createdPkgHolder.get().effectiveFupEnabled()).isTrue();
+        assertThat(createdPkgHolder.get().effectiveFupSpeedKbps()).isEqualTo(256);
+        assertThat(createdPkgHolder.get().effectiveApnSetting()).isTrue();
+        assertThat(createdPkgHolder.get().effectiveCycleNum()).isEqualTo(5);
+    }
+
+    @Test
+    void freeMultiCountrySelectionNormalizesSetReusesRegionGroupAndRejectsUncoveredCountries() {
+        long planA = admin.createPlanTemplate(new NewPlanTemplate("亚洲3天2GB", 2, null, null, 3), "op1");
+        long planB = admin.createPlanTemplate(new NewPlanTemplate("亚洲5天5GB", 5, null, null, 5), "op1");
+
+        // 第一次传 [" hk ", "jp", "CN", "jp"]（乱序、大小写混杂、含重复与空格）
+        long off1 = admin.createOffering(new NewOffering(
+                c.supplier, c.product, null, null, planA, "BASE", "PKG-ASIA-3D", "501", null,
+                java.util.List.of(" hk ", "jp", "CN", "jp")), "op1");
+
+        // 第二次传 ["CN", "HK", "JP"]（不同顺序的同一国家集合）-> 必须命中同一个 lr_region_group！
+        long off2 = admin.createOffering(new NewOffering(
+                c.supplier, c.product, null, null, planB, "BASE", "PKG-ASIA-5D", "501", null,
+                java.util.List.of("CN", "HK", "JP")), "op1");
+
+        Long groupId1 = f.jdbc.queryForObject("SELECT region_group_id FROM lr_supplier_offering WHERE id = ?", Long.class, off1);
+        Long groupId2 = f.jdbc.queryForObject("SELECT region_group_id FROM lr_supplier_offering WHERE id = ?", Long.class, off2);
+        assertThat(groupId1).isNotNull().isEqualTo(groupId2);
+
+        String groupCode = f.jdbc.queryForObject("SELECT code FROM lr_region_group WHERE id = ?", String.class, groupId1);
+        String groupName = f.jdbc.queryForObject("SELECT name_zh FROM lr_region_group WHERE id = ?", String.class, groupId1);
+        assertThat(groupCode).startsWith("GRP_");
+        assertThat(groupName).contains("中国", "香港", "日本");
+
+        // 传入当前卡产品资费表未覆盖的国家（如 US / SG）时，报错明确指出具体哪些国家不在资费表内
+        assertThatThrownBy(() -> admin.createOffering(new NewOffering(
+                c.supplier, c.product, null, null, planA, "BASE", "PKG-INVALID", "501", null,
+                java.util.List.of("JP", "US")), "op1"))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("US");
+    }
+
+    @Test
+    void subCardProduct45407DAutomaticallyInheritsTariffCoverageAndCostFromBase45407() {
+        // 将基础卡产品设为 45407，并模拟空卡同步入池自动创建的同号段纯流量子卡产品 45407_D（资费表 Excel 里只有 45407，没有 45407_D 行）
+        f.jdbc.update("UPDATE lr_card_product SET card_type_code = '45407', name = '45407' WHERE id = ?", c.product);
+        f.jdbc.update("UPDATE lr_tariff_line SET resource_code = '45407' WHERE sheet_id = ? AND resource_code = 'R1'", c.sheet);
+        f.jdbc.update("""
+                INSERT INTO lr_card_product (supplier_id, home_location, card_type_code, name, cap_data, cap_voice, cap_sms, allowed_forms)
+                VALUES (?, 'HK', '45407_D', '45407_D', 1, 0, 0, 'ESIM,PHYSICAL')
+                """, c.supplier);
+        long product45407D = f.cardProduct(c.supplier, "45407_D");
+
+        // 1. 查询 45407_D 可用国家：自动继承基础号段 45407 的激活国家与单价
+        var regions = f.tariffs.cardProductRegions(product45407D);
+        assertThat(regions).extracting(com.liroam.pricing.tariff.CardProductRegionRow::code)
+                .contains("JP", "HK", "CN");
+
+        // 2. 用 45407_D 创建单国与多国套餐映射：100% 通过资费覆盖校验
+        long plan = admin.createPlanTemplate(new NewPlanTemplate("日港3天2GB", 2, null, null, 3), "op1");
+        long offMulti = admin.createOffering(new NewOffering(
+                c.supplier, product45407D, null, null, plan, "BASE", "imgint-JPHK-3D-2G", "501", null,
+                java.util.List.of("JP", "HK")), "op1");
+
+        // 3. 用 45407_D 绑定 SKU 并定售价：CostCalculator 自动复用 45407 资费算出非零成本，UsageRegionDescriber 自动生成区域与运营商说明
+        f.setFx("0.9");
+        f.fxSync.run("op1");
+        shell.put("G-45407D-ESIM", new ShellSku("G-45407D-ESIM", "G-45407D", "日港3天2GB", ShellSkuDirectory.VIRTUAL_GOODS));
+        long bindingId = admin.createSku(new NewSku("G-45407D-ESIM", offMulti, "ESIM", null, null), "op1");
+        var priceVer = f.prices.activateManual(bindingId, 3990L, "op1");
+        assertThat(priceVer.costVersionId()).isGreaterThan(0L);
+        assertThat(f.costs.quote(bindingId).costCnyFen()).isGreaterThan(0L);
+
+        var desc = f.describer.describe(bindingId);
+        assertThat(desc.fullText()).contains("日本", "香港");
+    }
 }

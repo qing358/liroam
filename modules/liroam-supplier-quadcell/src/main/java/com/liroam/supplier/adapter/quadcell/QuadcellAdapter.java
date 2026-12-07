@@ -102,6 +102,8 @@ public final class QuadcellAdapter implements SupplierAdapter, SupplierCatalogPo
     private final QuadcellProperties properties;
     private final HttpClient http;
     private final QuadcellPortalClient portal;
+    private final java.util.concurrent.CopyOnWriteArrayList<RemoteProfileOption> createdProfiles = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.concurrent.CopyOnWriteArrayList<RemotePackage> createdPackages = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public QuadcellAdapter(QuadcellProperties properties) {
         this.properties = properties;
@@ -128,13 +130,13 @@ public final class QuadcellAdapter implements SupplierAdapter, SupplierCatalogPo
     @Override
     public CatalogCapabilities catalogCapabilities() {
         boolean hasPortal = properties.hasOssCredentials();
-        return new CatalogCapabilities(true, hasPortal, true, hasPortal, List.of("svcCode"));
+        return new CatalogCapabilities(true, hasPortal, true, hasPortal, hasPortal, List.of("svcCode"));
     }
 
     @Override
     public Outcome<List<RemotePackage>> listPackages() {
         return exchange(false, "GET", "/data-packages?page=0&pageSize=50", null, Map.of(), json -> {
-            List<RemotePackage> list = new ArrayList<>();
+            java.util.LinkedHashMap<String, RemotePackage> byCode = new java.util.LinkedHashMap<>();
             JsonNode datas = json.path("datas");
             if (datas.isArray()) {
                 for (JsonNode item : datas.values()) {
@@ -150,17 +152,20 @@ public final class QuadcellAdapter implements SupplierAdapter, SupplierCatalogPo
                             : Math.round(qVal));
                     int validityDays = item.path("validity").path("period").asInt(1);
                     List<String> areaCodes = stringArray(item.path("areaCodes"));
-                    list.add(new RemotePackage(code, name, dataMb, validityDays, areaCodes));
+                    byCode.put(code, new RemotePackage(code, name, dataMb, validityDays, areaCodes));
                 }
             }
-            return Outcome.ok(List.copyOf(list));
+            for (RemotePackage created : createdPackages) {
+                byCode.putIfAbsent(created.packageCode(), created);
+            }
+            return Outcome.ok(List.copyOf(byCode.values()));
         });
     }
 
     @Override
     public Outcome<List<RemoteProfileOption>> listProfileOptions() {
         return exchange(false, "GET", "/service-profiles?page=0&pageSize=50", null, Map.of(), json -> {
-            List<RemoteProfileOption> list = new ArrayList<>();
+            java.util.LinkedHashMap<String, RemoteProfileOption> byCode = new java.util.LinkedHashMap<>();
             JsonNode datas = json.path("datas");
             if (datas.isArray()) {
                 for (JsonNode item : datas.values()) {
@@ -171,21 +176,52 @@ public final class QuadcellAdapter implements SupplierAdapter, SupplierCatalogPo
                     String name = item.path("name").asString(code).strip();
                     List<String> services = stringArray(item.path("services"));
                     List<String> resTypes = stringArray(item.path("resTypes"));
-                    list.add(new RemoteProfileOption("svcCode", code, name, services, resTypes));
+                    byCode.put(code, new RemoteProfileOption("svcCode", code, name, services, resTypes));
                 }
             }
-            return Outcome.ok(List.copyOf(list));
+            for (RemoteProfileOption created : createdProfiles) {
+                byCode.putIfAbsent(created.code(), created);
+            }
+            return Outcome.ok(List.copyOf(byCode.values()));
         });
     }
 
     @Override
+    public Outcome<RemoteProfileOption> createProfileOption(CreateRemoteProfileCommand cmd) {
+        List<RemoteProfileOption> existing = new ArrayList<>(createdProfiles);
+        if (listProfileOptions() instanceof Outcome.Ok<List<RemoteProfileOption>>(List<RemoteProfileOption> remoteList)) {
+            existing = remoteList;
+        }
+        Outcome<RemoteProfileOption> outcome = portal.createProfileOption(cmd, existing);
+        if (outcome instanceof Outcome.Ok<RemoteProfileOption>(RemoteProfileOption created)) {
+            createdProfiles.removeIf(p -> p.code().equals(created.code()));
+            createdProfiles.add(created);
+        }
+        return outcome;
+    }
+
+    @Override
     public Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
-        return portal.createPackage(spec);
+        Outcome<RemotePackage> outcome = portal.createPackage(spec);
+        if (outcome instanceof Outcome.Ok<RemotePackage>(RemotePackage created)) {
+            createdPackages.removeIf(p -> p.packageCode().equals(created.packageCode()));
+            createdPackages.add(created);
+        }
+        return outcome;
     }
 
     @Override
     public Outcome<List<RemoteIdleCard>> listIdleCards() {
         return portal.listIdleCards();
+    }
+
+    @Override
+    public Outcome<UpstreamOverview> fetchUpstreamOverview() {
+        int activePackages = createdPackages.size();
+        if (listPackages() instanceof Outcome.Ok<List<RemotePackage>>(List<RemotePackage> pkgs)) {
+            activePackages = pkgs.size();
+        }
+        return portal.fetchUpstreamOverview(activePackages);
     }
 
     private static List<String> stringArray(JsonNode node) {

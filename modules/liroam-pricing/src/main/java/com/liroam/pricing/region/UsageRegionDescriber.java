@@ -56,6 +56,7 @@ public class UsageRegionDescriber {
     }
 
     private UsageRegionView describe(SkuBinding sku) {
+        com.liroam.pricing.tariff.TariffImports.syncBaseResourceTariffIfNeeded(jdbc, sku.cardProductId());
         List<String> resourceCodes = jdbc.sql("SELECT card_type_code FROM lr_card_product WHERE supplier_id = ?").param(sku.supplierId()).query(String.class).list();
         String cardTypeCode = jdbc.sql("SELECT card_type_code FROM lr_card_product WHERE id = ?").param(sku.cardProductId())
                 .query(String.class).optional().orElse(null);
@@ -101,6 +102,17 @@ public class UsageRegionDescriber {
                 """).param("supplier", supplierId).param("resource", resourceCode).param("regions", regionIds)
                 .query(RegionCarrierRow.class).list()
                 .forEach(row -> rawByRegion.computeIfAbsent(row.regionId(), k -> new ArrayList<>()).add(row.carrierRaw()));
+        if (rawByRegion.isEmpty() && resourceCode.contains("_")) {
+            String baseResource = resourceCode.substring(0, resourceCode.indexOf('_'));
+            jdbc.sql("""
+                    SELECT l.region_id, l.carrier_raw
+                      FROM lr_tariff_line l
+                      JOIN lr_tariff_sheet s ON s.id = l.sheet_id AND s.status = 'ACTIVE' AND s.supplier_id = :supplier
+                     WHERE l.resource_code = :resource AND l.kind = 'DATA' AND l.region_id IN (:regions)
+                    """).param("supplier", supplierId).param("resource", baseResource).param("regions", regionIds)
+                    .query(RegionCarrierRow.class).list()
+                    .forEach(row -> rawByRegion.computeIfAbsent(row.regionId(), k -> new ArrayList<>()).add(row.carrierRaw()));
+        }
         java.util.Map<Long, List<String>> cleaned = new java.util.LinkedHashMap<>();
         rawByRegion.forEach((id, raws) -> cleaned.put(id, CarrierNames.cleanAll(raws)));
         return cleaned;

@@ -43,6 +43,13 @@ public class ManagerOpsHealthController {
         return ApiResult.ok(dashboard.dashboard());
     }
 
+    @GetMapping("/upstream-overview")
+    public ApiResult<com.liroam.supplier.spi.SupplierCatalogPort.UpstreamOverview> upstreamOverview(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String supplierCode) {
+        actor.requireOperator();
+        return ApiResult.ok(dashboard.upstreamOverview(supplierCode));
+    }
+
     @GetMapping("/overview")
     public ApiResult<Overview> overview() {
         actor.requireOperator();

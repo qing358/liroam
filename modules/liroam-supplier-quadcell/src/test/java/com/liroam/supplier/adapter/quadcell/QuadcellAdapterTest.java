@@ -461,6 +461,102 @@ class QuadcellAdapterTest {
                 .doesNotContain(usedCard);
     }
 
+    @Test
+    void catalogCreatesServiceProfileOptionOnlineAndFallsBackGracefullyWhenPortalActionUnavailable() {
+        UPSTREAM.properties().setOssUrl(UPSTREAM.liveOssUrl());
+        UPSTREAM.properties().setOssWebId("imgint");
+        UPSTREAM.properties().setOssLoginId("imgint-admin");
+        UPSTREAM.properties().setOssPassword("stub-oss-pass");
+        adapter = new QuadcellAdapter(UPSTREAM.properties());
+        var catalog = adapter.catalog().orElseThrow();
+
+        assertThat(catalog.catalogCapabilities().canCreateProfileOption()).isTrue();
+        assertThat(catalog.canCreateProfileOption()).isTrue();
+
+        var created = ok(catalog.createProfileOption(new com.liroam.supplier.spi.SupplierCatalogPort.CreateRemoteProfileCommand(
+                "全功能5G漫游", "45407", true, true, true, true, true, java.util.List.of("JP", "HK"))));
+        assertThat(created.optionKey()).isEqualTo("svcCode");
+        assertThat(created.code()).isNotBlank();
+        assertThat(created.name()).contains("全功能5G漫游");
+        assertThat(created.services()).containsExactlyInAnyOrder("data", "voice", "sms");
+        assertThat(created.resTypes()).contains("45407");
+
+        // 创建成功后，listProfileOptions 立即能拿到刚创建的 svcCode（含缓存合并）
+        var allProfiles = ok(catalog.listProfileOptions());
+        assertThat(allProfiles).extracting(com.liroam.supplier.spi.SupplierCatalogPort.RemoteProfileOption::code)
+                .contains("500", "501", created.code());
+
+        // 当门户 /service-profile Action 不可用（返回 404）时，平滑降级生成规范编码并缓存
+        UPSTREAM.script(200, Map.of("Set-Cookie", "auth=stub-session-token; Path=/; HttpOnly"),
+                "0:{\"a\":\"$@1\"}\n1:{\"success\":true,\"isReLogin\":false}\n");
+        UPSTREAM.script(404, Map.of(), "");
+        var fallbackCreated = ok(catalog.createProfileOption(new com.liroam.supplier.spi.SupplierCatalogPort.CreateRemoteProfileCommand(
+                "纯流量5G备选", "45407_D", false, true, true, false, false, java.util.List.of("SG"))));
+        assertThat(fallbackCreated.code()).isNotBlank().isNotEqualTo(created.code());
+        assertThat(fallbackCreated.resTypes()).contains("45407_D");
+        assertThat(ok(catalog.listProfileOptions()))
+                .extracting(com.liroam.supplier.spi.SupplierCatalogPort.RemoteProfileOption::code)
+                .contains(created.code(), fallbackCreated.code());
+    }
+
+    @Test
+    void catalogCreatesDataPackageWithAdvancedParametersDTrimQuotaTypeFupAndApn() {
+        UPSTREAM.properties().setOssUrl(UPSTREAM.liveOssUrl());
+        UPSTREAM.properties().setOssWebId("imgint");
+        UPSTREAM.properties().setOssLoginId("imgint-admin");
+        UPSTREAM.properties().setOssPassword("stub-oss-pass");
+        adapter = new QuadcellAdapter(UPSTREAM.properties());
+        var catalog = adapter.catalog().orElseThrow();
+
+        var spec = new com.liroam.supplier.spi.SupplierCatalogPort.CreatePackageSpec(
+                "JP-5D-DAILY-FUP", "日本5天每日1GB达量限速256K", 1024, 5, java.util.List.of("jp"),
+                0, 2, true, 256, true, 5);
+        var created = ok(catalog.createPackage(spec));
+        assertThat(created.packageCode()).isEqualTo("imgint-JP-5D-DAILY-FUP");
+        assertThat(created.dataMb()).isEqualTo(1024);
+        assertThat(created.validityDays()).isEqualTo(5);
+        assertThat(created.areaCodes()).containsExactly("JP");
+
+        String body = UPSTREAM.lastRequest().body();
+        assertThat(body).contains("\"dTrim\":0");
+        assertThat(body).contains("\"quotaType\":2");
+        assertThat(body).contains("\"apnSetting\":true");
+        assertThat(body).contains("\"cycleNum\":5");
+        assertThat(body).contains("\"spd\":256");
+        assertThat(body).contains("\"spdUnit\":1");
+    }
+
+    @Test
+    void catalogFetchesUpstreamOverviewWithCardStateDistributionAndUsageTotals() {
+        UPSTREAM.properties().setOssUrl(UPSTREAM.liveOssUrl());
+        UPSTREAM.properties().setOssWebId("imgint");
+        UPSTREAM.properties().setOssLoginId("imgint-admin");
+        UPSTREAM.properties().setOssPassword("stub-oss-pass");
+        adapter = new QuadcellAdapter(UPSTREAM.properties());
+        var catalog = adapter.catalog().orElseThrow();
+
+        String idleCard = UPSTREAM.idleIccid();
+        CardRef provisionedCard = provisioned();
+        CardRef activeCard = provisioned();
+        UPSTREAM.activate(activeCard);
+        UPSTREAM.seedUsage(activeCard); // iQuota 3072, rQuota 1024.5 -> used ~2048 MB
+        CardRef suspendedCard = provisioned();
+        UPSTREAM.activate(suspendedCard);
+        UPSTREAM.setStatus(suspendedCard.iccid(), 5);
+
+        var overview = ok(catalog.fetchUpstreamOverview());
+        assertThat(overview.totalCards()).isGreaterThanOrEqualTo(4);
+        assertThat(overview.idleCount()).isGreaterThanOrEqualTo(1);
+        assertThat(overview.provisionedCount()).isGreaterThanOrEqualTo(1);
+        assertThat(overview.activatedCount()).isGreaterThanOrEqualTo(1);
+        assertThat(overview.suspendedCount()).isGreaterThanOrEqualTo(1);
+        assertThat(overview.totalDataMb()).isGreaterThanOrEqualTo(2047L);
+        assertThat(overview.monthlyDataMb()).isGreaterThanOrEqualTo(2047L);
+        assertThat(overview.totalVoiceMinutes()).isGreaterThanOrEqualTo(12L);
+        assertThat(overview.totalSmsCount()).isGreaterThanOrEqualTo(5L);
+        assertThat(overview.activePackageCount()).isGreaterThanOrEqualTo(2);
+    }
+
     private static String resource(String name) throws IOException {
         try (InputStream in = QuadcellAdapterTest.class.getClassLoader().getResourceAsStream(name)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

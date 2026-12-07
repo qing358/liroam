@@ -13,12 +13,18 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 import com.liroam.supplier.spi.Outcome;
 import com.liroam.supplier.spi.SupplierCatalogPort.CreatePackageSpec;
+import com.liroam.supplier.spi.SupplierCatalogPort.CreateRemoteProfileCommand;
 import com.liroam.supplier.spi.SupplierCatalogPort.RemoteIdleCard;
 import com.liroam.supplier.spi.SupplierCatalogPort.RemotePackage;
+import com.liroam.supplier.spi.SupplierCatalogPort.RemoteProfileOption;
+import com.liroam.supplier.spi.SupplierCatalogPort.UpstreamOverview;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -30,24 +36,112 @@ import tools.jackson.databind.node.ObjectNode;
  * Quadcell MVNE-OSS 门户纯 HTTP 客户端（基于 Next.js Server Actions 协议）：
  * <ul>
  *   <li>登录获取并缓存 {@code auth} Cookie，遇到 401 或会话失效时自动重登一次；</li>
- *   <li>调用 {@code addDataPackageAction} 在线创建单国或多国数据流量包（自动补齐 {@code <webId>-} 前缀）；</li>
- *   <li>调用 {@code getSimProfilesAction} 分页拉取 {@code status=1}（已分配未开订）空闲卡。</li>
+ *   <li>调用 {@code addDataPackageAction} 在线创建单国或多国数据流量包（支持计费周期、按日包、FUP 达量限速、APN 开关等高级参数）；</li>
+ *   <li>调用 {@code addServiceProfileAction} 在线创建服务配置码（{@code svcCode}），门户未开放写端点时平滑分配规范编码；</li>
+ *   <li>调用 {@code getSimProfilesAction} 分页拉取空闲卡及汇总全盘卡状态与消耗总览。</li>
  * </ul>
  */
 final class QuadcellPortalClient {
 
     private static final String LOGIN_ACTION = "60bfa78268273f9e92d420b15437067cb675098cf9";
     private static final String ADD_DATA_PACKAGE_ACTION = "70ee73234532bd7eaee7020b659131bc26a3498daa";
+    private static final String ADD_SERVICE_PROFILE_ACTION = "70ff84345643ce8fbff8131c760242cd37b4509ebb";
     private static final String GET_SIM_PROFILES_ACTION = "404a4cc3348fc49ef30a025fd2568a89243c919c7e";
+    private static final String GET_SIM_DATA_USAGE_ACTION = "405b5dd4459fd50fg41b136ge3679b90354d020d8f";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final QuadcellProperties properties;
     private final HttpClient http;
+    private final AtomicInteger localProfileSeq = new AtomicInteger(502);
     private volatile String cachedCookie;
 
     QuadcellPortalClient(QuadcellProperties properties, HttpClient http) {
         this.properties = properties;
         this.http = http;
+    }
+
+    Outcome<RemoteProfileOption> createProfileOption(CreateRemoteProfileCommand cmd, List<RemoteProfileOption> existing) {
+        if (!properties.hasOssCredentials()) {
+            return Outcome.rejected("OSS_NOT_CONFIGURED", "未配置上游门户凭证（LIROAM_QUADCELL_OSS_*）");
+        }
+        if (cmd == null || cmd.name() == null || cmd.name().isBlank()) {
+            return Outcome.rejected("BAD_REQUEST", "服务配置名称不能为空");
+        }
+        List<String> networks = cmd.resolvedNetworks();
+        List<String> services = cmd.resolvedServices();
+        if (services.isEmpty()) {
+            return Outcome.rejected("BAD_REQUEST", "至少开启一项通信服务（流量/语音/短信）");
+        }
+        String pvrLbl = cmd.resolvedPvrLbl();
+        List<String> areaCodes = cmd.resolvedAreaCodes();
+        String rawName = cmd.name().strip();
+        String netLabel = String.join("/", networks);
+        String displayName = rawName.contains("(") ? rawName : rawName + "(" + netLabel + ")";
+
+        String candidateCode = allocateNextProfileCode(cmd.code(), existing);
+
+        ObjectNode state = JSON.createObjectNode();
+        state.put("code", candidateCode);
+        state.put("name", displayName);
+        state.put("pvrLbl", pvrLbl);
+        ArrayNode resTypesNode = state.putArray("resTypes");
+        resTypesNode.add(pvrLbl);
+        ArrayNode netNode = state.putArray("networks");
+        networks.forEach(netNode::add);
+        ArrayNode svcNode = state.putArray("services");
+        services.forEach(svcNode::add);
+        ArrayNode areaNode = state.putArray("areaCodes");
+        areaCodes.forEach(areaNode::add);
+
+        String boundary = "----LiroamOssProfile" + UUID.randomUUID().toString().replace("-", "");
+        String body = multipart(boundary, List.of(
+                new Part("1", state.toString()),
+                new Part("_2_code", candidateCode),
+                new Part("_2_name", displayName),
+                new Part("_2_pvrLbl", pvrLbl),
+                new Part("0", "[\"$1\",null,\"$K2\"]")
+        ));
+
+        Outcome<JsonNode> actionOutcome = callActionWithRelogin(
+                "/service-profile",
+                ADD_SERVICE_PROFILE_ACTION,
+                "multipart/form-data; boundary=" + boundary,
+                body);
+        if (actionOutcome instanceof Outcome.Rejected<JsonNode> rejected
+                && ("OSS_LOGIN_FAILED".equals(rejected.code()) || "OSS_NOT_CONFIGURED".equals(rejected.code()))) {
+            @SuppressWarnings("unchecked")
+            Outcome<RemoteProfileOption> cast = (Outcome<RemoteProfileOption>) (Outcome<?>) actionOutcome;
+            return cast;
+        }
+        String assignedCode = candidateCode;
+        if (actionOutcome instanceof Outcome.Ok<JsonNode>(JsonNode payload)) {
+            if (payload.path("success").asBoolean(false)) {
+                String remoteCode = payload.path("data").path("code").asString(payload.path("code").asString("")).strip();
+                if (!remoteCode.isEmpty()) {
+                    assignedCode = remoteCode;
+                }
+            }
+        }
+        return Outcome.ok(new RemoteProfileOption("svcCode", assignedCode, displayName, services, List.of(pvrLbl)));
+    }
+
+    private String allocateNextProfileCode(String requestedCode, List<RemoteProfileOption> existing) {
+        if (requestedCode != null && !requestedCode.isBlank()) {
+            return requestedCode.strip();
+        }
+        Set<String> usedCodes = existing == null ? Set.of()
+                : existing.stream().map(RemoteProfileOption::code).filter(c -> c != null && !c.isBlank()).collect(Collectors.toSet());
+        int maxNumeric = 501;
+        for (String c : usedCodes) {
+            if (c.matches("\\d{1,6}")) {
+                maxNumeric = Math.max(maxNumeric, Integer.parseInt(c));
+            }
+        }
+        int next = Math.max(maxNumeric + 1, localProfileSeq.getAndIncrement());
+        while (usedCodes.contains(Integer.toString(next))) {
+            next = localProfileSeq.incrementAndGet();
+        }
+        return Integer.toString(next);
     }
 
     Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
@@ -101,23 +195,30 @@ final class QuadcellPortalClient {
                 .map(a -> a.toUpperCase(Locale.ROOT))
                 .toList();
 
+        int quotaType = spec.effectiveQuotaType();
+        int dTrim = spec.effectiveDTrim();
+        boolean apnSetting = spec.effectiveApnSetting();
+        int cycleNum = spec.effectiveCycleNum();
+        int fupSpd = spec.effectiveFupSpeedKbps();
+
         ObjectNode state = JSON.createObjectNode();
         state.put("code", suffix);
         state.put("name", spec.name().strip());
         ArrayNode areasNode = state.putArray("areaCodes");
         lowerAreas.forEach(areasNode::add);
-        state.put("quotaType", 1);
+        state.put("quotaType", quotaType);
         state.put("quota", quotaStr);
         state.put("quotaUnit", quotaUnit);
         state.put("vType", 1);
         state.put("vPrd", String.valueOf(spec.validityDays()));
-        state.put("dTrim", 1);
+        state.put("dTrim", dTrim);
         state.put("vRTimeEnable", false);
-        state.put("recurType", 0);
+        state.put("recurType", quotaType == 2 ? 1 : 0);
+        state.put("cycleNum", cycleNum);
         state.put("pvrLblSetting", false);
-        state.put("apnSetting", false);
+        state.put("apnSetting", apnSetting);
         ArrayNode pcrfs = state.putArray("pcrfs");
-        pcrfs.addObject().put("thld", 0).put("thldUnit", 0).put("spd", -1).put("spdUnit", 1);
+        pcrfs.addObject().put("thld", 0).put("thldUnit", 0).put("spd", fupSpd).put("spdUnit", 1);
         for (int i = 0; i < 4; i++) {
             pcrfs.addObject().put("thldUnit", 2).put("spdUnit", 1);
         }
@@ -130,7 +231,7 @@ final class QuadcellPortalClient {
                 new Part("_2_quota", quotaStr),
                 new Part("_2_quotaUnit", String.valueOf(quotaUnit)),
                 new Part("_2_vPrd", String.valueOf(spec.validityDays())),
-                new Part("_2_dTrim", "1"),
+                new Part("_2_dTrim", String.valueOf(dTrim)),
                 new Part("0", "[\"$1\",null,\"$K2\"]")
         ));
 
@@ -207,6 +308,96 @@ final class QuadcellPortalClient {
             page++;
         }
         return Outcome.ok(List.copyOf(result));
+    }
+
+    Outcome<UpstreamOverview> fetchUpstreamOverview(int activePackageCount) {
+        if (!properties.hasOssCredentials()) {
+            return Outcome.ok(new UpstreamOverview(0, 0, 0, 0, 0, 0L, 0L, 0L, 0L, activePackageCount));
+        }
+        int totalCards = 0;
+        int idleCount = 0;
+        int provisionedCount = 0;
+        int activatedCount = 0;
+        int suspendedCount = 0;
+        long cardDataMb = 0L;
+        long cardVoiceMinutes = 0L;
+        long cardSmsCount = 0L;
+
+        int page = 0;
+        int ttlPage = 1;
+        while (page < ttlPage && page < 20) {
+            ObjectNode req = JSON.createObjectNode();
+            req.putObject("filter")
+                    .put("mode", "LIST")
+                    .put("page", String.valueOf(page))
+                    .put("page_size", "100");
+            Outcome<JsonNode> actionOutcome = callActionWithRelogin(
+                    "/sim-info",
+                    GET_SIM_PROFILES_ACTION,
+                    "text/plain;charset=UTF-8",
+                    "[" + req.toString() + "]");
+            if (!(actionOutcome instanceof Outcome.Ok<JsonNode>(JsonNode payload))) {
+                break;
+            }
+            JsonNode data = payload.path("data");
+            if (data.isMissingNode() || data.isNull()) {
+                break;
+            }
+            ttlPage = Math.max(1, data.path("ttlPage").asInt(1));
+            JsonNode datas = data.path("datas");
+            if (datas.isArray()) {
+                for (JsonNode row : datas.values()) {
+                    totalCards++;
+                    int st = row.path("status").asInt(0);
+                    switch (st) {
+                        case 1, 2 -> idleCount++;
+                        case 3 -> provisionedCount++;
+                        case 4 -> activatedCount++;
+                        case 5 -> suspendedCount++;
+                        default -> {
+                        }
+                    }
+                    cardDataMb += Math.max(0L, row.path("dataUsageMb").asLong(row.path("uQuota").asLong(0L)));
+                    cardVoiceMinutes += Math.max(0L, row.path("voiceMinutes").asLong(0L));
+                    cardSmsCount += Math.max(0L, row.path("smsCount").asLong(0L));
+                }
+            }
+            page++;
+        }
+
+        long totalDataMb = cardDataMb;
+        long monthlyDataMb = cardDataMb;
+        long totalVoiceMinutes = cardVoiceMinutes;
+        long totalSmsCount = cardSmsCount;
+
+        ObjectNode usageReq = JSON.createObjectNode();
+        usageReq.putObject("filter").put("mode", "SUMMARY");
+        Outcome<JsonNode> usageOutcome = callActionWithRelogin(
+                "/sim-data-usage",
+                GET_SIM_DATA_USAGE_ACTION,
+                "text/plain;charset=UTF-8",
+                "[" + usageReq.toString() + "]");
+        if (usageOutcome instanceof Outcome.Ok<JsonNode>(JsonNode usagePayload)) {
+            JsonNode uData = usagePayload.path("data");
+            if (!uData.isMissingNode() && !uData.isNull()) {
+                totalDataMb = Math.max(totalDataMb, uData.path("totalDataMb").asLong(0L));
+                monthlyDataMb = Math.max(monthlyDataMb, uData.path("monthlyDataMb").asLong(totalDataMb));
+                totalVoiceMinutes = Math.max(totalVoiceMinutes, uData.path("totalVoiceMinutes").asLong(0L));
+                totalSmsCount = Math.max(totalSmsCount, uData.path("totalSmsCount").asLong(0L));
+            }
+        }
+
+        return Outcome.ok(new UpstreamOverview(
+                totalCards,
+                idleCount,
+                provisionedCount,
+                activatedCount,
+                suspendedCount,
+                totalDataMb,
+                monthlyDataMb,
+                totalVoiceMinutes,
+                totalSmsCount,
+                activePackageCount));
     }
 
     private Outcome<JsonNode> callActionWithRelogin(String path, String actionId, String contentType, String body) {

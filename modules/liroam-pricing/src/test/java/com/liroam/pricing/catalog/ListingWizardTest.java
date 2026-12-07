@@ -267,6 +267,180 @@ class ListingWizardTest {
         assertThat(b.regionGroupId()).isEqualTo(group);
     }
 
+    @Test
+    void endToEndTariffToOnlineProfileAndPackageToMultiCountryMultiFormListingAndBuyerVisibility() throws Exception {
+        // 准备 45407 基础卡产品与 45407_D 纯数据子卡产品（仅 45407 在资费表中有行）
+        f.jdbc.update("UPDATE lr_card_product SET card_type_code = '45407', name = '45407' WHERE id = ?", c.product);
+        f.jdbc.update("UPDATE lr_tariff_line SET resource_code = '45407' WHERE sheet_id = ? AND resource_code = 'R1'", c.sheet);
+        f.jdbc.update("""
+                INSERT INTO lr_card_product (supplier_id, home_location, card_type_code, name, cap_data, cap_voice, cap_sms, allowed_forms)
+                VALUES (?, 'HK', '45407_D', '45407_D', 1, 0, 0, 'ESIM,PHYSICAL')
+                """, c.supplier);
+        long product45407D = f.cardProduct(c.supplier, "45407_D");
+
+        // 准备带在线建 Profile 与建流量包能力的供应商适配器
+        var stubPort = new com.liroam.supplier.spi.SupplierCatalogPort() {
+            private final java.util.List<RemoteProfileOption> profiles = new java.util.ArrayList<>(java.util.List.of(
+                    new RemoteProfileOption("svcCode", "501", "DataOnly(5G)", java.util.List.of("data"), java.util.List.of("45407_D"))));
+            private final java.util.List<RemotePackage> packages = new java.util.ArrayList<>();
+
+            @Override
+            public CatalogCapabilities catalogCapabilities() {
+                return new CatalogCapabilities(true, true, true, true, true, java.util.List.of("svcCode"));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemotePackage>> listPackages() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.copyOf(packages));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemoteProfileOption>> listProfileOptions() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.copyOf(profiles));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<RemoteProfileOption> createProfileOption(CreateRemoteProfileCommand cmd) {
+                var opt = new RemoteProfileOption("svcCode", "502", cmd.name(), cmd.resolvedServices(), java.util.List.of(cmd.resolvedPvrLbl()));
+                profiles.add(opt);
+                return com.liroam.supplier.spi.Outcome.ok(opt);
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
+                var pkg = new RemotePackage("imgint-" + spec.codeSuffix(), spec.name(), spec.dataMb(), spec.validityDays(), spec.areaCodes());
+                packages.add(pkg);
+                return com.liroam.supplier.spi.Outcome.ok(pkg);
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemoteIdleCard>> listIdleCards() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of());
+            }
+        };
+        var adapterWithCatalog = org.mockito.Mockito.mock(com.liroam.supplier.spi.SupplierAdapter.class);
+        org.mockito.Mockito.when(adapterWithCatalog.catalog()).thenReturn(Optional.of(stubPort));
+        String keyA = f.jdbc.queryForObject("SELECT adapter_key FROM lr_supplier WHERE id = ?", String.class, c.supplier);
+        var registry = new com.liroam.catalog.SupplierAdapterRegistry(
+                Map.of(keyA, adapterWithCatalog), java.util.Set.of(), true);
+        var e2eAdmin = new CatalogAdmin(f.client, f.tx, f.bindings, f.prices, shell, f.audit,
+                new com.liroam.catalog.SupplierDirectory(f.client), registry);
+        var e2eWizard = new ListingWizard(f.client, f.tx, e2eAdmin, f.prices, shell, f.settings, f.audit);
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new CatalogManagerController(OPERATOR, e2eAdmin, e2eWizard, f.settings))
+                .setControllerAdvice(new LiroamApiExceptionHandler()).build();
+
+        // 1. 45407_D 在上架向导中可查到继承自 45407 的全部激活国家
+        assertThat(e2eWizard.regions(product45407D)).extracting(RegionOption::code).contains("JP", "HK", "CN");
+
+        // 2. 在线新建 Service Profile (svcCode=502) 与带高级参数的多国流量包 (imgint-JPHK-7D-5G)
+        mvc.perform(post("/manager/liroam/catalog/suppliers/SUP_A/upstream-profile-options")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"name":"日港5G高速纯流量","pvrLbl":"45407_D","network4g":true,"network5g":true,"data":true,"voice":false,"sms":false,"areaCodes":["JP","HK"]}
+                        """))
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.result.code").value("502"));
+
+        mvc.perform(post("/manager/liroam/catalog/suppliers/SUP_A/remote-packages")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"codeSuffix":"JPHK-7D-5G","name":"日港7天5GB","dataMb":5120,"validityDays":7,"regionCodes":["HK","JP"],
+                         "dTrim":1,"quotaType":1,"fupEnabled":true,"fupSpeedKbps":256,"apnSetting":false,"cycleNum":1}
+                        """))
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.result.packageCode").value("imgint-JPHK-7D-5G"));
+
+        // 3. 在套餐映射中自由多选 ["JP", "HK"] 创建套餐映射（顺序与建包时 ["HK", "JP"] 相反）
+        long plan5gb = f.planGb("7 天 5GB", 5);
+        long multiOfferingId = e2eAdmin.createOffering(new NewOffering(
+                c.supplier, product45407D, null, null, plan5gb, "BASE", "imgint-JPHK-7D-5G", "502", null,
+                java.util.List.of("JP", "HK")), "op1");
+
+        // 4. 上架向导第 2 步可查到该卡产品已配好映射的区域组合（mappedScopes），且用乱序 ["HK", "JP"] + 多形态 ["ESIM", "PHYSICAL"] 查套餐也能命中！
+        var mappedScopes = e2eWizard.mappedScopes(product45407D);
+        assertThat(mappedScopes).isNotEmpty();
+        assertThat(mappedScopes.getFirst().regionCodes()).containsExactlyInAnyOrder("HK", "JP");
+
+        var matchedPlans = e2eWizard.plans(product45407D, null, null, java.util.List.of("HK", "JP"), null, java.util.List.of("ESIM", "PHYSICAL"));
+        assertThat(matchedPlans).extracting(PlanOption::offeringId, PlanOption::bound)
+                .containsExactly(tuple(multiOfferingId, false));
+
+        // 5. 上架向导同时勾选 ["ESIM", "PHYSICAL"] 并立即上架（listNow=true）
+        String publishJson = """
+                {"requestKey":"e2e-multi-1","supplierId":%d,"cardProductId":%d,"regionCodes":["HK","JP"],
+                 "forms":["ESIM","PHYSICAL"],"plans":[{"offeringId":%d,"priceFen":4990}],
+                 "goodsName":"日港通用旅行卡","categoryPath":"C1","sellingPoint":"即买即用","intro":"支持eSIM与实体卡",
+                 "images":[],"freightTemplateId":"FT-1","listNow":true}
+                """.formatted(c.supplier, product45407D, multiOfferingId);
+        mvc.perform(post("/manager/liroam/catalog/listing").contentType(MediaType.APPLICATION_JSON).content(publishJson))
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.result.skus", hasSize(2)))
+                .andExpect(jsonPath("$.result.skus[0].listingState").value("LISTED"))
+                .andExpect(jsonPath("$.result.skus[1].listingState").value("LISTED"));
+
+        // 校验生成的 2 条 SKU：各自独立 skuId、规格文案清晰区分 eSIM 与实体卡、ESIM 为 VIRTUAL_GOODS 而 PHYSICAL 为 PHYSICAL_GOODS
+        var allSkus = e2eAdmin.skus().stream().filter(s -> s.cardProductName().equals("45407_D")).toList();
+        assertThat(allSkus).hasSize(2);
+        assertThat(allSkus).extracting(CatalogAdmin.SkuRow::form).containsExactlyInAnyOrder("ESIM", "PHYSICAL");
+        for (var skuRow : allSkus) {
+            String spec = f.jdbc.queryForObject("SELECT spec FROM it_shell_sku WHERE sku_id = ?", String.class, skuRow.shellSkuId());
+            String gType = f.jdbc.queryForObject("SELECT goods_type FROM it_shell_sku WHERE sku_id = ?", String.class, skuRow.shellSkuId());
+            if ("ESIM".equals(skuRow.form())) {
+                assertThat(spec).contains("eSIM");
+                assertThat(gType).isEqualTo(ShellSkuDirectory.VIRTUAL_GOODS);
+            } else {
+                assertThat(spec).contains("实体卡");
+                assertThat(gType).isEqualTo(ShellSkuDirectory.PHYSICAL_GOODS);
+            }
+        }
+
+        // 6. 买家端 Destinations 接口立刻能查到该多国多形态商品！且单独下架 PHYSICAL 不影响 ESIM，重新上架立刻恢复！
+        ShellSkuShelf testShelf = skuIds -> {
+            if (skuIds.isEmpty()) return Map.of();
+            Map<String, ShellSkuShelf.ShelfSku> out = new LinkedHashMap<>();
+            for (String id : skuIds) {
+                var rows = f.jdbc.queryForList("SELECT sku_id, spec, price_fen, released FROM it_shell_sku WHERE sku_id = ?", id);
+                if (!rows.isEmpty() && ((Number) rows.getFirst().get("released")).intValue() == 1) {
+                    out.put(id, new ShellSkuShelf.ShelfSku(id, (String) rows.getFirst().get("spec"), ((Number) rows.getFirst().get("price_fen")).longValue()));
+                }
+            }
+            return out;
+        };
+        var destinations = new com.liroam.pricing.destination.Destinations(
+                f.client, f.settings, com.liroam.pricing.region.RegionDictionary.load(), f.describer, testShelf);
+        Long groupId = f.jdbc.queryForObject("SELECT region_group_id FROM lr_supplier_offering WHERE id = ?", Long.class, multiOfferingId);
+        String groupCode = f.jdbc.queryForObject("SELECT code FROM lr_region_group WHERE id = ?", String.class, groupId);
+        var noFilter = new com.liroam.pricing.destination.Destinations.PlanFilter(null, null, null);
+
+        assertThat(destinations.list(null)).extracting(com.liroam.pricing.destination.DestinationView::code)
+                .contains(groupCode);
+        var buyerPlans = destinations.plans(groupCode, noFilter);
+        assertThat(buyerPlans.plans()).hasSize(2);
+        assertThat(buyerPlans.plans()).extracting(com.liroam.pricing.destination.DestinationPlans.Plan::form)
+                .containsExactlyInAnyOrder("ESIM", "PHYSICAL");
+
+        // 单独下架 PHYSICAL SKU -> 买家端仍能看到 ESIM，看不到 PHYSICAL
+        long physicalBindingId = allSkus.stream().filter(s -> "PHYSICAL".equals(s.form())).findFirst().orElseThrow().id();
+        long esimBindingId = allSkus.stream().filter(s -> "ESIM".equals(s.form())).findFirst().orElseThrow().id();
+        e2eAdmin.delist(physicalBindingId, "op1");
+        assertThat(destinations.plans(groupCode, noFilter).plans())
+                .extracting(com.liroam.pricing.destination.DestinationPlans.Plan::form)
+                .containsExactly("ESIM");
+
+        // 再下架 ESIM SKU -> 买家端目的地列表不再显示该无在售商品的目的地
+        e2eAdmin.delist(esimBindingId, "op1");
+        assertThat(destinations.list(null)).extracting(com.liroam.pricing.destination.DestinationView::code)
+                .doesNotContain(groupCode);
+
+        // 重新在后台点上架 ESIM SKU -> 壳 SKU 状态同步恢复为上架，买家端立刻能查到！
+        e2eAdmin.list(esimBindingId, "op1");
+        assertThat(destinations.list(null)).extracting(com.liroam.pricing.destination.DestinationView::code)
+                .contains(groupCode);
+        assertThat(destinations.plans(groupCode, noFilter).plans())
+                .extracting(com.liroam.pricing.destination.DestinationPlans.Plan::form)
+                .containsExactly("ESIM");
+    }
+
     /** 壳的替身：发布与查 SKU 都落同库测试表，随向导事务一起提交或回滚。 */
     private final class FakeShell implements ShellGoodsPublisher, ShellSkuDirectory {
 

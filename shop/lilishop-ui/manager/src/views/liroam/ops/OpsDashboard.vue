@@ -49,6 +49,45 @@
         </div>
       </header>
 
+      <section v-if="access.ops" class="panel upstream-panel">
+        <div class="panel-head">
+          <div class="upstream-head-left">
+            <h4>上游全盘运行监控</h4>
+            <span v-if="upstream.syncedAt" class="panel-hint">同步时间 {{ formatSyncTime(upstream.syncedAt) }}</span>
+          </div>
+          <el-button size="small" plain :loading="upstreamLoading" @click="loadUpstream">刷新上游数据</el-button>
+        </div>
+        <el-skeleton :loading="booting && upstreamLoading" animated :rows="2">
+          <template #default>
+            <div v-if="upstreamError" class="block-error">
+              加载失败，<el-link type="primary" underline="never" @click="loadUpstream">重试</el-link>
+            </div>
+            <div v-else class="upstream-grid">
+              <div class="upstream-card">
+                <span class="upstream-label">上游总卡数</span>
+                <span class="upstream-val">{{ upstream.totalCards }}</span>
+                <span class="upstream-sub">空闲卡 {{ upstream.idleCount }} / 已预配 {{ upstream.provisionedCount }}</span>
+              </div>
+              <div class="upstream-card">
+                <span class="upstream-label">在网与停机分布</span>
+                <span class="upstream-val">{{ upstream.activatedCount }} <small>使用中</small></span>
+                <span class="upstream-sub">已停机 {{ upstream.suspendedCount }} / 空闲卡 {{ upstream.idleCount }}</span>
+              </div>
+              <div class="upstream-card">
+                <span class="upstream-label">全盘流量消耗</span>
+                <span class="upstream-val">{{ formatFlowMb(upstream.totalDataMb) }}</span>
+                <span class="upstream-sub">当月流量 {{ formatFlowMb(upstream.monthlyDataMb) }}</span>
+              </div>
+              <div class="upstream-card">
+                <span class="upstream-label">语音与短信消耗</span>
+                <span class="upstream-val">{{ upstream.totalVoiceMinutes }} <small>分钟</small></span>
+                <span class="upstream-sub">短信 {{ upstream.totalSmsCount }} 条 / 活跃套餐 {{ upstream.activePackageCount }} 个</span>
+              </div>
+            </div>
+          </template>
+        </el-skeleton>
+      </section>
+
       <div class="dash-grid">
         <div class="dash-col">
           <section v-if="plan.trend" class="panel">
@@ -158,7 +197,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { useRouter } from "vue-router";
 import { ArrowRight, Check, CreditCard, DataLine, List, Loading, PriceTag, RefreshLeft, Tickets, Ticket, Warning } from "@element-plus/icons-vue";
 import { useAppStore } from "@/stores/app";
-import { getOpsDashboard, getOpsOverview } from "@/api/liroam";
+import { getOpsDashboard, getOpsOverview, getOpsUpstreamOverview } from "@/api/liroam";
 import { alertLevelTag, fenToYuan, listOf } from "@/utils/liroam";
 import OpsSparkline from "./OpsSparkline.vue";
 import OpsTrendChart from "./OpsTrendChart.vue";
@@ -196,6 +235,21 @@ const refreshing = ref(false);
 const loadedAt = ref("");
 const heading = ref(dayHeading(new Date()));
 const board = reactive({ backlogs: [], alerts: [] });
+const upstream = reactive({
+  totalCards: 0,
+  idleCount: 0,
+  provisionedCount: 0,
+  activatedCount: 0,
+  suspendedCount: 0,
+  totalDataMb: 0,
+  monthlyDataMb: 0,
+  totalVoiceMinutes: 0,
+  totalSmsCount: 0,
+  activePackageCount: 0,
+  syncedAt: "",
+});
+const upstreamLoading = ref(false);
+const upstreamError = ref(false);
 const series = ref([]);
 const range = ref(TREND_RANGES[0]);
 const autoRefresh = ref(true);
@@ -213,6 +267,23 @@ const alertCount = computed(() => ({
 }));
 
 const yuan = (fen) => `¥${fenToYuan(fen)}`;
+
+function formatFlowMb(mb) {
+  const num = Number(mb) || 0;
+  if (num >= 1024) {
+    return `${(num / 1024).toFixed(2)} GB`;
+  }
+  return `${num.toFixed(1)} MB`;
+}
+
+function formatSyncTime(iso) {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleTimeString("zh-CN", { hour12: false });
+  } catch {
+    return String(iso);
+  }
+}
 
 const moneyFigures = computed(() => {
   const t = today.value;
@@ -266,6 +337,23 @@ async function loadBoard() {
   }
 }
 
+async function loadUpstream() {
+  upstreamError.value = false;
+  upstreamLoading.value = true;
+  try {
+    const res = await getOpsUpstreamOverview();
+    if (res && res.success && res.result) {
+      Object.assign(upstream, res.result);
+    } else {
+      upstreamError.value = true;
+    }
+  } catch {
+    upstreamError.value = true;
+  } finally {
+    upstreamLoading.value = false;
+  }
+}
+
 async function loadTrend() {
   trendError.value = false;
   const days = lastDays(Math.max(range.value, SPARK_DAYS), new Date());
@@ -283,6 +371,7 @@ async function loadAll({ retryErrors }) {
   heading.value = dayHeading(new Date());
   const jobs = [];
   if (access.ops && (retryErrors || !boardError.value)) jobs.push(loadBoard());
+  if (access.ops && (retryErrors || !upstreamError.value)) jobs.push(loadUpstream());
   if (access.money && (retryErrors || !trendError.value)) jobs.push(loadTrend());
   await Promise.all(jobs);
   loadedAt.value = new Date().toLocaleTimeString("zh-CN", { hour12: false });
@@ -453,6 +542,57 @@ onBeforeUnmount(() => {
 .head-error {
   grid-column: 1 / -1;
   font-size: 13px;
+}
+
+.upstream-panel {
+  margin: 0 10px 16px;
+}
+
+.upstream-head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.upstream-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.upstream-card {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  background: var(--lr-mist);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 4px;
+}
+
+.upstream-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.upstream-val {
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.upstream-val small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
+}
+
+.upstream-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .dash-grid {
@@ -640,6 +780,9 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1279px) {
+  .upstream-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .dash-grid {
     grid-template-columns: minmax(0, 1fr);
   }

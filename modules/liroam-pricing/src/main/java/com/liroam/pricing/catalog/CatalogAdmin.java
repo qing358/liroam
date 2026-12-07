@@ -42,15 +42,37 @@ public class CatalogAdmin {
 
     /** @param kind BASE / TOP_UP */
     public record NewOffering(long supplierId, long cardProductId, Long regionId, Long regionGroupId, long planTemplateId, String kind,
-            String upstreamPackageCode, Map<String, String> upstreamPayload) {
+            String upstreamPackageCode, String svcCode, Map<String, String> upstreamPayload, List<String> regionCodes) {
+
+        public NewOffering {
+            Map<String, String> merged = new LinkedHashMap<>();
+            if (upstreamPayload != null) {
+                upstreamPayload.forEach((k, v) -> {
+                    if (k != null && !k.isBlank() && v != null && !v.isBlank()) {
+                        merged.put(k.trim(), v.trim());
+                    }
+                });
+            }
+            if (svcCode != null && !svcCode.isBlank()) {
+                merged.put("svcCode", svcCode.trim());
+            }
+            String resolvedSvcCode = merged.get("svcCode");
+            svcCode = (resolvedSvcCode == null || resolvedSvcCode.isBlank()) ? null : resolvedSvcCode;
+            upstreamPayload = merged.isEmpty() ? null : Map.copyOf(merged);
+        }
+
+        public NewOffering(long supplierId, long cardProductId, Long regionId, Long regionGroupId, long planTemplateId, String kind,
+                String upstreamPackageCode, Map<String, String> upstreamPayload) {
+            this(supplierId, cardProductId, regionId, regionGroupId, planTemplateId, kind, upstreamPackageCode, null, upstreamPayload, null);
+        }
 
         public NewOffering(long supplierId, long cardProductId, Long regionId, Long regionGroupId, long planTemplateId, String kind,
                 String upstreamPackageCode) {
-            this(supplierId, cardProductId, regionId, regionGroupId, planTemplateId, kind, upstreamPackageCode, null);
+            this(supplierId, cardProductId, regionId, regionGroupId, planTemplateId, kind, upstreamPackageCode, null, null, null);
         }
 
         public NewOffering(long supplierId, long cardProductId, long regionId, long planTemplateId, String kind, String upstreamPackageCode) {
-            this(supplierId, cardProductId, regionId, null, planTemplateId, kind, upstreamPackageCode, null);
+            this(supplierId, cardProductId, regionId, null, planTemplateId, kind, upstreamPackageCode, null, null, null);
         }
     }
 
@@ -92,8 +114,58 @@ public class CatalogAdmin {
     private final SupplierDirectory suppliers;
     private final SupplierAdapterRegistry adapters;
 
+    public record CreateRemoteProfileRequest(String code, String name, String pvrLbl, Boolean network4g, Boolean network5g,
+            List<String> networks, Boolean data, Boolean voice, Boolean sms, List<String> services, List<String> areaCodes) {
+
+        public CreateRemoteProfileRequest(String name, String pvrLbl, Boolean network4g, Boolean network5g,
+                Boolean data, Boolean voice, Boolean sms, List<String> areaCodes) {
+            this(null, name, pvrLbl, network4g, network5g, null, data, voice, sms, null, areaCodes);
+        }
+    }
+
     public record CreateRemotePackageRequest(String codeSuffix, String name, int dataMb, int validityDays,
-            Long regionId, Long regionGroupId, List<String> areaCodes) {
+            Long regionId, Long regionGroupId, List<String> areaCodes, List<String> regionCodes,
+            Integer dTrim, Integer quotaType, Boolean fupEnabled, Integer fupSpeedKbps, Boolean apnSetting, Integer cycleNum) {
+
+        public CreateRemotePackageRequest(String codeSuffix, String name, int dataMb, int validityDays,
+                Long regionId, Long regionGroupId, List<String> areaCodes) {
+            this(codeSuffix, name, dataMb, validityDays, regionId, regionGroupId, areaCodes, null, 1, 1, false, null, false, 1);
+        }
+    }
+
+    public record ScopeResolution(Long regionId, Long regionGroupId, List<String> regionCodes) {
+    }
+
+    public long resolveSupplierId(String supplierIdOrCode) {
+        if (supplierIdOrCode == null || supplierIdOrCode.isBlank()) {
+            throw new UserFacingException("请指定供应商");
+        }
+        String trimmed = supplierIdOrCode.trim();
+        if (trimmed.matches("\\d+")) {
+            return Long.parseLong(trimmed);
+        }
+        return jdbc.sql("""
+                SELECT id FROM lr_supplier
+                 WHERE LOWER(code) = LOWER(?) OR LOWER(adapter_key) = LOWER(?)
+                 ORDER BY id LIMIT 1
+                """).params(trimmed, trimmed).query(Long.class).optional()
+                .orElseThrow(() -> new UserFacingException("找不到供应商：" + trimmed));
+    }
+
+    public RemoteProfileOption createRemoteProfileOption(long supplierId, CreateRemoteProfileRequest req, String actor) {
+        if (req == null) {
+            throw new UserFacingException("请填写新建上游服务配置参数");
+        }
+        var port = catalogPort(supplierId)
+                .filter(p -> p.catalogCapabilities().canCreateProfileOption() || p.canCreateProfileOption())
+                .orElseThrow(() -> new UserFacingException("该供应商不支持在后台直建上游服务配置码"));
+        var cmd = new com.liroam.supplier.spi.SupplierCatalogPort.CreateRemoteProfileCommand(
+                req.code(), req.name(), req.pvrLbl(), req.network4g(), req.network5g(), req.networks(),
+                req.data(), req.voice(), req.sms(), req.services(), req.areaCodes());
+        RemoteProfileOption created = unwrap(port.createProfileOption(cmd), "创建上游服务配置码失败");
+        audit.record(actor, "UPSTREAM_PROFILE_CREATE", "SUPPLIER", Long.toString(supplierId), null,
+                "{\"svcCode\":\"" + escapeJson(created.code()) + "\",\"name\":\"" + escapeJson(created.name()) + "\"}");
+        return created;
     }
 
     public CatalogAdmin(JdbcClient jdbc, TransactionOperations tx, SkuBindings bindings, PriceVersions prices, ShellSkuDirectory shell, AuditLog audit) {
@@ -143,7 +215,8 @@ public class CatalogAdmin {
             throw new UserFacingException("请选择适用区域或填写国家/地区码");
         }
         var spec = new com.liroam.supplier.spi.SupplierCatalogPort.CreatePackageSpec(
-                req.codeSuffix(), req.name(), req.dataMb(), req.validityDays(), areaCodes);
+                req.codeSuffix(), req.name(), req.dataMb(), req.validityDays(), areaCodes,
+                req.dTrim(), req.quotaType(), req.fupEnabled(), req.fupSpeedKbps(), req.apnSetting(), req.cycleNum());
         RemotePackage created = unwrap(port.createPackage(spec), "创建上游流量包失败");
         audit.record(actor, "UPSTREAM_PACKAGE_CREATE", "SUPPLIER", Long.toString(supplierId), null,
                 "{\"packageCode\":\"" + escapeJson(created.packageCode()) + "\",\"dataMb\":" + created.dataMb()
@@ -161,8 +234,12 @@ public class CatalogAdmin {
     }
 
     private List<String> resolveAreaCodes(CreateRemotePackageRequest req) {
-        if (req.areaCodes() != null && !req.areaCodes().isEmpty()) {
-            return req.areaCodes().stream().filter(c -> c != null && !c.isBlank()).map(String::trim).toList();
+        List<String> rawCodes = (req.regionCodes() != null && !req.regionCodes().isEmpty()) ? req.regionCodes() : req.areaCodes();
+        if (rawCodes != null && !rawCodes.isEmpty()) {
+            List<String> normalized = normalizeRegionCodes(rawCodes);
+            if (!normalized.isEmpty()) {
+                return normalized;
+            }
         }
         if (req.regionId() != null) {
             return jdbc.sql("SELECT code FROM lr_usage_region WHERE id = ?").param(req.regionId()).query(String.class).list();
@@ -172,10 +249,24 @@ public class CatalogAdmin {
                     SELECT r.code FROM lr_region_group_member m
                       JOIN lr_usage_region r ON r.id = m.region_id
                      WHERE m.group_id = ?
-                     ORDER BY r.id
+                     ORDER BY r.code
                     """).param(req.regionGroupId()).query(String.class).list();
         }
         return List.of();
+    }
+
+    public static List<String> normalizeRegionCodes(List<String> regionCodes) {
+        if (regionCodes == null || regionCodes.isEmpty()) {
+            return List.of();
+        }
+        return regionCodes.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(s -> s.toUpperCase(java.util.Locale.ROOT))
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     private static <T> T unwrap(com.liroam.supplier.spi.Outcome<T> outcome, String prefix) {
@@ -321,6 +412,107 @@ public class CatalogAdmin {
                 .toList();
     }
 
+    public ScopeResolution resolveScope(long cardProductId, Long regionId, Long regionGroupId, List<String> regionCodes,
+            boolean createIfAbsent, String actor) {
+        com.liroam.pricing.tariff.TariffImports.syncBaseResourceTariffIfNeeded(jdbc, cardProductId);
+        List<String> normalized = normalizeRegionCodes(regionCodes);
+        if (!normalized.isEmpty()) {
+            record RegionMeta(long id, String code, String nameZh, String continent, boolean covered) {
+            }
+            List<RegionMeta> metas = jdbc.sql("""
+                    SELECT r.id, r.code, r.name_zh, r.continent,
+                           EXISTS (SELECT 1 FROM lr_card_product_region cpr
+                                    WHERE cpr.card_product_id = :product AND cpr.region_id = r.id AND cpr.active = 1) AS covered
+                      FROM lr_usage_region r
+                     WHERE r.code IN (:codes)
+                     ORDER BY r.code
+                    """).param("product", cardProductId).param("codes", normalized).query(RegionMeta.class).list();
+            Map<String, RegionMeta> byCode = metas.stream().collect(Collectors.toMap(RegionMeta::code, m -> m, (a, b) -> a, LinkedHashMap::new));
+            List<String> uncovered = new java.util.ArrayList<>();
+            for (String code : normalized) {
+                RegionMeta meta = byCode.get(code);
+                if (meta == null) {
+                    uncovered.add(code);
+                } else if (!meta.covered()) {
+                    uncovered.add(code + "（" + meta.nameZh() + "）");
+                }
+            }
+            if (!uncovered.isEmpty()) {
+                throw new UserFacingException("所选国家/地区不在当前卡产品启用资费表覆盖范围内：" + String.join("、", uncovered));
+            }
+            if (normalized.size() == 1 && regionGroupId == null) {
+                return new ScopeResolution(byCode.get(normalized.getFirst()).id(), null, normalized);
+            }
+            Long existingGroupId = findMatchingRegionGroup(normalized);
+            if (existingGroupId != null) {
+                return new ScopeResolution(null, existingGroupId, normalized);
+            }
+            if (!createIfAbsent) {
+                return new ScopeResolution(null, -1L, normalized);
+            }
+            long createdGroupId = createRegionGroupForCodes(normalized);
+            return new ScopeResolution(null, createdGroupId, normalized);
+        }
+        if ((regionId == null) == (regionGroupId == null)) {
+            throw new UserFacingException("使用区域与区域组须二选一");
+        }
+        return new ScopeResolution(regionId, regionGroupId, List.of());
+    }
+
+    private Long findMatchingRegionGroup(List<String> sortedCodes) {
+        record GroupMemberCode(long groupId, String code) {
+        }
+        List<GroupMemberCode> rows = jdbc.sql("""
+                SELECT m.group_id, r.code
+                  FROM lr_region_group_member m
+                  JOIN lr_usage_region r ON r.id = m.region_id
+                 ORDER BY m.group_id, r.code
+                """).query(GroupMemberCode.class).list();
+        Map<Long, List<String>> byGroup = new LinkedHashMap<>();
+        for (GroupMemberCode row : rows) {
+            byGroup.computeIfAbsent(row.groupId(), k -> new java.util.ArrayList<>()).add(row.code().toUpperCase(java.util.Locale.ROOT));
+        }
+        for (Map.Entry<Long, List<String>> entry : byGroup.entrySet()) {
+            List<String> members = entry.getValue().stream().distinct().sorted().toList();
+            if (members.equals(sortedCodes)) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    private long createRegionGroupForCodes(List<String> sortedCodes) {
+        record RegionInfo(long id, String code, String nameZh, String continent) {
+        }
+        List<RegionInfo> infos = jdbc.sql("""
+                SELECT id, code, name_zh, continent FROM lr_usage_region WHERE code IN (:codes) ORDER BY code
+                """).param("codes", sortedCodes).query(RegionInfo.class).list();
+        String prefixCodes = sortedCodes.subList(0, Math.min(3, sortedCodes.size())).stream().collect(Collectors.joining("_"));
+        String hash = String.format("%04X", Math.abs(sortedCodes.toString().hashCode()) & 0xFFFF);
+        String baseGroupCode = "GRP_" + prefixCodes + "_" + hash;
+        String groupCode = baseGroupCode.length() > 32 ? baseGroupCode.substring(0, 32) : baseGroupCode;
+        int suffix = 1;
+        while (jdbc.sql("SELECT COUNT(*) FROM lr_region_group WHERE code = ?").param(groupCode).query(Integer.class).single() > 0) {
+            groupCode = (baseGroupCode.length() > 28 ? baseGroupCode.substring(0, 28) : baseGroupCode) + "_" + (suffix++);
+        }
+        List<String> namesZh = infos.stream().map(RegionInfo::nameZh).toList();
+        String nameZh = namesZh.size() <= 5
+                ? String.join("/", namesZh)
+                : String.join("/", namesZh.subList(0, 4)) + "等" + namesZh.size() + "地";
+        String nameEn = String.join("/", sortedCodes);
+        String continent = infos.stream().map(RegionInfo::continent).filter(c -> c != null && !c.isBlank()).findFirst().orElse("亚洲");
+        GeneratedKeyHolder groupKeys = new GeneratedKeyHolder();
+        jdbc.sql("""
+                INSERT INTO lr_region_group (code, name_zh, name_en, kind, continent)
+                VALUES (?, ?, ?, 'REGION_GROUP', ?)
+                """).params(groupCode, nameZh, nameEn, continent).update(groupKeys);
+        long groupId = groupKeys.getKey().longValue();
+        for (RegionInfo info : infos) {
+            jdbc.sql("INSERT INTO lr_region_group_member (group_id, region_id) VALUES (?, ?)").params(groupId, info.id()).update();
+        }
+        return groupId;
+    }
+
     public long createOffering(NewOffering o, String actor) {
         if (o.upstreamPackageCode() == null || o.upstreamPackageCode().isBlank()) {
             throw new UserFacingException("请填写上游套餐码");
@@ -328,23 +520,23 @@ public class CatalogAdmin {
         if (!"BASE".equals(o.kind()) && !"TOP_UP".equals(o.kind())) {
             throw new UserFacingException("套餐类别只能是首购或加包");
         }
-        if ((o.regionId() == null) == (o.regionGroupId() == null)) {
-            throw new UserFacingException("使用区域与区域组须二选一");
-        }
+        ScopeResolution scope = resolveScope(o.cardProductId(), o.regionId(), o.regionGroupId(), o.regionCodes(), true, actor);
+        Long targetRegionId = scope.regionId();
+        Long targetRegionGroupId = scope.regionGroupId();
         Long productSupplier = jdbc.sql("SELECT supplier_id FROM lr_card_product WHERE id = ?").param(o.cardProductId()).query(Long.class).optional()
                 .orElseThrow(() -> new UserFacingException("卡产品不存在"));
         if (productSupplier != o.supplierId()) {
             throw new UserFacingException("卡产品不属于该供应商");
         }
-        if (o.regionId() != null) {
+        if (targetRegionId != null) {
             if (jdbc.sql("SELECT COUNT(*) FROM lr_card_product_region WHERE card_product_id = ? AND region_id = ? AND active = 1")
-                    .params(o.cardProductId(), o.regionId()).query(Integer.class).single() == 0) {
+                    .params(o.cardProductId(), targetRegionId).query(Integer.class).single() == 0) {
                 throw new UserFacingException("该卡产品当前资费不覆盖这个使用区域");
             }
         } else {
             List<Long> members = jdbc.sql("""
                     SELECT m.region_id FROM lr_region_group g JOIN lr_region_group_member m ON m.group_id = g.id WHERE g.id = ?
-                    """).param(o.regionGroupId()).query(Long.class).list();
+                    """).param(targetRegionGroupId).query(Long.class).list();
             if (members.isEmpty()) {
                 throw new UserFacingException("区域组不存在或未配置成员国家/地区");
             }
@@ -364,7 +556,7 @@ public class CatalogAdmin {
                 INSERT INTO lr_supplier_offering (supplier_id, card_product_id, region_id, region_group_id, plan_template_id, kind,
                                                   upstream_package_code, upstream_payload_json)
                 VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON))
-                """).params(o.supplierId(), o.cardProductId(), o.regionId(), o.regionGroupId(), o.planTemplateId(), o.kind(),
+                """).params(o.supplierId(), o.cardProductId(), targetRegionId, targetRegionGroupId, o.planTemplateId(), o.kind(),
                 o.upstreamPackageCode().trim(), payloadJson).update(keys);
         long id = keys.getKey().longValue();
         audit.record(actor, "OFFERING_CREATE", "OFFERING", Long.toString(id), null, payloadJson);
@@ -448,6 +640,7 @@ public class CatalogAdmin {
                   LEFT JOIN lr_card_product_region cpr ON cpr.card_product_id = o.card_product_id AND cpr.region_id = o.region_id AND cpr.active = 1
                  WHERE o.id = ? AND o.enabled = 1
                 """).param(n.offeringId()).query(Offering.class).optional().orElseThrow(() -> new UserFacingException("套餐映射不存在或已停用"));
+        com.liroam.pricing.tariff.TariffImports.syncBaseResourceTariffIfNeeded(jdbc, o.cardProductId());
         CardForm form = form(n.form(), o.allowedForms());
         boolean kycRequired = Boolean.TRUE.equals(o.kycRequired());
         if (o.regionGroupId() != null) {
@@ -555,8 +748,40 @@ public class CatalogAdmin {
 
     private void move(SkuBinding b, ListingState to, String actor) {
         jdbc.sql("UPDATE lr_sku_binding SET listing_state = ?, version = version + 1 WHERE id = ?").params(to.name(), b.id()).update();
+        syncShellShelfState(b, to == ListingState.LISTED);
         audit.record(actor, "SKU_BINDING_" + to, "SKU_BINDING", Long.toString(b.id()), "{\"state\":\"" + b.listingState() + "\"}",
                 "{\"state\":\"" + to + "\"}");
+    }
+
+    private void syncShellShelfState(SkuBinding b, boolean listed) {
+        if (tableExists("li_goods_sku")) {
+            jdbc.sql("UPDATE li_goods_sku SET market_enable = ?, auth_flag = 'PASS' WHERE id = ?")
+                    .params(listed ? "UPPER" : "DOWN", b.shellSkuId()).update();
+        }
+        if (tableExists("li_goods")) {
+            if (listed) {
+                jdbc.sql("UPDATE li_goods SET market_enable = 'UPPER', auth_flag = 'PASS' WHERE id = ?")
+                        .param(b.shellGoodsId()).update();
+            } else {
+                int remainingListed = jdbc.sql("SELECT COUNT(*) FROM lr_sku_binding WHERE li_goods_id = ? AND listing_state = 'LISTED'")
+                        .param(b.shellGoodsId()).query(Integer.class).single();
+                if (remainingListed == 0) {
+                    jdbc.sql("UPDATE li_goods SET market_enable = 'DOWN' WHERE id = ?")
+                            .param(b.shellGoodsId()).update();
+                }
+            }
+        }
+        if (tableExists("it_shell_sku")) {
+            jdbc.sql("UPDATE it_shell_sku SET released = ? WHERE sku_id = ?")
+                    .params(listed ? 1 : 0, b.shellSkuId()).update();
+        }
+    }
+
+    boolean tableExists(String tableName) {
+        return jdbc.sql("""
+                SELECT COUNT(*) FROM information_schema.tables
+                 WHERE table_schema = DATABASE() AND table_name = ?
+                """).param(tableName).query(Integer.class).single() > 0;
     }
 
     private SkuBinding require(long id) {
