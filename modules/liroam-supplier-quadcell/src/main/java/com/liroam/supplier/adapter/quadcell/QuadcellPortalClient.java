@@ -48,6 +48,9 @@ final class QuadcellPortalClient {
     private static final String ADD_SERVICE_PROFILE_ACTION = "70ff84345643ce8fbff8131c760242cd37b4509ebb";
     private static final String GET_SIM_PROFILES_ACTION = "404a4cc3348fc49ef30a025fd2568a89243c919c7e";
     private static final String GET_SIM_DATA_USAGE_ACTION = "405b5dd4459fd50fg41b136ge3679b90354d020d8f";
+    private static final String GET_IMSI_ALLOCATION_TOTAL_ACTION = "008baef3bee7fddcc88c884df8d7bec1872c2c7dc5";
+    private static final String GET_CUSTOMER_DATA_USAGE_DASHBOARD_ACTION = "00d4ec333776b70aa98c3f65601eae86ea02538ae1";
+    private static final String VIEW_CUSTOMER_WEB_QUOTA_ACTION = "0055308772db9b9a6a5fd7c8d8741d6b120195689a";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final QuadcellProperties properties;
@@ -257,7 +260,8 @@ final class QuadcellPortalClient {
         if (!properties.hasOssCredentials()) {
             return Outcome.rejected("OSS_NOT_CONFIGURED", "未配置上游门户凭证（LIROAM_QUADCELL_OSS_*）");
         }
-        List<RemoteIdleCard> result = new ArrayList<>();
+        java.util.LinkedHashMap<String, RemoteIdleCard> byIccid = new java.util.LinkedHashMap<>();
+        java.util.Set<String> seenAllIccids = new java.util.HashSet<>();
         int page = 0;
         int ttlPage = 1;
         while (page < ttlPage && page < 50) {
@@ -286,13 +290,15 @@ final class QuadcellPortalClient {
             }
             ttlPage = Math.max(1, data.path("ttlPage").asInt(1));
             JsonNode datas = data.path("datas");
+            int newInPage = 0;
             if (datas.isArray()) {
                 for (JsonNode row : datas.values()) {
-                    if (row.path("status").asInt(0) != 1) {
+                    String iccid = row.path("iccid").asString("").strip();
+                    if (iccid.isEmpty() || !seenAllIccids.add(iccid)) {
                         continue;
                     }
-                    String iccid = row.path("iccid").asString("").strip();
-                    if (iccid.isEmpty()) {
+                    newInPage++;
+                    if (row.path("status").asInt(0) != 1) {
                         continue;
                     }
                     String pvrLbl = row.path("pvrLbl").asString(null);
@@ -302,12 +308,15 @@ final class QuadcellPortalClient {
                         case 0 -> "SOFT";
                         default -> "PHYSICAL";
                     };
-                    result.add(new RemoteIdleCard(iccid, form, pvrLbl));
+                    byIccid.putIfAbsent(iccid, new RemoteIdleCard(iccid, form, pvrLbl));
                 }
+            }
+            if (newInPage == 0) {
+                break;
             }
             page++;
         }
-        return Outcome.ok(List.copyOf(result));
+        return Outcome.ok(List.copyOf(byIccid.values()));
     }
 
     Outcome<UpstreamOverview> fetchUpstreamOverview(int activePackageCount) {
@@ -323,6 +332,7 @@ final class QuadcellPortalClient {
         long cardVoiceMinutes = 0L;
         long cardSmsCount = 0L;
 
+        java.util.Set<String> seenIccids = new java.util.HashSet<>();
         int page = 0;
         int ttlPage = 1;
         while (page < ttlPage && page < 20) {
@@ -345,8 +355,15 @@ final class QuadcellPortalClient {
             }
             ttlPage = Math.max(1, data.path("ttlPage").asInt(1));
             JsonNode datas = data.path("datas");
+            int newInPage = 0;
             if (datas.isArray()) {
                 for (JsonNode row : datas.values()) {
+                    String iccid = row.path("iccid").asString("").strip();
+                    String dedupKey = iccid.isEmpty() ? row.path("imsi").asString(row.path("id").asString("")) : iccid;
+                    if (!dedupKey.isEmpty() && !seenIccids.add(dedupKey)) {
+                        continue;
+                    }
+                    newInPage++;
                     totalCards++;
                     int st = row.path("status").asInt(0);
                     switch (st) {
@@ -362,13 +379,86 @@ final class QuadcellPortalClient {
                     cardSmsCount += Math.max(0L, row.path("smsCount").asLong(0L));
                 }
             }
+            if (newInPage == 0) {
+                break;
+            }
             page++;
+        }
+
+        // 调用门户官方 /dashboard getImsiAllocationTotalAction 校验并补齐卡状态分布
+        Outcome<JsonNode> statOutcome = callActionWithRelogin(
+                "/dashboard",
+                GET_IMSI_ALLOCATION_TOTAL_ACTION,
+                "text/plain;charset=UTF-8",
+                "[]");
+        if (statOutcome instanceof Outcome.Ok<JsonNode>(JsonNode statPayload)) {
+            JsonNode statArr = statPayload.path("data").path("stat");
+            if (statArr.isArray() && !statArr.isEmpty()) {
+                int sAll = 0;
+                int sIdle = 0;
+                int sProv = 0;
+                int sAct = 0;
+                int sSusp = 0;
+                for (JsonNode item : statArr.values()) {
+                    String name = item.path("name").asString("");
+                    int val = Math.max(0, item.path("value").asInt(0));
+                    switch (name) {
+                        case "all" -> sAll = val;
+                        case "idle", "asgn" -> sIdle += val;
+                        case "prov" -> sProv = val;
+                        case "act" -> sAct = val;
+                        case "susp" -> sSusp = val;
+                        default -> {
+                        }
+                    }
+                }
+                if (sAll > 0 || (sIdle + sProv + sAct + sSusp) > 0) {
+                    totalCards = sAll > 0 ? sAll : (sIdle + sProv + sAct + sSusp);
+                    idleCount = sIdle;
+                    provisionedCount = sProv;
+                    activatedCount = sAct;
+                    suspendedCount = sSusp;
+                }
+            }
         }
 
         long totalDataMb = cardDataMb;
         long monthlyDataMb = cardDataMb;
         long totalVoiceMinutes = cardVoiceMinutes;
         long totalSmsCount = cardSmsCount;
+
+        // 调用门户官方 /dashboard getCustomerDataCtryUsageDashboardAction（mth/day 为字节数）
+        Outcome<JsonNode> dashUsageOutcome = callActionWithRelogin(
+                "/dashboard",
+                GET_CUSTOMER_DATA_USAGE_DASHBOARD_ACTION,
+                "text/plain;charset=UTF-8",
+                "[]");
+        if (dashUsageOutcome instanceof Outcome.Ok<JsonNode>(JsonNode dashUsagePayload)) {
+            JsonNode dData = dashUsagePayload.path("data");
+            if (!dData.isMissingNode() && !dData.isNull()) {
+                long mthBytes = Math.max(0L, dData.path("mth").asLong(0L));
+                long dayBytes = Math.max(0L, dData.path("day").asLong(0L));
+                long mthMb = Math.round(mthBytes / 1048576.0);
+                long dayMb = Math.round(dayBytes / 1048576.0);
+                monthlyDataMb = Math.max(monthlyDataMb, Math.max(mthMb, dayMb));
+                totalDataMb = Math.max(totalDataMb, monthlyDataMb);
+            }
+        }
+
+        int resolvedPackageCount = activePackageCount;
+        if (resolvedPackageCount <= 0) {
+            Outcome<JsonNode> quotaOutcome = callActionWithRelogin(
+                    "/dashboard",
+                    VIEW_CUSTOMER_WEB_QUOTA_ACTION,
+                    "text/plain;charset=UTF-8",
+                    "[]");
+            if (quotaOutcome instanceof Outcome.Ok<JsonNode>(JsonNode quotaPayload)) {
+                int dpkgUsg = quotaPayload.path("data").path("web").path("quos").path("dpkgUsg").asInt(0);
+                if (dpkgUsg > 0) {
+                    resolvedPackageCount = dpkgUsg;
+                }
+            }
+        }
 
         ObjectNode usageReq = JSON.createObjectNode();
         usageReq.putObject("filter").put("mode", "SUMMARY");
@@ -397,7 +487,7 @@ final class QuadcellPortalClient {
                 monthlyDataMb,
                 totalVoiceMinutes,
                 totalSmsCount,
-                activePackageCount));
+                resolvedPackageCount));
     }
 
     private Outcome<JsonNode> callActionWithRelogin(String path, String actionId, String contentType, String body) {

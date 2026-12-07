@@ -74,7 +74,15 @@ public class OpsDashboard {
         }
 
         if (adapters != null) {
+            java.util.Set<String> visitedAdapterKeys = new java.util.HashSet<>();
             for (SupRow s : suppliers) {
+                if (s.adapterKey() == null || s.adapterKey().isBlank()) {
+                    continue;
+                }
+                String normalizedAdapterKey = s.adapterKey().strip().toLowerCase(java.util.Locale.ROOT);
+                if (!visitedAdapterKeys.add(normalizedAdapterKey)) {
+                    continue;
+                }
                 var portOpt = adapters.find(s.adapterKey()).flatMap(SupplierAdapter::catalog);
                 if (portOpt.isPresent()) {
                     SupplierCatalogPort port = portOpt.get();

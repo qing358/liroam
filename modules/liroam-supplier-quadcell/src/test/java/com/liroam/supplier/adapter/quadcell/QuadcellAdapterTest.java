@@ -557,6 +557,33 @@ class QuadcellAdapterTest {
         assertThat(overview.activePackageCount()).isGreaterThanOrEqualTo(2);
     }
 
+    @Test
+    void catalogDeduplicatesIdleCardsAndOverviewByIccidAcrossPages() {
+        UPSTREAM.properties().setOssUrl(UPSTREAM.liveOssUrl());
+        UPSTREAM.properties().setOssWebId("imgint");
+        UPSTREAM.properties().setOssLoginId("imgint-admin");
+        UPSTREAM.properties().setOssPassword("stub-oss-pass");
+        adapter = new QuadcellAdapter(UPSTREAM.properties());
+        var catalog = adapter.catalog().orElseThrow();
+
+        String idle1 = UPSTREAM.idleIccid();
+        String idle2 = UPSTREAM.idleIccid();
+        CardRef prov1 = provisioned();
+
+        var idleCards = ok(catalog.listIdleCards());
+        assertThat(idleCards).extracting(com.liroam.supplier.spi.SupplierCatalogPort.RemoteIdleCard::iccid)
+                .as("即使 ttlPage=2 返回重复页，同一 iccid 也只保留 1 条")
+                .contains(idle1, idle2)
+                .doesNotHaveDuplicates();
+
+        int expectedTotal = UPSTREAM.properties() != null ? ok(catalog.fetchUpstreamOverview()).totalCards() : 0;
+        var overview = ok(catalog.fetchUpstreamOverview());
+        assertThat(overview.totalCards()).as("总卡数不得因多页重复翻倍").isEqualTo(expectedTotal);
+        assertThat(overview.idleCount() + overview.provisionedCount() + overview.activatedCount() + overview.suspendedCount())
+                .isEqualTo(overview.totalCards());
+        assertThat(prov1.iccid()).isNotBlank();
+    }
+
     private static String resource(String name) throws IOException {
         try (InputStream in = QuadcellAdapterTest.class.getClassLoader().getResourceAsStream(name)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

@@ -487,8 +487,61 @@ public final class QuadcellStubUpstream implements UpstreamFixture, AutoCloseabl
                 item.put("smsCount", p.status == 4 ? 5 : 0);
             });
             ObjectNode resp = JSON.createObjectNode();
-            resp.putObject("data").put("page", 0).put("pageSize", 100).put("ttlPage", 1).put("ttlRec", datas.size()).set("datas", datas);
+            resp.putObject("data").put("page", 0).put("pageSize", 100).put("ttlPage", 2).put("ttlRec", datas.size()).set("datas", datas);
             sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:" + resp.toString() + "\n");
+            return;
+        }
+        if ("/dashboard".equals(path)) {
+            String nextAction = headers.getOrDefault("next-action", "");
+            if ("008baef3bee7fddcc88c884df8d7bec1872c2c7dc5".equals(nextAction)) {
+                int all = profiles.size();
+                int idle = 0;
+                int prov = 0;
+                int act = 0;
+                int susp = 0;
+                for (Profile p : profiles.values()) {
+                    switch (p.status) {
+                        case 1, 2 -> idle++;
+                        case 3 -> prov++;
+                        case 4 -> act++;
+                        case 5 -> susp++;
+                        default -> {
+                        }
+                    }
+                }
+                ObjectNode resp = JSON.createObjectNode();
+                ArrayNode stat = resp.putObject("data").putArray("stat");
+                stat.addObject().put("name", "all").put("value", all);
+                stat.addObject().put("name", "idle").put("value", idle);
+                stat.addObject().put("name", "prov").put("value", prov);
+                stat.addObject().put("name", "act").put("value", act);
+                stat.addObject().put("name", "susp").put("value", susp);
+                sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:" + resp.toString() + "\n");
+                return;
+            }
+            if ("00d4ec333776b70aa98c3f65601eae86ea02538ae1".equals(nextAction)) {
+                long usedBytes = 0L;
+                for (Profile p : profiles.values()) {
+                    for (ObjectNode pack : p.packs) {
+                        double iq = pack.path("iQuota").asDouble(0);
+                        double rq = pack.path("rQuota").asDouble(iq);
+                        if (iq > rq) {
+                            usedBytes += Math.round((iq - rq) * 1048576.0);
+                        }
+                    }
+                }
+                ObjectNode resp = JSON.createObjectNode();
+                resp.putObject("data").put("mth", usedBytes).put("day", usedBytes);
+                sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:" + resp.toString() + "\n");
+                return;
+            }
+            if ("0055308772db9b9a6a5fd7c8d8741d6b120195689a".equals(nextAction)) {
+                ObjectNode resp = JSON.createObjectNode();
+                resp.putObject("data").putObject("web").putObject("quos").put("dpkgUsg", 2 + customDataPackages.size());
+                sendFlight(ex, 200, "0:{\"a\":\"$@1\"}\n1:" + resp.toString() + "\n");
+                return;
+            }
+            sendFlight(ex, 404, "");
             return;
         }
         if ("/sim-data-usage".equals(path)) {

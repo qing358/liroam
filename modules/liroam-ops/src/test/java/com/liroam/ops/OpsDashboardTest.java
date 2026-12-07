@@ -97,4 +97,97 @@ class OpsDashboardTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.result.idleCount").isNumber())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.result.activatedCount").isNumber());
     }
+
+    @Test
+    void upstreamOverviewDoesNotDoubleCountWhenMultipleSuppliersShareSameAdapterKey() {
+        // 模拟两行启用供应商（SUP_A 与 SUP_B）绑定同一个 adapter_key（如 quadcell）
+        f.h.jdbc.update("UPDATE lr_supplier SET adapter_key = 'shared-quadcell', enabled = 1 WHERE id IN (?, ?)",
+                f.h.catalog.supplierA, f.h.catalog.supplierB);
+
+        var fixedOverview = new com.liroam.supplier.spi.SupplierCatalogPort.UpstreamOverview(
+                100, 97, 3, 0, 0, 0L, 0L, 0L, 0L, 5);
+        var catalogPort = new com.liroam.supplier.spi.SupplierCatalogPort() {
+            @Override
+            public CatalogCapabilities catalogCapabilities() {
+                return CatalogCapabilities.NONE;
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemotePackage>> listPackages() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemoteProfileOption>> listProfileOptions() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "n/a");
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<java.util.List<RemoteIdleCard>> listIdleCards() {
+                return com.liroam.supplier.spi.Outcome.ok(java.util.List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<UpstreamOverview> fetchUpstreamOverview() {
+                return com.liroam.supplier.spi.Outcome.ok(fixedOverview);
+            }
+        };
+        var sharedAdapter = new com.liroam.supplier.spi.SupplierAdapter() {
+            @Override
+            public com.liroam.supplier.spi.SupplierCapabilities capabilities() {
+                return null;
+            }
+
+            @Override
+            public java.util.Optional<com.liroam.supplier.spi.SupplierCatalogPort> catalog() {
+                return java.util.Optional.of(catalogPort);
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<com.liroam.supplier.spi.ProvisionResult> provision(com.liroam.supplier.spi.ProvisionCommand command) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "n/a");
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<com.liroam.supplier.spi.CredentialResult> fetchCredential(com.liroam.supplier.spi.CardRef card) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "n/a");
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<com.liroam.supplier.spi.UsageSnapshot> queryUsage(com.liroam.supplier.spi.CardRef card) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "n/a");
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<com.liroam.supplier.spi.TopUpResult> addPlan(com.liroam.supplier.spi.TopUpCommand command) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "n/a");
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<com.liroam.supplier.spi.StatusResult> changeStatus(com.liroam.supplier.spi.StatusCommand command) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "n/a");
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<com.liroam.supplier.spi.LookupResult> lookup(com.liroam.supplier.spi.LookupQuery query) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "n/a");
+            }
+        };
+
+        var registry = new com.liroam.catalog.SupplierAdapterRegistry(
+                java.util.Map.of("shared-quadcell", sharedAdapter), java.util.Set.of(), false);
+        var jdbcClient = org.springframework.jdbc.core.simple.JdbcClient.create(f.h.jdbc);
+        var dashboard = new OpsDashboard(f.bean(OpsOverview.class), f.bean(OpsAlerts.class), jdbcClient, registry);
+
+        var result = dashboard.upstreamOverview(null);
+        assertThat(result.totalCards()).as("同 adapter_key 不得翻倍累加").isEqualTo(100);
+        assertThat(result.idleCount()).isEqualTo(97);
+        assertThat(result.provisionedCount()).isEqualTo(3);
+        assertThat(result.activePackageCount()).isEqualTo(5);
+    }
 }
