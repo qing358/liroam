@@ -447,6 +447,7 @@ class CardControllersTest {
     void managerSyncsPoolFromUpstreamIdempotentlyAndRejectsUnsupportedSupplier() throws Exception {
         String iccid1 = h.upstreamA.idleIccid();
         String iccid2 = h.upstreamA.idleIccid();
+        String iccid3 = h.upstreamA.idleIccid();
         h.capsA.catalogPort(new com.liroam.supplier.spi.SupplierCatalogPort() {
             @Override
             public CatalogCapabilities catalogCapabilities() {
@@ -472,28 +473,36 @@ class CardControllersTest {
             public com.liroam.supplier.spi.Outcome<List<RemoteIdleCard>> listIdleCards() {
                 return com.liroam.supplier.spi.Outcome.ok(List.of(
                         new RemoteIdleCard(iccid1, "PHYSICAL", "45407_D"),
-                        new RemoteIdleCard(iccid2, "PHYSICAL", "45407_D")));
+                        new RemoteIdleCard(iccid2, "ESIM", "45407_D"),
+                        new RemoteIdleCard(iccid3, "1", "45407")));
             }
         });
 
-        // First sync imports 2 cards
+        // First sync with only supplierId auto-creates missing card products and routes by resourceType + form
         ok(manager.perform(post("/manager/liroam/cards/pool/sync-upstream")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"supplierId\":" + c.supplierA + ",\"cardProductId\":" + c.productA + ",\"form\":\"PHYSICAL\"}")))
-                .andExpect(jsonPath("$.result.imported").value(2))
-                .andExpect(jsonPath("$.result.duplicates").value(0));
+                .content("{\"supplierId\":" + c.supplierA + "}")))
+                .andExpect(jsonPath("$.result.imported").value(3))
+                .andExpect(jsonPath("$.result.importedCount").value(3))
+                .andExpect(jsonPath("$.result.duplicates").value(0))
+                .andExpect(jsonPath("$.result.skippedCount").value(0))
+                .andExpect(jsonPath("$.result.totalFetched").value(3))
+                .andExpect(jsonPath("$.result.groups.length()").value(3));
 
-        // Second sync skips both as duplicates (idempotent!)
+        // Second sync with supplierCode skips all as duplicates (idempotent!)
         ok(manager.perform(post("/manager/liroam/cards/pool/sync-upstream")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"supplierId\":" + c.supplierA + ",\"cardProductId\":" + c.productA + ",\"form\":\"PHYSICAL\"}")))
+                .content("{\"supplierCode\":\"SUP_A\"}")))
                 .andExpect(jsonPath("$.result.imported").value(0))
-                .andExpect(jsonPath("$.result.duplicates").value(2));
+                .andExpect(jsonPath("$.result.importedCount").value(0))
+                .andExpect(jsonPath("$.result.duplicates").value(3))
+                .andExpect(jsonPath("$.result.skippedCount").value(3))
+                .andExpect(jsonPath("$.result.groups.length()").value(3));
 
         // Supplier B does not support pool / upstream sync
         refused(manager.perform(post("/manager/liroam/cards/pool/sync-upstream")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"supplierId\":" + c.supplierB + ",\"cardProductId\":" + c.productB + ",\"form\":\"ESIM\"}")),
+                .content("{\"supplierId\":" + c.supplierB + "}")),
                 "该供应商不是卡池模式");
     }
 

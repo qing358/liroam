@@ -178,16 +178,23 @@ public class ManagerCardController {
         }
     }
 
-    public record PoolSyncRequest(long supplierId, long cardProductId, String form) {
+    public record PoolSyncRequest(Long supplierId, String supplierCode, Long cardProductId, String cardProductCode, String form) {
     }
 
     @PostMapping("/pool/sync-upstream")
-    public ApiResult<CardPool.ImportReport> syncPoolFromUpstream(@RequestBody PoolSyncRequest body) {
+    public ApiResult<CardPool.ImportReport> syncPoolFromUpstream(@RequestBody(required = false) PoolSyncRequest body) {
         String operator = actor.requireOperator();
-        if (body == null) {
-            throw new UserFacingException("请选择供应商与卡产品");
+        if (body == null || ((body.supplierId() == null || body.supplierId() <= 0)
+                && (body.supplierCode() == null || body.supplierCode().isBlank()))) {
+            throw new UserFacingException("请选择供应商");
         }
-        return ApiResult.ok(pool.syncFromUpstream(body.supplierId(), body.cardProductId(), body.form(), operator));
+        return ApiResult.ok(pool.syncFromUpstream(
+                body.supplierId(),
+                body.supplierCode(),
+                body.cardProductId(),
+                body.cardProductCode(),
+                body.form(),
+                operator));
     }
 
     @GetMapping("/manual-tasks")

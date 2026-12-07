@@ -100,11 +100,11 @@
       v-model="uploadVisible"
       title="上传资费表"
       accept=".xlsx"
-      hint="上传供应商资费表原件（xlsx）；上传后为待启用版本，启用后才影响成本与调价建议。"
+      hint="上传供应商资费表原件（xlsx）；上传后为待启用版本，启用后对应的卡产品与覆盖国家即可用于套餐映射和上架。"
       :ready="!!supplierId"
       :upload="(file) => uploadTariffSheet(file, supplierId)"
       :describe="describeTariffImport"
-      @done="loadSheets"
+      @done="onUploadDone"
     >
       <el-form-item label="供应商" required>
         <el-select v-model="supplierId" placeholder="选择供应商" filterable style="width: 100%">
@@ -170,14 +170,42 @@ async function activate(row) {
   } catch {
     return;
   }
+  await performActivate(row.id);
+}
+
+async function performActivate(sheetId) {
   try {
-    const res = await activateTariffSheet(row.id);
+    const res = await activateTariffSheet(sheetId);
     if (res && res.success) {
       ElMessage.success(describeTariffImport(res.result).join("；"));
-      loadSheets();
+      await Promise.all([loadSheets(), loadOptions()]);
+      if (cardProductId.value) {
+        loadRegions();
+      }
     }
   } catch {
     // 请求层已提示错误
+  }
+}
+
+async function onUploadDone(report) {
+  await Promise.all([loadSheets(), loadOptions()]);
+  if (report && report.status === "DRAFT" && report.sheetId) {
+    try {
+      await ElMessageBox.confirm(
+        "资费表已上传成功，启用后对应的卡产品与覆盖国家即可用于套餐映射和商品上架，是否立即启用？",
+        "立即启用资费表",
+        {
+          confirmButtonText: "立即启用",
+          cancelButtonText: "稍后启用",
+          type: "info",
+        }
+      );
+    } catch {
+      return;
+    }
+    uploadVisible.value = false;
+    await performActivate(report.sheetId);
   }
 }
 

@@ -53,6 +53,11 @@ class CardPoolTest {
     @BeforeEach
     void reset() {
         h.reset();
+        h.jdbc.update("DELETE FROM lr_region_tariff");
+        h.jdbc.update("DELETE FROM lr_card_product_region");
+        h.jdbc.update("DELETE FROM lr_tariff_sheet");
+        h.jdbc.update("DELETE FROM lr_card_product WHERE id NOT IN (?, ?)", c.productA, c.productB);
+        h.jdbc.update("UPDATE lr_card_product SET card_type_code = 'A_T1', name = '亚洲漫游卡', allowed_forms = 'ESIM,PHYSICAL', kyc_policy = 'NONE' WHERE id = ?", c.productA);
     }
 
     @Test
@@ -160,6 +165,133 @@ class CardPoolTest {
 
         assertThat(rows).extracting(PoolItemRow::iccid).containsExactly("8985200000000000001F", "8985200000000000002F");
         assertThat(rows).extracting(PoolItemRow::lpa).containsExactly("LPA:1$a$b", null);
+    }
+
+    @Test
+    void syncFromUpstreamAutoRoutesByResourceTypeAndFormAndAutoCreatesMissingCardProducts() {
+        String iccid1 = h.upstreamA.idleIccid();
+        String iccid2 = h.upstreamA.idleIccid();
+        String iccid3 = h.upstreamA.idleIccid();
+        String iccid4 = h.upstreamA.idleIccid();
+        h.capsA.catalogPort(new com.liroam.supplier.spi.SupplierCatalogPort() {
+            @Override
+            public CatalogCapabilities catalogCapabilities() {
+                return new CatalogCapabilities(true, true, true, true, List.of("svcCode"));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<List<RemotePackage>> listPackages() {
+                return com.liroam.supplier.spi.Outcome.ok(List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<List<RemoteProfileOption>> listProfileOptions() {
+                return com.liroam.supplier.spi.Outcome.ok(List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "not used");
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<List<RemoteIdleCard>> listIdleCards() {
+                return com.liroam.supplier.spi.Outcome.ok(List.of(
+                        new RemoteIdleCard(iccid1, "1", "45407_D"),
+                        new RemoteIdleCard(iccid2, "2", "45407_D"),
+                        new RemoteIdleCard(iccid3, "ESIM", "45407"),
+                        new RemoteIdleCard(iccid4, "PHYSICAL", "A_T1"),
+                        new RemoteIdleCard(iccid1, "1", "45407_D")));
+            }
+        });
+
+        ImportReport report = pool.syncFromUpstream(c.supplierA, null, null, null, "op1");
+
+        assertThat(report.totalFetched()).isEqualTo(5);
+        assertThat(report.importedCount()).isEqualTo(4);
+        assertThat(report.imported()).isEqualTo(4);
+        assertThat(report.skippedCount()).isEqualTo(1);
+        assertThat(report.duplicates()).isEqualTo(1);
+        assertThat(report.groups()).hasSize(4);
+
+        Long prod45407D = h.jdbc.queryForObject(
+                "SELECT id FROM lr_card_product WHERE supplier_id = ? AND card_type_code = '45407_D'", Long.class, c.supplierA);
+        Long prod45407 = h.jdbc.queryForObject(
+                "SELECT id FROM lr_card_product WHERE supplier_id = ? AND card_type_code = '45407'", Long.class, c.supplierA);
+        assertThat(prod45407D).isNotNull();
+        assertThat(prod45407).isNotNull();
+
+        assertThat(h.count("lr_card_pool_item WHERE card_product_id = ? AND form = 'PHYSICAL'", prod45407D)).isEqualTo(1);
+        assertThat(h.count("lr_card_pool_item WHERE card_product_id = ? AND form = 'ESIM'", prod45407D)).isEqualTo(1);
+        assertThat(h.count("lr_card_pool_item WHERE card_product_id = ? AND form = 'ESIM'", prod45407)).isEqualTo(1);
+        assertThat(h.count("lr_card_pool_item WHERE card_product_id = ? AND form = 'PHYSICAL'", c.productA)).isEqualTo(1);
+    }
+
+    @Test
+    void syncCopiesBaseProductTariffsTo45407DAndAllocateCompatiblyFallsBackForDataOnlyOrders() {
+        // 将供应商 A 的卡产品 productA 设为 45407 基础卡产品并配置可用区域资费
+        h.jdbc.update(
+                "UPDATE lr_card_product SET card_type_code = '45407', name = '45407', kyc_policy = 'CONDITIONAL' WHERE id = ?",
+                c.productA);
+        long prod45407 = c.productA;
+        h.jdbc.update(
+                "INSERT INTO lr_card_product_region (card_product_id, region_id, active, kyc_required, restriction_note) VALUES (?, ?, 1, 1, '需实名')",
+                prod45407, c.regionJp);
+        long cpr45407 = h.jdbc.queryForObject(
+                "SELECT id FROM lr_card_product_region WHERE card_product_id = ? AND region_id = ?", Long.class, prod45407, c.regionJp);
+        h.jdbc.update(
+                "INSERT INTO lr_tariff_sheet (id, supplier_id, currency, effective_from, file_name, file_sha256, status) VALUES (901, ?, 'HKD', UTC_TIMESTAMP(3), 'sheet.xlsx', REPEAT('a', 64), 'ACTIVE')",
+                c.supplierA);
+        h.jdbc.update(
+                "INSERT INTO lr_region_tariff (sheet_id, card_product_region_id, kind, direction, unit, unit_cost, carrier_rule) VALUES (901, ?, 'DATA', 'ANY', 'GB', 6.500000, 'MAX')",
+                cpr45407);
+
+        String idle45407D = h.upstreamA.idleIccid();
+        h.capsA.catalogPort(new com.liroam.supplier.spi.SupplierCatalogPort() {
+            @Override
+            public CatalogCapabilities catalogCapabilities() {
+                return new CatalogCapabilities(true, true, true, true, List.of("svcCode"));
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<List<RemotePackage>> listPackages() {
+                return com.liroam.supplier.spi.Outcome.ok(List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<List<RemoteProfileOption>> listProfileOptions() {
+                return com.liroam.supplier.spi.Outcome.ok(List.of());
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<RemotePackage> createPackage(CreatePackageSpec spec) {
+                return com.liroam.supplier.spi.Outcome.rejected("UNSUPPORTED", "not used");
+            }
+
+            @Override
+            public com.liroam.supplier.spi.Outcome<List<RemoteIdleCard>> listIdleCards() {
+                return com.liroam.supplier.spi.Outcome.ok(List.of(
+                        new RemoteIdleCard(idle45407D, "2", "45407_D")));
+            }
+        });
+
+        // 同步上游 45407_D 空卡：应自动创建 45407_D 卡产品，并自动继承 45407 的可用区域与流量成本
+        ImportReport report = pool.syncFromUpstream(c.supplierA, "op1");
+        assertThat(report.importedCount()).isEqualTo(1);
+        long prod45407D = h.jdbc.queryForObject(
+                "SELECT id FROM lr_card_product WHERE supplier_id = ? AND card_type_code = '45407_D'", Long.class, c.supplierA);
+        assertThat(h.count("lr_card_product_region WHERE card_product_id = ? AND region_id = ? AND active = 1", prod45407D, c.regionJp))
+                .isEqualTo(1);
+        assertThat(h.count(
+                "lr_region_tariff rt JOIN lr_card_product_region cpr ON cpr.id = rt.card_product_region_id WHERE cpr.card_product_id = ? AND rt.kind = 'DATA'",
+                prod45407D)).isEqualTo(1);
+
+        // 运营基于 45407 卡产品上架了纯流量 SKU，买家下单时 45407 池无卡，应自动从 45407_D 的同形态(ESIM)池平滑领卡出货！
+        long cardId = h.acceptCard("O-45407-FALLBACK", c.skuANew, "m1");
+        h.drain();
+        assertThat(h.status("lr_card_asset", cardId)).isEqualTo("PROVISIONED");
+        assertThat(h.count("lr_card_pool_item WHERE card_product_id = ? AND status = 'ALLOCATED' AND card_asset_id = ?", prod45407D, cardId))
+                .isEqualTo(1);
     }
 
     private static void await(CountDownLatch latch) {

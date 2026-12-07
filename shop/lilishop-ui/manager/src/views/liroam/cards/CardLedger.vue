@@ -225,32 +225,49 @@
       </el-form-item>
     </FileImportDialog>
 
-    <el-dialog v-model="poolSyncVisible" title="从上游同步空卡入池" width="540px">
-      <el-form label-width="100px">
-        <el-form-item label="卡产品" required>
-          <el-select v-model="poolSyncForm.cardProductId" filterable placeholder="选择目标供应商与卡产品" style="width: 100%">
+    <el-dialog v-model="poolSyncVisible" title="从上游同步空卡入池" width="600px">
+      <el-form label-width="90px">
+        <el-form-item label="供应商" required>
+          <el-select v-model="poolSyncForm.supplierId" filterable placeholder="选择供应商" style="width: 100%">
             <el-option
-              v-for="p in catalogProducts"
-              :key="p.id"
-              :label="`${p.supplierCode} - ${p.name}（ID: ${p.id}）`"
-              :value="p.id"
+              v-for="s in suppliers"
+              :key="s.id"
+              :label="supplierText(s)"
+              :value="s.id"
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="卡形态" required>
-          <el-select v-model="poolSyncForm.form" style="width: 100%">
-            <el-option v-for="item in CARD_FORMS" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
         <div class="liroam-hint">
-          从所选供应商拉取未使用的空闲卡号，已存在的卡号会自动跳过。
+          系统将自动按上游卡资源类型与物理形态分流写入对应空卡池，缺失的卡产品会自动补齐，已入池的卡号自动跳过。
         </div>
       </el-form>
+      <div v-if="poolSyncResult" class="mt_10">
+        <div class="liroam-section-title">
+          同步结果：共拉取 {{ poolSyncResult.totalFetched ?? (poolSyncResult.imported + poolSyncResult.duplicates) }} 张，新增入池
+          {{ poolSyncResult.importedCount ?? poolSyncResult.imported }} 张，跳过重复
+          {{ poolSyncResult.skippedCount ?? poolSyncResult.duplicates }} 张
+        </div>
+        <el-table
+          v-if="listOf(poolSyncResult.groups).length"
+          :data="listOf(poolSyncResult.groups)"
+          border
+          size="small"
+          style="width: 100%"
+        >
+          <el-table-column prop="cardProductName" label="卡产品" min-width="130" />
+          <el-table-column prop="resourceType" label="上游资源类型" width="120" />
+          <el-table-column label="卡形态" width="100">
+            <template #default="{ row }">{{ cardFormText(row) }}</template>
+          </el-table-column>
+          <el-table-column prop="importedCount" label="新增入池" width="90" align="right" />
+          <el-table-column prop="skippedCount" label="跳过重复" width="90" align="right" />
+        </el-table>
+      </div>
       <template #footer>
-        <el-button @click="poolSyncVisible = false">取消</el-button>
+        <el-button @click="poolSyncVisible = false">关闭</el-button>
         <el-button
           type="primary"
-          :disabled="!poolSyncForm.cardProductId || !poolSyncForm.form"
+          :disabled="!poolSyncForm.supplierId"
           :loading="poolSyncSaving"
           @click="handlePoolSync"
         >
@@ -318,16 +335,29 @@ const poolForm = reactive({ supplierId: "", cardProductId: "", form: "" });
 
 const poolSyncVisible = ref(false);
 const poolSyncSaving = ref(false);
+const poolSyncResult = ref(null);
 const catalogProducts = ref([]);
 const suppliers = ref([]);
-const poolSyncForm = reactive({ cardProductId: null, form: "PHYSICAL" });
+const poolSyncForm = reactive({ supplierId: null });
 
-async function ensureCatalogProducts() {
-  if (catalogProducts.value.length) return;
+async function ensureCatalogProducts(force = false) {
+  if (catalogProducts.value.length && !force) return;
   try {
     const res = await listCatalogCardProducts();
     if (res && res.success) {
       catalogProducts.value = listOf(res.result);
+    }
+  } catch {
+    // 请求层已提示错误
+  }
+}
+
+async function ensureSuppliers() {
+  if (suppliers.value.length) return;
+  try {
+    const res = await listSuppliers();
+    if (res && res.success) {
+      suppliers.value = listOf(res.result);
     }
   } catch {
     // 请求层已提示错误
@@ -350,27 +380,33 @@ async function openPoolImport() {
 }
 
 async function openPoolSync() {
+  poolSyncResult.value = null;
   poolSyncVisible.value = true;
-  await ensureCatalogProducts();
-  if (catalogProducts.value.length && !poolSyncForm.cardProductId) {
-    poolSyncForm.cardProductId = catalogProducts.value[0].id;
+  await ensureSuppliers();
+  if (suppliers.value.length && !poolSyncForm.supplierId) {
+    const firstEnabled = suppliers.value.find((s) => s.enabled !== false && s.enabled !== 0) || suppliers.value[0];
+    poolSyncForm.supplierId = firstEnabled ? firstEnabled.id : null;
   }
 }
 
 async function handlePoolSync() {
-  const product = catalogProducts.value.find((p) => p.id === poolSyncForm.cardProductId);
-  if (!product) return;
+  if (!poolSyncForm.supplierId) return;
   poolSyncSaving.value = true;
   try {
     const res = await syncPoolFromUpstream({
-      supplierId: product.supplierId,
-      cardProductId: product.id,
-      form: poolSyncForm.form,
+      supplierId: poolSyncForm.supplierId,
     });
     if (res && res.success && res.result) {
       const r = res.result;
-      ElMessage.success(`同步完成：新增入池 ${r.imported} 张，跳过重复 ${r.duplicates} 张`);
-      poolSyncVisible.value = false;
+      poolSyncResult.value = r;
+      const importedCount = r.importedCount ?? r.imported ?? 0;
+      const skippedCount = r.skippedCount ?? r.duplicates ?? 0;
+      const groups = listOf(r.groups);
+      const groupSummary = groups.length
+        ? `（${groups.map((g) => `${g.cardProductName} ${cardFormText(g)} 新增 ${g.importedCount} / 跳过 ${g.skippedCount}`).join("；")}）`
+        : "";
+      ElMessage.success(`同步完成：新增入池 ${importedCount} 张，跳过重复 ${skippedCount} 张${groupSummary}`);
+      await ensureCatalogProducts(true);
       load();
     }
   } catch {

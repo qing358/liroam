@@ -49,28 +49,28 @@
               <el-tag size="small" type="info" class="mr_10">需校验区域支持</el-tag>
               买家自备软卡设备；资费表须含纯软件卡 Profile 卡费，且资费表注明不支持软卡的区域禁止绑定纯软卡 SKU。
             </el-descriptions-item>
-            <el-descriptions-item label="资费表 CSV 批量导入">
-              <el-tag size="small" type="success" class="mr_10">推荐批量配货</el-tag>
-              当上游提供整份港币报价单时，优先在资费表导入页上传 CSV 自动生成或更新卡产品与成本，无需逐条手建。
+            <el-descriptions-item label="资费表批量导入与启用">
+              <el-tag size="small" type="success" class="mr_10">上传后立即启用</el-tag>
+              当上游提供整份港币报价单时，在资费表页上传 Excel 后在弹窗直接点击立即启用，系统自动激活对应的卡产品、覆盖国家与港币基准成本。
             </el-descriptions-item>
           </el-descriptions>
 
           <el-descriptions title="流量、语音、短信与国家区域灵活搭配机制（上下游四层配合）" :column="2" border class="mb_10">
             <el-descriptions-item label="1. 底层卡池资源边界">
               <el-tag size="small" type="danger" class="mr_10">45407_D vs 45407</el-tag>
-              45407_D 为纯数据卡池（仅支持 500 或 501 纯流量服务，不可开语音和短信）；售卖含语音或收发短信套餐必须采购并导入 45407 全功能卡池（对应资费表 45407 语音短信单价及每月 1.2 HKD 手机号码月租费）。
+              45407_D 为纯数据卡池（仅支持 500 或 501 纯流量服务，不可开语音和短信，纯数据套餐下单时 45407 与 45407_D 同号段空卡池自动兼容共享）；售卖含语音或收发短信套餐必须采购并导入 45407 全功能卡池（对应资费表 45407 语音短信单价及每月 1.2 HKD 手机号码月租费）。
             </el-descriptions-item>
             <el-descriptions-item label="2. 上游服务配置（svcCode）">
-              <el-tag size="small" type="primary" class="mr_10">控制语音/短信/区域</el-tag>
-              在上游控台先用 Area Group（地区群组）圈定目标国家，再在 Service Profile 勾选允许开启的语音（voice）、短信（sms）与 4G/5G 数据服务，生成对应的上游服务配置码（svcCode）。
+              <el-tag size="small" type="primary" class="mr_10">支持在线新建</el-tag>
+              控制卡片允许开启的语音（voice）、短信（sms）、4G/5G 网络与 Area Group（地区群组）；在套餐映射弹窗可直接下拉选择或点击在线新建上游服务配置码，勾选 4G/5G、语音、短信一键生成 svcCode，无需登录上游门户。
             </el-descriptions-item>
             <el-descriptions-item label="3. 上游流量包（packCode）">
-              <el-tag size="small" type="warning" class="mr_10">控制流量额度与天数</el-tag>
-              在上游控台 Data Package 配置数据流量配额（MB/GB）与有效天数，生成带客户前缀的 packCode；语音和短信不在流量包里定义，而是由 svcCode 开启权限后按实际话单（CDR）计费。
+              <el-tag size="small" type="warning" class="mr_10">支持高级参数在线新建</el-tag>
+              控制数据流量配额（MB/GB）与有效天数，支持在套餐映射弹窗点击在线新建上游流量包（可展开高级参数配置自然日或 24 小时制、达量限速 FUP 阈值与速率、APN 开关及多周期循环）；语音和短信不在流量包里定义，由 svcCode 开启权限后按实际话单（CDR）计费。
             </el-descriptions-item>
             <el-descriptions-item label="4. 轻游模板与映射双码绑定（多供应商隔离）">
-              <el-tag size="small" type="success" class="mr_10">下拉选包 + 在线新建</el-tag>
-              系统采用多供应商隔离架构：选择已对接远端目录的供应商（如 SUP_A）时，在套餐映射弹窗可直接下拉选择上游实时 packCode 与 svcCode，或点击在线新建上游流量包一键生成；选择未接远端目录的供应商（如 SUP_B）时自动平滑回退为手动输入框，多供应商互不干扰。
+              <el-tag size="small" type="success" class="mr_10">多国多选 + 同品多形态</el-tag>
+              系统采用多供应商隔离架构：已对接远端目录的供应商支持在后台直接下拉或在线新建 packCode 与 svcCode，未对接远端目录的供应商自动回退为手动输入框；套餐映射与旅行卡上架向导均支持多国家自由多选，上架向导支持同时勾选 eSIM 与实体卡一次生成同商品多规格 SKU。
             </el-descriptions-item>
           </el-descriptions>
 
@@ -332,10 +332,10 @@ const listingSteps = [
   },
   {
     no: 2,
-    title: "建卡产品与销售套餐模板",
+    title: "上传启用资费表与建套餐模板",
     fields:
-      "在卡产品与资费中定义物理载体或导入资费表生成卡产品（若卖含语音或短信套餐，需开启卡产品的含号码属性并采用 45407 全功能卡池，卡产品页顶部可一键切换号码卡全局可售开关）；再去套餐模板与映射中创建面向买家的规格模板，可自由组合流量（GB）、语音（分钟）、短信（条数）与有效天数。",
-    pitfall: "卡产品代表卡载体，套餐模板代表展示给买家的流量、语音、短信组合规格；一个卡产品下可挂载多个不同区域和额度的套餐模板。",
+      "在资费表页上传供应商报价单 Excel 并在弹窗点击立即启用，自动激活对应卡产品与覆盖国家（若卖含语音或短信套餐，需开启卡产品的含号码属性并采用 45407 全功能卡池，卡产品页顶部可一键切换号码卡全局可售开关）；再去套餐模板与映射中创建面向买家的规格模板，可自由组合流量（GB）、语音（分钟）、短信（条数）与有效天数。",
+    pitfall: "资费表上传后默认处于待启用状态，必须点启用后卡产品下才会有可用覆盖国家；一个卡产品下可挂载多个不同区域和额度的套餐模板。",
     actions: [
       { label: "卡产品与资费", route: "liroamCardProducts" },
       { label: "套餐模板与映射", route: "liroamPlanOfferings" },
@@ -345,7 +345,7 @@ const listingSteps = [
     no: 3,
     title: "建套餐映射（绑 packCode 与 svcCode）",
     fields:
-      "在套餐模板与映射中选定卡产品，适用范围支持单国家/地区与多国区域组/全球切换；系统按供应商自动探测远端能力，支持远端目录的供应商可直接下拉选择上游流量包（packCode）与上游服务配置码（svcCode），也可点击在线新建上游流量包直接生成并回填。",
+      "在套餐模板与映射中选定卡产品，适用范围支持单国家、多国家自由多选或已有区域组；支持远端目录的供应商可直接下拉选择上游流量包（packCode）与上游服务配置码（svcCode），也可直接在弹窗内点击在线新建上游服务配置码（勾选 4G/5G、语音、短信）或点击在线新建上游流量包（支持高级参数）一键创建并自动回填。",
     pitfall: "packCode 填错会导致自动开卡失败转人工待办；若卖含语音短信套餐却未选开启语音短信的 svcCode 或误用 45407_D 纯数据卡，买家将无法拨打电话和收发短信。",
     actions: [
       { label: "套餐模板与映射", route: "liroamPlanOfferings" },
@@ -356,8 +356,8 @@ const listingSteps = [
     no: 4,
     title: "用旅行卡上架向导发布商品",
     fields:
-      "打开旅行卡上架页的上架向导，适用范围支持单国家/地区与多国区域组/全球切换，选择上一步建好的套餐映射，填写前台商品名称、买点说明、卡形态（eSIM 或实体卡）并完成发布，系统会自动同步生成商城商品与 SKU。",
-    pitfall: "不要去普通商品管理手工建空商品；统一用旅行卡上架向导可一次性自动完成商城 SKU 与通信套餐映射绑定。",
+      "打开旅行卡上架页的上架向导，适用范围支持单国家、多国家自由多选或区域组，选择套餐映射，填写前台商品名称与买点说明，卡形态支持同时勾选 eSIM 与实体卡（勾选实体卡时可配置运费模板），一次提交即可在同一个商城商品下生成多规格 SKU。",
+    pitfall: "不要去普通商品管理手工建空商品；统一用旅行卡上架向导可一次性自动完成商城多规格 SKU 与通信套餐映射绑定。",
     actions: [{ label: "旅行卡上架", route: "liroamTravelCardListing" }],
   },
   {
@@ -373,10 +373,10 @@ const listingSteps = [
   },
   {
     no: 6,
-    title: "同步或导入卡池并验证可售",
+    title: "一键从上游同步空卡自动分流",
     fields:
-      "打开卡台账，优先点击从上游同步空卡（系统直连上游门户拉取未激活 Idle 空卡并自动去重入池），也可点击导入卡池 CSV 或导入激活码 CSV；入池后前往新买家站或小程序确认商品正常展示可下单。",
-    pitfall: "若只上架了 SKU 但卡池与激活码库存为 0，买家付款后无法自动分配卡号，会触发缺货待办告警。",
+      "打开卡台账，点击从上游同步空卡并选择供应商，系统直连上游门户拉取全部未激活 Idle 空卡，自动按上游卡资源类型（如 45407_D、45407）匹配或补建卡产品，并按实体卡、eSIM、软卡物理形态自动分流写入对应空卡池；也支持导入卡池 CSV 或导入激活码 CSV。",
+    pitfall: "同步完成后弹窗会展示按卡产品和卡形态分组的新增与跳过明细；纯数据套餐在 45407 与 45407_D 同形态空卡池之间支持自动兼容领卡。",
     actions: [{ label: "卡台账", route: "liroamCards" }],
   },
 ];
@@ -484,23 +484,23 @@ const upstreamConsoleRows = [
     menuName: "Area Group 与 Service Profile",
     urlPath: "mvne-oss.quadcell.com/service-profile",
     upstreamCheck: "先在 Area Group（地区群组）圈定允许漫游的国家列表，再在 Service Profile 配置对应地区群组是否开启数据（data）、语音（voice）、短信（sms）及 4G/5G 网络，获取服务配置码 svcCode（如 500 代表 4G 纯数据、501 代表 5G 纯数据）。",
-    liroamSync: "纯数据套餐可留空走默认 svcCode 或填 500/501；含语音或短信套餐须将开启了对应国家语音短信权限的 svcCode 填入轻游后台套餐映射的上游服务配置码输入项，并确保卡池为 45407 全功能卡。",
+    liroamSync: "日常无需登录上游门户：在轻游后台套餐映射弹窗可直接下拉选择或点击在线新建上游服务配置码（勾选 4G/5G、语音、短信与覆盖国家自动生成 svcCode）；含语音或短信套餐须确保绑定开启了语音短信权限的 svcCode 并采用 45407 全功能卡。",
     route: "liroamPlanOfferings",
     routeLabel: "套餐模板与映射",
   },
   {
     menuName: "数据流量包",
     urlPath: "mvne-oss.quadcell.com/data-package",
-    upstreamCheck: "查看或新建上游流量包，复制带客户前缀的完整流量包编码（如 imgint-xxx），核对流量额度（MB）、有效天数模式（自然天或 24 小时制）与覆盖地区群组。",
-    liroamSync: "日常无需登录上游门户：在轻游后台套餐映射弹窗可直接下拉选择远端已有流量包，或点击在线新建上游流量包一键创建并自动回填 packCode；语音和短信额度不在 packCode 中定义，由轻游套餐模板展示并通过上游 CDR 话单核算成本。",
+    upstreamCheck: "查看或新建上游流量包，复制带客户前缀的完整流量包编码（如 imgint-xxx），核对流量额度（MB）、有效天数模式（自然天或 24 小时制）、FUP 达量限速与覆盖地区群组。",
+    liroamSync: "日常无需登录上游门户：在轻游后台套餐映射弹窗可直接下拉选择远端已有流量包，或点击在线新建上游流量包（支持展开高级参数设置自然日或 24 小时制、达量限速阈值与速率、APN 开关及多周期循环）一键创建并自动回填 packCode。",
     route: "liroamPlanOfferings",
     routeLabel: "套餐模板与映射",
   },
   {
     menuName: "IMSI 库存",
     urlPath: "mvne-oss.quadcell.com/imsi-inventory",
-    upstreamCheck: "按状态筛选 Idle（空闲）的号卡批次，核对 ICCID、IMSI 与号段归属，查看可用空卡清单。",
-    liroamSync: "日常在轻游后台卡台账直接点击从上游同步空卡即可自动拉取 Idle 空卡并去重入池（已入库的卡自动跳过不覆盖），也支持传统的导入卡池 CSV 批量入库。",
+    upstreamCheck: "按状态筛选 Idle（空闲）的号卡批次，核对 ICCID、IMSI、资源类型（45407_D / 45407）与物理形态（实体卡 / eSIM）。",
+    liroamSync: "日常在轻游后台卡台账直接点击从上游同步空卡并选择供应商，系统自动按资源类型与物理形态分流写入对应空卡池（缺失卡产品自动补齐，已入库卡号自动跳过），也支持导入卡池 CSV。",
     route: "liroamCards",
     routeLabel: "卡台账",
   },
@@ -594,8 +594,8 @@ const dailyChecklist = [
   {
     freq: "每日早班必看",
     tagType: "primary",
-    title: "1. 巡检运营看板告警与待办汇总",
-    detail: "上班先看运营看板顶部的今日实收、出卡数、待处理事项与系统告警条，确认是否有卡池低库存、指令失败或对账差异告警。",
+    title: "1. 巡检运营看板告警与上游全盘监控总览",
+    detail: "上班先看运营看板顶部的今日实收、出卡数、待处理事项、系统告警条以及上游全盘卡状态分布（Idle / Provisioned / Activated / Suspended）与流量、语音、短信监控总览，确认是否有卡池低库存、指令失败或对账差异告警。",
     route: "liroamOpsDashboard",
     btnLabel: "运营看板",
   },
