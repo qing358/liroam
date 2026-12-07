@@ -122,7 +122,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { onActivated, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import ListingWizard from "./ListingWizard.vue";
@@ -141,7 +141,18 @@ import { CARD_FORMS, KYC_GATE_MODES, LISTING_STATES, SKU_KINDS, fenToYuan, label
 
 defineOptions({ name: "liroam-travel-card-listing" });
 
-const tab = ref(useRoute().query.tab === "skus" ? "skus" : "listing");
+const route = useRoute();
+function resolveTab(qTab) {
+  return qTab === "skus" ? "skus" : "listing";
+}
+const tab = ref(resolveTab(route.query.tab));
+function syncTabFromQuery(qTab) {
+  if (!qTab) return;
+  const next = resolveTab(qTab);
+  if (tab.value !== next) {
+    tab.value = next;
+  }
+}
 const loading = ref(false);
 const saving = ref(false);
 const skus = ref([]);
@@ -243,7 +254,20 @@ function onPublished() {
   loadSkus();
 }
 
-onMounted(loadSkus);
+watch(() => route.query.tab, (val) => {
+  syncTabFromQuery(val);
+  loadSkus();
+});
+
+onMounted(() => {
+  syncTabFromQuery(route.query.tab);
+  loadSkus();
+});
+
+onActivated(() => {
+  syncTabFromQuery(route.query.tab);
+  loadSkus();
+});
 </script>
 
 <style scoped>

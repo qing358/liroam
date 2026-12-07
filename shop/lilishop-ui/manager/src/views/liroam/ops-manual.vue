@@ -10,7 +10,7 @@
         </div>
         <div class="lr-header-actions">
           <el-button type="primary" plain @click="goRoute('liroamOpsDashboard')">运营看板</el-button>
-          <el-button type="primary" plain @click="goRoute('liroamTravelCardListing')">旅行卡上架</el-button>
+          <el-button type="primary" plain @click="goRoute('liroamTravelCardListing', { tab: 'listing' })">旅行卡上架</el-button>
           <el-button type="primary" plain @click="goRoute('liroamCards')">卡台账</el-button>
           <el-button type="primary" plain @click="goRoute('liroamManualTasks')">人工待办</el-button>
         </div>
@@ -24,67 +24,24 @@
             type="info"
             :closable="false"
             show-icon
-            title="上架一个套餐的先后顺序：先配供应商与目的地，再建卡产品与套餐模板，接着绑定上游 packCode 与港币拿货价，最后通过上架向导定人民币售价并导入卡池。"
+            title="上架一个套餐的先后顺序：跟着下方 5 步从上传启用资费表、建套餐模板、绑套餐映射、走上架向导到同步空卡入池依次点击即可完成首单上架。"
             class="mb_10"
           />
-          <el-steps :active="6" finish-status="success" simple class="lr-steps mb_10">
-            <el-step title="1. 供应商与目的地" />
-            <el-step title="2. 卡产品与资费" />
-            <el-step title="3. 套餐模板与映射" />
-            <el-step title="4. 旅行卡上架" />
-            <el-step title="5. 定价与实名" />
-            <el-step title="6. 导卡入池" />
+          <el-steps :active="5" finish-status="success" simple class="lr-steps mb_10">
+            <el-step title="1. 上传并启用上游资费表" />
+            <el-step title="2. 核对或新建套餐模板" />
+            <el-step title="3. 建立套餐映射" />
+            <el-step title="4. 走旅行卡上架向导" />
+            <el-step title="5. 同步上游空卡入池" />
           </el-steps>
 
-          <el-descriptions title="三种卡形态与资费表批量导入前置须知" :column="2" border class="mb_10">
-            <el-descriptions-item label="eSIM（电子卡）">
-              <el-tag size="small" type="primary" class="mr_10">扫码安装</el-tag>
-              买家付款后无需寄快递，需在卡台账导入激活码 CSV（LPA 激活串）或由上游开卡动态返回二维码。
-            </el-descriptions-item>
-            <el-descriptions-item label="实体 SIM 卡">
-              <el-tag size="small" type="warning" class="mr_10">快递寄送</el-tag>
-              需在卡台账导入卡池 CSV（录入上游 Idle 空卡的 ICCID 与 IMSI），买家下单后运营寄出实体卡并录入快递单号。
-            </el-descriptions-item>
-            <el-descriptions-item label="纯软卡（Soft SIM）">
-              <el-tag size="small" type="info" class="mr_10">需校验区域支持</el-tag>
-              买家自备软卡设备；资费表须含纯软件卡 Profile 卡费，且资费表注明不支持软卡的区域禁止绑定纯软卡 SKU。
-            </el-descriptions-item>
-            <el-descriptions-item label="资费表批量导入与启用">
-              <el-tag size="small" type="success" class="mr_10">上传后立即启用</el-tag>
-              当上游提供整份港币报价单时，在资费表页上传 Excel 后在弹窗直接点击立即启用，系统自动激活对应的卡产品、覆盖国家与港币基准成本。
-            </el-descriptions-item>
-          </el-descriptions>
-
-          <el-descriptions title="流量、语音、短信与国家区域灵活搭配机制（上下游四层配合）" :column="2" border class="mb_10">
-            <el-descriptions-item label="1. 底层卡池资源边界">
-              <el-tag size="small" type="danger" class="mr_10">45407_D vs 45407</el-tag>
-              45407_D 为纯数据卡池（仅支持 500 或 501 纯流量服务，不可开语音和短信，纯数据套餐下单时 45407 与 45407_D 同号段空卡池自动兼容共享）；售卖含语音或收发短信套餐必须采购并导入 45407 全功能卡池（对应资费表 45407 语音短信单价及每月 1.2 HKD 手机号码月租费）。
-            </el-descriptions-item>
-            <el-descriptions-item label="2. 上游服务配置（svcCode）">
-              <el-tag size="small" type="primary" class="mr_10">支持在线新建</el-tag>
-              控制卡片允许开启的语音（voice）、短信（sms）、4G/5G 网络与 Area Group（地区群组）；在套餐映射弹窗可直接下拉选择或点击在线新建上游服务配置码，勾选 4G/5G、语音、短信一键生成 svcCode，无需登录上游门户。
-            </el-descriptions-item>
-            <el-descriptions-item label="3. 上游流量包（packCode）">
-              <el-tag size="small" type="warning" class="mr_10">支持高级参数在线新建</el-tag>
-              控制数据流量配额（MB/GB）与有效天数，支持在套餐映射弹窗点击在线新建上游流量包（可展开高级参数配置自然日或 24 小时制、达量限速 FUP 阈值与速率、APN 开关及多周期循环）；语音和短信不在流量包里定义，由 svcCode 开启权限后按实际话单（CDR）计费。
-            </el-descriptions-item>
-            <el-descriptions-item label="4. 轻游模板与映射双码绑定（多供应商隔离）">
-              <el-tag size="small" type="success" class="mr_10">多国多选 + 同品多形态</el-tag>
-              系统采用多供应商隔离架构：已对接远端目录的供应商支持在后台直接下拉或在线新建 packCode 与 svcCode，未对接远端目录的供应商自动回退为手动输入框；套餐映射与旅行卡上架向导均支持多国家自由多选，上架向导支持同时勾选 eSIM 与实体卡一次生成同商品多规格 SKU。
-            </el-descriptions-item>
-          </el-descriptions>
-
-          <el-table :data="listingSteps" border style="width: 100%">
-            <el-table-column label="步骤" width="90" align="center">
-              <template #default="{ row }">
-                <el-tag size="small" type="primary">步骤 {{ row.no }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="title" label="配置环节" width="210" />
-            <el-table-column prop="fields" label="必填关键项与配置口径" min-width="280" />
-            <el-table-column prop="pitfall" label="配错后果与排查重点" min-width="260" />
-            <el-table-column label="关联工作台" width="230" align="center" fixed="right">
-              <template #default="{ row }">
+          <div class="lr-step-cards mb_10">
+            <el-card v-for="row in listingSteps" :key="row.no" shadow="never" class="lr-step-card">
+              <div class="lr-step-head">
+                <div class="lr-step-title-wrap">
+                  <el-tag size="small" type="primary">第 {{ row.no }} 步</el-tag>
+                  <span class="lr-step-title">{{ row.title }}</span>
+                </div>
                 <div class="lr-action-group">
                   <el-button
                     v-for="act in row.actions"
@@ -92,14 +49,44 @@
                     size="small"
                     type="primary"
                     plain
-                    @click="goRoute(act.route)"
+                    @click="goRoute(act.route, act.query)"
                   >
                     {{ act.label }}
                   </el-button>
                 </div>
-              </template>
-            </el-table-column>
-          </el-table>
+              </div>
+              <el-descriptions :column="1" border size="small">
+                <el-descriptions-item label="去哪点什么" label-class-name="lr-step-label">
+                  {{ row.whereToClick }}
+                </el-descriptions-item>
+                <el-descriptions-item label="填哪几个关键项" label-class-name="lr-step-label">
+                  {{ row.fields }}
+                </el-descriptions-item>
+                <el-descriptions-item label="怎么算配好" label-class-name="lr-step-label">
+                  {{ row.doneCriteria }}
+                </el-descriptions-item>
+              </el-descriptions>
+            </el-card>
+          </div>
+
+          <el-descriptions title="卡形态与上下游双码核心机制速查" :column="2" border>
+            <el-descriptions-item label="三种卡形态说明">
+              <el-tag size="small" type="primary" class="mr_10">eSIM / 实体卡 / 纯软卡</el-tag>
+              eSIM 付款后扫码安装无需寄快递；实体 SIM 卡下单后由运营寄出并录入快递单号；纯软卡（Soft SIM）需资费表含软卡 Profile 卡费且区域支持方可绑定。
+            </el-descriptions-item>
+            <el-descriptions-item label="45407_D 与 45407 卡池兼容">
+              <el-tag size="small" type="danger" class="mr_10">45407_D vs 45407</el-tag>
+              45407_D 为纯数据卡池（纯流量套餐下单时 45407 与 45407_D 同形态空卡池自动双向兼容领卡）；售卖含语音或短信套餐须使用 45407 全功能卡池（对应资费表语音短信单价及每月 1.2 HKD 手机号码月租费）。
+            </el-descriptions-item>
+            <el-descriptions-item label="上游服务配置码（svcCode）">
+              <el-tag size="small" type="primary" class="mr_10">支持在线新建</el-tag>
+              控制卡片开启的 4G/5G 网络、语音、短信与 Area Group（地区群组）；在套餐映射弹窗可直接下拉选择或点击在线新建服务配置码一键生成，无需登录上游门户。
+            </el-descriptions-item>
+            <el-descriptions-item label="上游流量包（packCode）与多供应商隔离">
+              <el-tag size="small" type="success" class="mr_10">高级参数在线新建</el-tag>
+              系统采用多供应商隔离设计：在套餐映射弹窗可直接下拉选择或点击在线新建上游流量包（支持有效期模式、达量限速 FUP、APN 与多周期循环）；未对接远端目录的供应商自动切换为手动输入。
+            </el-descriptions-item>
+          </el-descriptions>
         </el-tab-pane>
 
         <el-tab-pane label="二、汇率与调价联动" name="fx">
@@ -139,7 +126,7 @@
             <el-table-column prop="opsGuide" label="运营操作指引" min-width="240" />
             <el-table-column label="快捷入口" width="140" align="center" fixed="right">
               <template #default="{ row }">
-                <el-button size="small" type="primary" plain @click="goRoute(row.route)">{{ row.btnLabel }}</el-button>
+                <el-button size="small" type="primary" plain @click="goRoute(row.route, row.query)">{{ row.btnLabel }}</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -184,7 +171,7 @@
             <el-table-column prop="opsDo" label="运营处理动作" min-width="240" />
             <el-table-column label="对应页面" width="140" align="center" fixed="right">
               <template #default="{ row }">
-                <el-button size="small" type="primary" plain @click="goRoute(row.route)">{{ row.routeLabel }}</el-button>
+                <el-button size="small" type="primary" plain @click="goRoute(row.route, row.query)">{{ row.routeLabel }}</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -224,7 +211,7 @@
             <el-table-column prop="liroamSync" label="在轻游后台怎么配合与核对" min-width="280" />
             <el-table-column label="轻游对应页面" width="140" align="center" fixed="right">
               <template #default="{ row }">
-                <el-button size="small" type="primary" plain @click="goRoute(row.route)">{{ row.routeLabel }}</el-button>
+                <el-button size="small" type="primary" plain @click="goRoute(row.route, row.query)">{{ row.routeLabel }}</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -270,7 +257,7 @@
                     size="small"
                     type="primary"
                     plain
-                    @click="goRoute(act.route)"
+                    @click="goRoute(act.route, act.query)"
                   >
                     {{ act.label }}
                   </el-button>
@@ -298,7 +285,7 @@
             <el-table-column prop="detail" label="核查标准与处置动作" min-width="360" />
             <el-table-column label="直达工作台" width="150" align="center" fixed="right">
               <template #default="{ row }">
-                <el-button size="small" type="primary" plain @click="goRoute(row.route)">{{ row.btnLabel }}</el-button>
+                <el-button size="small" type="primary" plain @click="goRoute(row.route, row.query)">{{ row.btnLabel }}</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -321,63 +308,67 @@ const activeTab = ref("onboarding");
 const listingSteps = [
   {
     no: 1,
-    title: "配供应商与目的地",
+    title: "上传并启用上游资费表",
+    whereToClick: "点击右侧去上传并启用资费表按钮，打开卡产品与资费页的资费表与区域标签页，点击上传资费表按钮选择供应商报价 Excel。",
     fields:
-      "先在供应商管理确认上游通道编码（如 SUP_A 对应 Quadcell）处于启用状态；再去目的地确认国家或跨国区域组已建好，并核对该区域是否默认要求实名（如港澳台地区开启实名拦截）。",
-    pitfall: "若未先启用供应商或未配置对应目的地与使用区域，后续建套餐模板和套餐映射时下拉框会找不到对应选项。",
+      "选择对应的供应商（如 SUP_A 对应 Quadcell）并上传报价 Excel；上传成功后直接在弹窗点击立即启用（或在资费表列表操作列点击启用）。",
+    doneCriteria:
+      "资费表状态变为生效中，系统自动创建对应卡产品并激活全部覆盖国家（含 45407 区域自动同步给 45407_D 纯流量卡）；切到卡产品列表即可看到已生成的卡产品。",
     actions: [
-      { label: "供应商管理", route: "liroamSuppliers" },
-      { label: "目的地", route: "liroamDestinations" },
+      { label: "去上传并启用资费表", route: "liroamCardProducts", query: { tab: "tariffs" } },
+      { label: "查看卡产品列表", route: "liroamCardProducts", query: { tab: "products" } },
     ],
   },
   {
     no: 2,
-    title: "上传启用资费表与建套餐模板",
+    title: "核对或新建套餐模板",
+    whereToClick: "点击右侧去新建套餐模板按钮，直达套餐模板与映射页的套餐模板标签页，点击左上角新增模板按钮。",
     fields:
-      "在资费表页上传供应商报价单 Excel 并在弹窗点击立即启用，自动激活对应卡产品与覆盖国家（若卖含语音或短信套餐，需开启卡产品的含号码属性并采用 45407 全功能卡池，卡产品页顶部可一键切换号码卡全局可售开关）；再去套餐模板与映射中创建面向买家的规格模板，可自由组合流量（GB）、语音（分钟）、短信（条数）与有效天数。",
-    pitfall: "资费表上传后默认处于待启用状态，必须点启用后卡产品下才会有可用覆盖国家；一个卡产品下可挂载多个不同区域和额度的套餐模板。",
+      "填写卖给买家的套餐规格名称（如 7 天 5GB、15 天 10GB），录入有效天数、流量 GB、语音分钟、短信条数（纯流量卡语音和短信留 0 即可）。",
+    doneCriteria:
+      "套餐模板列表中出现刚建好的规格行，后续不同国家或不同卡产品都可以直接复用该模板。",
     actions: [
-      { label: "卡产品与资费", route: "liroamCardProducts" },
-      { label: "套餐模板与映射", route: "liroamPlanOfferings" },
+      { label: "去新建套餐模板", route: "liroamPlanOfferings", query: { tab: "templates" } },
     ],
   },
   {
     no: 3,
-    title: "建套餐映射（绑 packCode 与 svcCode）",
+    title: "建立套餐映射（绑定上游套餐码与服务配置码）",
+    whereToClick: "点击右侧去新增套餐映射按钮，直达套餐模板与映射页的套餐映射标签页，点击左上角新增映射按钮。",
     fields:
-      "在套餐模板与映射中选定卡产品，适用范围支持单国家、多国家自由多选或已有区域组；支持远端目录的供应商可直接下拉选择上游流量包（packCode）与上游服务配置码（svcCode），也可直接在弹窗内点击在线新建上游服务配置码（勾选 4G/5G、语音、短信）或点击在线新建上游流量包（支持高级参数）一键创建并自动回填。",
-    pitfall: "packCode 填错会导致自动开卡失败转人工待办；若卖含语音短信套餐却未选开启语音短信的 svcCode 或误用 45407_D 纯数据卡，买家将无法拨打电话和收发短信。",
+      "把卡产品、适用国家（支持单国或自由多选多国）与套餐模板绑在一起；上游套餐码可直接下拉选或点在线新建上游流量包（含有效期模式、达量降速等高级参数），上游服务配置码可直接点在线新建服务配置码（勾选 4G/5G、流量、语音、短信与地区一键生成），无需登录上游英文门户。",
+    doneCriteria:
+      "套餐映射列表出现新记录，且上游套餐码与服务配置码均已准确显示。",
     actions: [
-      { label: "套餐模板与映射", route: "liroamPlanOfferings" },
-      { label: "卡产品与资费", route: "liroamCardProducts" },
+      { label: "去新增套餐映射", route: "liroamPlanOfferings", query: { tab: "offerings" } },
     ],
   },
   {
     no: 4,
-    title: "用旅行卡上架向导发布商品",
+    title: "走旅行卡上架向导生成商品与 SKU",
+    whereToClick: "点击右侧去旅行卡上架向导按钮，直达旅行卡上架页的上架向导标签页；已上架商品改价或调实名可点去查看已上架 SKU 与改价。",
     fields:
-      "打开旅行卡上架页的上架向导，适用范围支持单国家、多国家自由多选或区域组，选择套餐映射，填写前台商品名称与买点说明，卡形态支持同时勾选 eSIM 与实体卡（勾选实体卡时可配置运费模板），一次提交即可在同一个商城商品下生成多规格 SKU。",
-    pitfall: "不要去普通商品管理手工建空商品；统一用旅行卡上架向导可一次性自动完成商城多规格 SKU 与通信套餐映射绑定。",
-    actions: [{ label: "旅行卡上架", route: "liroamTravelCardListing" }],
-  },
-  {
-    no: 5,
-    title: "设人民币售价与实名号码门禁",
-    fields:
-      "在旅行卡上架的 SKU 绑定列表点击定价，参考港币折算成本设置买家支付的人民币（CNY）售价；点击实名或号码可单独调整该 SKU 的实名拦截策略（不要求、提示实名、实名后交付）。",
-    pitfall: "未设置人民币售价或未点上架的 SKU 不会在买家端展示；港澳台等法规要求区域请务必保持实名后交付。",
+      "第 1 步选卡产品并勾选卡形态（可同时勾选 eSIM 和实体卡），第 2 步直接点选上方已配好映射的国家或区域组合，第 3 步勾选套餐并确认人民币售价（系统按实时港币汇率自动核算毛利），第 4 步填商品名称、选分类（含实体卡时选运费模板）并勾选立即上架保存。",
+    doneCriteria:
+      "保存后自动跳转到 SKU 绑定标签页，列表中对应的 eSIM 与实体卡 SKU 状态显示为已上架且售价正确。",
     actions: [
-      { label: "旅行卡上架", route: "liroamTravelCardListing" },
-      { label: "定价与汇率", route: "liroamPricingSettings" },
+      { label: "去旅行卡上架向导", route: "liroamTravelCardListing", query: { tab: "listing" } },
+      { label: "去查看已上架 SKU 与改价", route: "liroamTravelCardListing", query: { tab: "skus" } },
     ],
   },
   {
-    no: 6,
-    title: "一键从上游同步空卡自动分流",
+    no: 5,
+    title: "同步上游空卡入池并到买家端验收",
+    whereToClick: "点击右侧去卡台账同步空卡按钮，进入卡台账页面顶部点击从上游同步空卡按钮。",
     fields:
-      "打开卡台账，点击从上游同步空卡并选择供应商，系统直连上游门户拉取全部未激活 Idle 空卡，自动按上游卡资源类型（如 45407_D、45407）匹配或补建卡产品，并按实体卡、eSIM、软卡物理形态自动分流写入对应空卡池；也支持导入卡池 CSV 或导入激活码 CSV。",
-    pitfall: "同步完成后弹窗会展示按卡产品和卡形态分组的新增与跳过明细；纯数据套餐在 45407 与 45407_D 同形态空卡池之间支持自动兼容领卡。",
-    actions: [{ label: "卡台账", route: "liroamCards" }],
+      "在卡台账点从上游同步空卡，选择供应商即可一键拉取，系统按上游卡产品编码与物理形态（eSIM / 实体卡 / 软卡）全自动识别分流入池；随后打开买家端网站或小程序即可看到新上架商品并下单体验。",
+    doneCriteria:
+      "同步结果弹窗显示各卡产品与卡形态入池成功张数，买家端网站与小程序选卡页已展示新上架的旅行卡商品。",
+    actions: [
+      { label: "去卡台账同步空卡", route: "liroamCards" },
+      { label: "供应商管理", route: "liroamSuppliers" },
+      { label: "目的地", route: "liroamDestinations" },
+    ],
   },
 ];
 
@@ -388,6 +379,7 @@ const fxLinkageRows = [
     behavior: "记录每个套餐对应的港币（HKD）原始拿货价；若资费表更新导致成本涨跌，自动触发毛利重算。",
     opsGuide: "核对上游报价单，确保录入的港币金额与上游一致。",
     route: "liroamPlanOfferings",
+    query: { tab: "offerings" },
     btnLabel: "套餐模板与映射",
   },
   {
@@ -486,6 +478,7 @@ const upstreamConsoleRows = [
     upstreamCheck: "先在 Area Group（地区群组）圈定允许漫游的国家列表，再在 Service Profile 配置对应地区群组是否开启数据（data）、语音（voice）、短信（sms）及 4G/5G 网络，获取服务配置码 svcCode（如 500 代表 4G 纯数据、501 代表 5G 纯数据）。",
     liroamSync: "日常无需登录上游门户：在轻游后台套餐映射弹窗可直接下拉选择或点击在线新建上游服务配置码（勾选 4G/5G、语音、短信与覆盖国家自动生成 svcCode）；含语音或短信套餐须确保绑定开启了语音短信权限的 svcCode 并采用 45407 全功能卡。",
     route: "liroamPlanOfferings",
+    query: { tab: "offerings" },
     routeLabel: "套餐模板与映射",
   },
   {
@@ -494,6 +487,7 @@ const upstreamConsoleRows = [
     upstreamCheck: "查看或新建上游流量包，复制带客户前缀的完整流量包编码（如 imgint-xxx），核对流量额度（MB）、有效天数模式（自然天或 24 小时制）、FUP 达量限速与覆盖地区群组。",
     liroamSync: "日常无需登录上游门户：在轻游后台套餐映射弹窗可直接下拉选择远端已有流量包，或点击在线新建上游流量包（支持展开高级参数设置自然日或 24 小时制、达量限速阈值与速率、APN 开关及多周期循环）一键创建并自动回填 packCode。",
     route: "liroamPlanOfferings",
+    query: { tab: "offerings" },
     routeLabel: "套餐模板与映射",
   },
   {
@@ -641,13 +635,14 @@ const dailyChecklist = [
   },
 ];
 
-function goRoute(routeName) {
+function goRoute(routeName, query) {
   if (!routeName) return;
   if (!router.hasRoute(routeName)) {
     util.initRouter();
   }
-  util.openNewPage(routeName);
-  router.push({ name: routeName });
+  const normalizedQuery = query && Object.keys(query).length ? query : undefined;
+  util.openNewPage(routeName, undefined, normalizedQuery);
+  router.push({ name: routeName, query: normalizedQuery || {} });
 }
 </script>
 
@@ -702,6 +697,42 @@ function goRoute(routeName) {
   word-break: keep-all;
   font-size: 13px;
   line-height: 20px;
+}
+
+.lr-step-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lr-step-card :deep(.el-card__body) {
+  padding: 14px 16px;
+}
+
+.lr-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.lr-step-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lr-step-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--lr-ink, var(--el-text-color-primary));
+}
+
+:deep(.lr-step-label) {
+  width: 130px;
+  font-weight: 600;
 }
 
 .lr-action-group {

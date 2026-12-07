@@ -47,7 +47,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue";
+import { onActivated, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import TariffSheets from "../pricing/TariffSheets.vue";
@@ -62,11 +62,23 @@ import { CARD_FORMS, labelOf, listOf } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-card-products" });
 
-const tab = ref(useRoute().query.tab === "tariffs" ? "tariffs" : "products");
+const route = useRoute();
+function resolveTab(qTab) {
+  return qTab === "tariffs" ? "tariffs" : "products";
+}
+const tab = ref(resolveTab(route.query.tab));
 const loading = ref(false);
 const products = ref([]);
 const numberedSkuEnabled = ref(false);
 const settingsSaving = ref(false);
+
+function syncTabFromQuery(qTab) {
+  if (!qTab) return;
+  const next = resolveTab(qTab);
+  if (tab.value !== next) {
+    tab.value = next;
+  }
+}
 
 function capabilityOf(p) {
   return [p.capData && "流量", p.capVoice && "语音", p.capSms && "短信"].filter(Boolean).join(" / ");
@@ -127,7 +139,20 @@ function toggleHasNumber(row, value) {
   run(() => setCardProductHasNumber(row.id, value), value ? "已标记含号码" : "已取消含号码");
 }
 
-onMounted(loadProducts);
+watch(() => route.query.tab, (val) => {
+  syncTabFromQuery(val);
+  loadProducts();
+});
+
+onMounted(() => {
+  syncTabFromQuery(route.query.tab);
+  loadProducts();
+});
+
+onActivated(() => {
+  syncTabFromQuery(route.query.tab);
+  loadProducts();
+});
 </script>
 
 <style scoped>

@@ -187,7 +187,8 @@ util.openNewPage = function(name, argu, query) {
   const appStore = useAppStore();
   let pageOpenedList = appStore.pageOpenedList;
   const router = getRouter();
-  const currentPath = router ? router.currentRoute.value.path : "";
+  const currentRoute = router ? router.currentRoute.value : null;
+  const currentPath = currentRoute && (!name || currentRoute.name === name) ? currentRoute.path : "";
   const openedIndex = util.findOpenedPageIndex(pageOpenedList, name, currentPath);
   if (openedIndex >= 0) {
     appStore.updateOpenedList({

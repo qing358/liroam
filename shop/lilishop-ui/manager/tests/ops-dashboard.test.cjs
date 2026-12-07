@@ -232,12 +232,54 @@ test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），与
     ...[...routerJs.matchAll(/name:\s*["']([^"']+)["']/g)].map((m) => m[1]),
   ]);
   const usedRoutes = [
-    ...[...manualVue.matchAll(/goRoute\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]),
+    ...[...manualVue.matchAll(/goRoute\(['"]([^'"]+)['"]/g)].map((m) => m[1]),
     ...[...manualVue.matchAll(/route:\s*["']([^"']+)["']/g)].map((m) => m[1]),
   ];
   assert.ok(usedRoutes.length >= 10, 'ops-manual.vue 应包含各业务环节跳转路由');
   for (const r of usedRoutes) {
     assert.equal(validRoutes.has(r), true, `ops-manual.vue 引用了不存在的路由名 ${r}`);
+  }
+
+  // goRoute 支持 query 参数（如 { tab: 'tariffs' }）并传给 util.openNewPage 与 router.push
+  assert.match(manualVue, /function\s+goRoute\(\s*routeName\s*,\s*query\s*\)/, 'ops-manual.vue 的 goRoute 须支持 query 参数');
+  assert.match(manualVue, /goRoute\(act\.route,\s*act\.query\)/, 'ops-manual.vue 步骤按钮须支持传递 act.query');
+  assert.match(manualVue, /goRoute\(row\.route,\s*row\.query\)/, 'ops-manual.vue 表格快捷按钮须支持传递 row.query');
+
+  // 第一章 5 步首单上架与入池连贯向导及精确子 Tab 直达按钮
+  for (const stepText of [
+    '上传并启用上游资费表',
+    '去上传并启用资费表',
+    '查看卡产品列表',
+    '核对或新建套餐模板',
+    '去新建套餐模板',
+    '建立套餐映射',
+    '去新增套餐映射',
+    '走旅行卡上架向导生成商品与 SKU',
+    '去旅行卡上架向导',
+    '去查看已上架 SKU 与改价',
+    '同步上游空卡入池并到买家端验收',
+    '去卡台账同步空卡',
+    '去哪点什么',
+    '填哪几个关键项',
+    '怎么算配好',
+  ]) {
+    assert.equal(manualVue.includes(stepText), true, `ops-manual.vue 第一章 5 步向导缺少：${stepText}`);
+  }
+  for (const tabTarget of ['tariffs', 'products', 'templates', 'offerings', 'listing', 'skus']) {
+    assert.match(manualVue, new RegExp(`tab:\\s*["']${tabTarget}["']`), `ops-manual.vue 缺少子标签直达 query tab=${tabTarget}`);
+  }
+
+  // 三个含子 Tab 的聚合容器页须同时支持初始化、onActivated（keep-alive 二次跳转）与 watch(route.query.tab)
+  const cardProductsVue = fs.readFileSync(path.join(__dirname, '../src/views/liroam/catalog/CardProducts.vue'), 'utf8');
+  const planOfferingsFile = fs.readFileSync(path.join(__dirname, '../src/views/liroam/catalog/PlanOfferings.vue'), 'utf8');
+  const travelListingVue = fs.readFileSync(path.join(__dirname, '../src/views/liroam/catalog/TravelCardListing.vue'), 'utf8');
+  for (const [name, src] of [
+    ['CardProducts.vue', cardProductsVue],
+    ['PlanOfferings.vue', planOfferingsFile],
+    ['TravelCardListing.vue', travelListingVue],
+  ]) {
+    assert.match(src, /onActivated/, `${name} 须支持 keep-alive onActivated 子 Tab 同步`);
+    assert.match(src, /watch\(\s*\(\)\s*=>\s*route\.query\.tab/, `${name} 须监听 route.query.tab 变化动态切换子 Tab`);
   }
 
   // 顶部快捷跳转按钮不能单独把「运营看板」设为实心激活态，所有快捷按钮须统一带 plain
@@ -321,9 +363,9 @@ test('运营手册：挂载在顶部栏右上角最左侧（otherRouter），与
     assert.equal(manualVue.includes(token), true, `ops-manual.vue 缺少 ${token}`);
   }
 
-  // 遵守令牌规范，不写死色值、不用 · — 「 」 与 emoji
+  // 遵守令牌规范，不写死色值、不用 · — 「 」 -> → 与 emoji
   assert.doesNotMatch(manualVue, /#[0-9a-fA-F]{3,8}\b/, 'ops-manual.vue 写了色值');
   assert.doesNotMatch(manualVue, /\brgba?\(|\bhsla?\(/, 'ops-manual.vue 写了 rgb / hsl');
-  assert.doesNotMatch(manualVue, /[·—「」]/, 'ops-manual.vue 含禁用符号 · — 「 」');
+  assert.doesNotMatch(manualVue, /[·—「」『』→]|->/, 'ops-manual.vue 含禁用符号 · — 「 」 『 』 -> →');
   assert.doesNotMatch(manualVue, /\p{Extended_Pictographic}/u, 'ops-manual.vue 含 emoji');
 });

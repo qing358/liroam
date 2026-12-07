@@ -299,8 +299,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onActivated, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
   createOffering, createPlanTemplate, createSupplierRemotePackage, createSupplierRemoteProfileOption,
@@ -311,8 +311,19 @@ import { listOf, offeringScopePayload, planQuotaText } from "@/utils/liroam";
 
 defineOptions({ name: "liroam-plan-offerings" });
 
+const route = useRoute();
 const router = useRouter();
-const tab = ref("offerings");
+function resolveTab(qTab) {
+  return qTab === "templates" ? "templates" : "offerings";
+}
+const tab = ref(resolveTab(route.query.tab));
+function syncTabFromQuery(qTab) {
+  if (!qTab) return;
+  const next = resolveTab(qTab);
+  if (tab.value !== next) {
+    tab.value = next;
+  }
+}
 const loading = ref(false);
 const saving = ref(false);
 const offerings = ref([]);
@@ -382,7 +393,7 @@ const offeringReady = computed(() => offeringForm.cardProductId && hasSelectedSc
 
 function goTariffSheets() {
   offeringDialog.value = false;
-  router.push({ name: "liroamTariffSheets" });
+  router.push({ name: "liroamCardProducts", query: { tab: "tariffs" } });
 }
 
 function buildScopePayload() {
@@ -655,7 +666,20 @@ function saveTemplate() {
   }), "模板已新增", () => { templateDialog.value = false; });
 }
 
-onMounted(loadTab);
+watch(() => route.query.tab, (val) => {
+  syncTabFromQuery(val);
+  loadTab();
+});
+
+onMounted(() => {
+  syncTabFromQuery(route.query.tab);
+  loadTab();
+});
+
+onActivated(() => {
+  syncTabFromQuery(route.query.tab);
+  loadTab();
+});
 </script>
 
 <style scoped>
